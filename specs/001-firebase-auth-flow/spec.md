@@ -13,7 +13,7 @@
 - Q: What admin permission model should be implemented? → A: Permission-based RBAC system: Users have roles (admin, user, guest), roles have permissions (write, read, list per entity). Admin can modify all entities, user can view all and modify own profile, guest view-only. Permissions configurable per role. Admin-only permission management via UI module in left nav.
 - Q: Where should authentication event logs be stored? → A: Cloud logging service - GCP Cloud Logging with structured events
 - Q: What is the account lockout duration after rate limit breach? → A: Account lockout handled by Firebase Authentication (built-in rate limiting and security features)
-- Q: What are the specific user profile fields structure? → A: Core profile fields (firebaseUID, email, displayName, avatarURL, role from RBAC, timestamps) with extensible metadata/preferences object
+- Q: What are the specific user profile fields structure? → A: Core profile fields (firebaseUID, email, firstName, lastName, displayName, avatarURL, role from RBAC, timestamps) with extensible metadata/preferences object. First name and last name are required during sign up and stored separately from displayName for proper name handling.
 - Q: What is the backend architecture for API services? → A: Backend is a separate Fastify application named "admin-api" (not embedded within web or admin apps). The admin-api Fastify app handles all REST API requests and serves the admin application. Backend code must be isolated in its own application within the monorepo.
 - Q: What API documentation approach and tooling should be used for developer experience? → A: OpenAPI 3.1 specification with Scalar for interactive documentation. Scalar provides modern developer experience with beautiful dark-mode UI, powerful Try It functionality, and was designed by programmers for programmers. The admin-api Fastify application must generate and maintain the OpenAPI specification for all endpoints.
 - Q: What testing strategy should be used for API component testing to ensure realistic database interactions? → A: Component testing strategy using MongoDB Docker images and Firebase Authentication Emulator. API tests must run against real MongoDB containers (not mocked) to validate actual database behavior including queries, indexes, transactions, and error handling. Tests should start/stop Docker containers as part of test lifecycle, seed test data, and verify realistic state changes. This provides higher confidence than unit tests with mocks while remaining fast enough for continuous integration.
@@ -23,7 +23,7 @@
 
 ### User Story 1 - New User Registration (Priority: P1)
 
-A new user visits the platform and needs to create an account to access the system. They provide their email and password, complete the registration process, and are automatically signed in to begin using the platform.
+A new user visits the platform and needs to create an account to access the system. They provide their email address, first name, last name, and password, complete the registration process, and are automatically signed in to begin using the platform.
 
 **Why this priority**: This is the foundation of the authentication system. Without user registration, no other authentication features can be tested or demonstrated. It delivers immediate value by allowing users to create accounts and establishes the core user identity.
 
@@ -31,13 +31,15 @@ A new user visits the platform and needs to create an account to access the syst
 
 **Acceptance Scenarios**:
 
-1. **Given** a new user visits the sign-up page, **When** they enter a valid email address, a strong password (meeting password requirements), and submit the form, **Then** their account is created in Firebase, a corresponding profile is created in MongoDB with core fields (firebaseUID, email, displayName, avatarURL, role, timestamps) and default metadata, a success message is displayed, and they are automatically signed in with a Firebase session cookie and redirected to the appropriate landing page.
+1. **Given** a new user visits the sign-up page, **When** they enter a valid email address, first name, last name, a strong password (meeting password requirements), and submit the form, **Then** their account is created in Firebase, a corresponding profile is created in MongoDB with core fields (firebaseUID, email, firstName, lastName, displayName derived from firstName and lastName, avatarURL, role, timestamps) and default metadata, a success message is displayed, and they are automatically signed in with a Firebase session cookie and redirected to the appropriate landing page.
 
 2. **Given** a new user attempts to register, **When** they enter an email address that already exists in the system, **Then** they receive a clear error message indicating the email is already registered and are offered the option to sign in instead or reset their password.
 
 3. **Given** a new user attempts to register, **When** they enter a password that does not meet security requirements (minimum length, complexity), **Then** they receive real-time feedback about password requirements and cannot submit the form until requirements are met.
 
-4. **Given** a new user successfully registers, **When** the system creates their profile in MongoDB, **Then** all core profile fields are initialized (firebaseUID, email, displayName defaults to email prefix, avatarURL defaults to placeholder, role defaults to 'user', timestamps set to current time), the registration event is logged to GCP Cloud Logging with timestamp, user ID, and IP address.
+4. **Given** a new user successfully registers, **When** the system creates their profile in MongoDB, **Then** all core profile fields are initialized (firebaseUID, email, firstName from form, lastName from form, displayName defaults to "firstName lastName", avatarURL defaults to placeholder, role defaults to 'user', timestamps set to current time), the registration event is logged to GCP Cloud Logging with timestamp, user ID, and IP address.
+
+5. **Given** a new user attempts to register, **When** they enter invalid first name or last name (empty, contains numbers, special characters, or is excessively long), **Then** they receive real-time validation feedback indicating name requirements and cannot submit the form until valid names are provided.
 
 ---
 
@@ -187,117 +189,119 @@ System administrators with 'admin' role can manage the RBAC permission system th
 
 ### Functional Requirements
 
-- **FR-001**: System MUST allow new users to register accounts by providing email address and password through a dedicated sign-up interface accessible from the landing page and admin application.
+- **FR-001**: System MUST allow new users to register accounts by providing email address, first name, last name, and password through a dedicated sign-up interface accessible from the landing page and admin application.
 
 - **FR-002**: System MUST validate email addresses for proper format (RFC 5322 standard) during registration and sign-in, rejecting invalid formats with clear error messages.
 
-- **FR-003**: System MUST enforce password requirements during registration: minimum 8 characters, at least one uppercase letter, one lowercase letter, one number, and one special character.
+- **FR-003**: System MUST validate first name and last name during registration to ensure they are valid names: non-empty, containing only alphabetic characters (including international characters), spaces, hyphens, and apostrophes, with a minimum length of 1 character and maximum length of 50 characters per field, rejecting invalid names with clear error messages.
 
-- **FR-004**: System MUST create user accounts in Firebase Authentication using email/password provider when registration is successful.
+- **FR-004**: System MUST enforce password requirements during registration: minimum 8 characters, at least one uppercase letter, one lowercase letter, one number, and one special character.
 
-- **FR-005**: System MUST automatically create a corresponding user profile document in MongoDB immediately after successful Firebase account creation, populated with core fields: firebaseUID (from Firebase), email, displayName (defaults to email prefix), avatarURL (defaults to placeholder), role (defaults to 'user'), createdAt and updatedAt timestamps, and empty metadata object for extensibility.
+- **FR-005**: System MUST create user accounts in Firebase Authentication using email/password provider when registration is successful.
 
-- **FR-006**: System MUST allow existing users to sign in using their registered email address and password through a dedicated sign-in interface accessible from all applications.
+- **FR-006**: System MUST automatically create a corresponding user profile document in MongoDB immediately after successful Firebase account creation, populated with core fields: firebaseUID (from Firebase), email, firstName (from registration form), lastName (from registration form), displayName (defaults to "firstName lastName"), avatarURL (defaults to placeholder), role (defaults to 'user'), createdAt and updatedAt timestamps, and empty metadata object for extensibility.
 
-- **FR-007**: System MUST validate user credentials against Firebase Authentication and reject invalid credentials with generic error messages (to prevent user enumeration).
+- **FR-007**: System MUST allow existing users to sign in using their registered email address and password through a dedicated sign-in interface accessible from all applications.
 
-- **FR-008**: System MUST create Firebase Admin SDK session cookies for successfully signed-in users that are valid across all platform applications (landing page, admin panel, API servers) with centralized validation service.
+- **FR-008**: System MUST validate user credentials against Firebase Authentication and reject invalid credentials with generic error messages (to prevent user enumeration).
 
-- **FR-009**: System MUST allow authenticated users to sign out from any application, immediately revoking their Firebase session cookie across all applications.
+- **FR-009**: System MUST create Firebase Admin SDK session cookies for successfully signed-in users that are valid across all platform applications (landing page, admin panel, API servers) with centralized validation service.
 
-- **FR-010**: System MUST validate Firebase session cookies on both frontend and backend for all protected resources (pages and API endpoints) using Firebase Admin SDK.
+- **FR-010**: System MUST allow authenticated users to sign out from any application, immediately revoking their Firebase session cookie across all applications.
 
-- **FR-011**: System MUST redirect unauthenticated users attempting to access protected admin pages to the sign-in page with appropriate messaging.
+- **FR-011**: System MUST validate Firebase session cookies on both frontend and backend for all protected resources (pages and API endpoints) using Firebase Admin SDK.
 
-- **FR-012**: System MUST protect all admin API endpoints by requiring valid Firebase session cookies and evaluating RBAC permissions, rejecting unauthenticated requests with HTTP 401 status and unauthorized requests with HTTP 403 status.
+- **FR-012**: System MUST redirect unauthenticated users attempting to access protected admin pages to the sign-in page with appropriate messaging.
 
-- **FR-013**: System MUST log all successful sign-in events to GCP Cloud Logging including timestamp, user identifier (Firebase UID), IP address, and user agent.
+- **FR-013**: System MUST protect all admin API endpoints by requiring valid Firebase session cookies and evaluating RBAC permissions, rejecting unauthenticated requests with HTTP 401 status and unauthorized requests with HTTP 403 status.
 
-- **FR-014**: System MUST log all successful sign-up (registration) events to GCP Cloud Logging including timestamp, user identifier (Firebase UID), email address, IP address, and user agent.
+- **FR-014**: System MUST log all successful sign-in events to GCP Cloud Logging including timestamp, user identifier (Firebase UID), IP address, and user agent.
 
-- **FR-015**: System MUST log all failed sign-in attempts to GCP Cloud Logging including timestamp, attempted email address (without storing password), IP address, user agent, and failure reason (invalid credentials, account locked, etc.).
+- **FR-015**: System MUST log all successful sign-up (registration) events to GCP Cloud Logging including timestamp, user identifier (Firebase UID), email address, IP address, and user agent.
 
-- **FR-016**: System MUST log all sign-out events to GCP Cloud Logging including timestamp, user identifier, and session duration.
+- **FR-016**: System MUST log all failed sign-in attempts to GCP Cloud Logging including timestamp, attempted email address (without storing password), IP address, user agent, and failure reason (invalid credentials, account locked, etc.).
 
-- **FR-017**: System MUST log all unauthorized access attempts to protected pages and API endpoints to GCP Cloud Logging including timestamp, attempted resource, IP address, authentication status, and RBAC role/permissions evaluation result.
+- **FR-017**: System MUST log all sign-out events to GCP Cloud Logging including timestamp, user identifier, and session duration.
 
-- **FR-018**: System MUST rely on Firebase Authentication's built-in rate limiting and account lockout features to prevent brute-force attacks. All rate limiting events are logged to GCP Cloud Logging for monitoring.
+- **FR-018**: System MUST log all unauthorized access attempts to protected pages and API endpoints to GCP Cloud Logging including timestamp, attempted resource, IP address, authentication status, and RBAC role/permissions evaluation result.
 
-- **FR-019**: System MUST use Docker containers for local development environment including Firebase Authentication Emulator and MongoDB instance.
+- **FR-019**: System MUST rely on Firebase Authentication's built-in rate limiting and account lockout features to prevent brute-force attacks. All rate limiting events are logged to GCP Cloud Logging for monitoring.
 
-- **FR-020**: System MUST use Firebase Authentication Emulator for local development and testing to avoid consuming production Firebase resources.
+- **FR-020**: System MUST use Docker containers for local development environment including Firebase Authentication Emulator and MongoDB instance.
 
-- **FR-021**: System MUST communicate between frontend applications (landing page, admin) and backend API servers exclusively via RESTful HTTP APIs with Firebase session cookies for authentication.
+- **FR-021**: System MUST use Firebase Authentication Emulator for local development and testing to avoid consuming production Firebase resources.
 
-- **FR-022**: System MUST provide comprehensive API documentation for all authentication and user management endpoints using OpenAPI 3.1 specification and Scalar interactive documentation interface, including request/response formats, authentication requirements (Firebase session cookie), RBAC permission requirements, error codes, and example usage with working Try It functionality.
+- **FR-022**: System MUST communicate between frontend applications (landing page, admin) and backend API servers exclusively via RESTful HTTP APIs with Firebase session cookies for authentication.
 
-- **FR-023**: System MUST implement MongoDB best practices including proper indexing (on firebaseUID, email), connection pooling, error handling, and data validation using schemas.
+- **FR-023**: System MUST provide comprehensive API documentation for all authentication and user management endpoints using OpenAPI 3.1 specification and Scalar interactive documentation interface, including request/response formats, authentication requirements (Firebase session cookie), RBAC permission requirements, error codes, and example usage with working Try It functionality.
 
-- **FR-024**: System MUST store user profile data in MongoDB with core schema: firebaseUID (string, indexed, unique), email (string, indexed), displayName (string), avatarURL (string), role (string, references RBAC role), createdAt (timestamp), updatedAt (timestamp), metadata (object, extensible for preferences and custom fields), ensuring referential integrity with Firebase user IDs.
+- **FR-024**: System MUST implement MongoDB best practices including proper indexing (on firebaseUID, email), connection pooling, error handling, and data validation using schemas.
 
-- **FR-025**: System MUST retrieve and provide user profile data including RBAC role from MongoDB to authenticated applications, enabling role-based access control, personalization, and user-specific functionality.
+- **FR-025**: System MUST store user profile data in MongoDB with core schema: firebaseUID (string, indexed, unique), email (string, indexed), firstName (string, required), lastName (string, required), displayName (string, derived from firstName and lastName), avatarURL (string), role (string, references RBAC role), createdAt (timestamp), updatedAt (timestamp), metadata (object, extensible for preferences and custom fields), ensuring referential integrity with Firebase user IDs.
 
-- **FR-026**: System MUST implement Firebase Admin SDK session cookies as the session sharing mechanism to maintain consistent authentication state across landing page, admin panel, and API servers with centralized validation service.
+- **FR-026**: System MUST retrieve and provide user profile data including RBAC role from MongoDB to authenticated applications, enabling role-based access control, personalization, and user-specific functionality.
 
-- **FR-027**: System MUST handle Firebase Authentication errors gracefully (network errors, service unavailable, etc.) and provide user-friendly error messages without exposing sensitive system information.
+- **FR-027**: System MUST implement Firebase Admin SDK session cookies as the session sharing mechanism to maintain consistent authentication state across landing page, admin panel, and API servers with centralized validation service.
 
-- **FR-028**: System MUST handle MongoDB connection errors and query failures gracefully with appropriate fallback behavior, user notifications, and system stability preservation.
+- **FR-028**: System MUST handle Firebase Authentication errors gracefully (network errors, service unavailable, etc.) and provide user-friendly error messages without exposing sensitive system information.
 
-- **FR-029**: System MUST validate all user inputs (email, password, profile fields) on both client and server side to prevent injection attacks and ensure data integrity.
+- **FR-029**: System MUST handle MongoDB connection errors and query failures gracefully with appropriate fallback behavior, user notifications, and system stability preservation.
 
-- **FR-030**: System MUST implement password reset functionality allowing users to securely reset forgotten passwords via email verification link using Firebase Authentication's built-in password reset flow.
+- **FR-030**: System MUST validate all user inputs (email, firstName, lastName, password, profile fields) on both client and server side to prevent injection attacks and ensure data integrity.
 
-- **FR-031**: System MUST implement permission-based RBAC system where users have roles, roles have permissions (read, write, list, delete) per entity (users, profiles, jobs, people, etc.). Initial roles: 'admin' (can modify all entities), 'user' (can view all data and modify own profile), 'guest' (view-only access).
+- **FR-031**: System MUST implement password reset functionality allowing users to securely reset forgotten passwords via email verification link using Firebase Authentication's built-in password reset flow.
 
-- **FR-032**: System MUST allow only users with 'admin' role to modify the RBAC permissions matrix (add/remove permissions from roles) and modify user role assignments.
+- **FR-032**: System MUST implement permission-based RBAC system where users have roles, roles have permissions (read, write, list, delete) per entity (users, profiles, jobs, people, etc.). Initial roles: 'admin' (can modify all entities), 'user' (can view all data and modify own profile), 'guest' (view-only access).
 
-- **FR-033**: System MUST provide an admin module accessible via left navigation that displays an intuitive visual interface for viewing and modifying the roles-permissions matrix.
+- **FR-033**: System MUST allow only users with 'admin' role to modify the RBAC permissions matrix (add/remove permissions from roles) and modify user role assignments.
 
-- **FR-034**: System MUST store RBAC configuration (roles and their permission mappings) in MongoDB with proper schema validation and indexing for efficient permission lookups during authorization checks.
+- **FR-034**: System MUST provide an admin module accessible via left navigation that displays an intuitive visual interface for viewing and modifying the roles-permissions matrix.
 
-- **FR-035**: System MUST evaluate RBAC permissions on every protected API request and admin page access, checking if the authenticated user's role has the required permission for the requested operation and entity.
+- **FR-035**: System MUST store RBAC configuration (roles and their permission mappings) in MongoDB with proper schema validation and indexing for efficient permission lookups during authorization checks.
 
-- **FR-036**: System MUST implement backend API services as a separate Fastify application named "admin-api" within the monorepo (apps/admin-api), isolated from web and admin frontend applications.
+- **FR-036**: System MUST evaluate RBAC permissions on every protected API request and admin page access, checking if the authenticated user's role has the required permission for the requested operation and entity.
 
-- **FR-037**: The admin-api Fastify application MUST handle all RESTful API requests for authentication, user management, profile operations, and RBAC management without containing any frontend code or components.
+- **FR-037**: System MUST implement backend API services as a separate Fastify application named "admin-api" within the monorepo (apps/admin-api), isolated from web and admin frontend applications.
 
-- **FR-038**: The admin-api Fastify application MUST serve the admin frontend application as static files while handling all admin API endpoints.
+- **FR-038**: The admin-api Fastify application MUST handle all RESTful API requests for authentication, user management, profile operations, and RBAC management without containing any frontend code or components.
 
-- **FR-039**: Web application (landing page) and admin application frontends MUST NOT contain backend logic, database connections, or Firebase Admin SDK code. All backend operations must be delegated to the admin-api Fastify application via REST API calls.
+- **FR-039**: The admin-api Fastify application MUST serve the admin frontend application as static files while handling all admin API endpoints.
 
-- **FR-040**: The admin-api Fastify application MUST implement Firebase Admin SDK for session cookie validation, user authentication verification, and token management.
+- **FR-040**: Web application (landing page) and admin application frontends MUST NOT contain backend logic, database connections, or Firebase Admin SDK code. All backend operations must be delegated to the admin-api Fastify application via REST API calls.
 
-- **FR-041**: The admin-api Fastify application MUST establish and manage MongoDB connections with connection pooling, implementing all database operations for user profiles, RBAC configuration, and application data.
+- **FR-041**: The admin-api Fastify application MUST implement Firebase Admin SDK for session cookie validation, user authentication verification, and token management.
 
-- **FR-042**: The admin-api Fastify application MUST integrate with GCP Cloud Logging SDK for structured logging of all authentication events, API access attempts, and RBAC permission evaluations.
+- **FR-042**: The admin-api Fastify application MUST establish and manage MongoDB connections with connection pooling, implementing all database operations for user profiles, RBAC configuration, and application data.
 
-- **FR-043**: The admin-api Fastify application MUST generate and maintain an OpenAPI 3.1 specification document for all REST API endpoints, automatically updated as endpoints are added or modified, describing request/response schemas, authentication requirements, RBAC permissions, error responses, and validation rules.
+- **FR-043**: The admin-api Fastify application MUST integrate with GCP Cloud Logging SDK for structured logging of all authentication events, API access attempts, and RBAC permission evaluations.
 
-- **FR-044**: System MUST provide interactive API documentation using Scalar integrated with the admin-api Fastify application, accessible to developers for exploring and testing API endpoints with Try It functionality, authentication support, and example requests.
+- **FR-044**: The admin-api Fastify application MUST generate and maintain an OpenAPI 3.1 specification document for all REST API endpoints, automatically updated as endpoints are added or modified, describing request/response schemas, authentication requirements, RBAC permissions, error responses, and validation rules.
 
-- **FR-045**: OpenAPI specification MUST include complete endpoint definitions with HTTP methods, path parameters, query parameters, request body schemas (with TypeScript-compatible types), response schemas for success and error cases, authentication/authorization requirements (Firebase session cookie, RBAC permissions), and realistic example payloads for all endpoints.
+- **FR-045**: System MUST provide interactive API documentation using Scalar integrated with the admin-api Fastify application, accessible to developers for exploring and testing API endpoints with Try It functionality, authentication support, and example requests.
 
-- **FR-046**: System MUST create a separate component testing project named "admin-api-component-tests" (apps/admin-api-component-tests/) following the web/web-e2e pattern to isolate component testing concerns from the admin-api application code.
+- **FR-046**: OpenAPI specification MUST include complete endpoint definitions with HTTP methods, path parameters, query parameters, request body schemas (with TypeScript-compatible types), response schemas for success and error cases, authentication/authorization requirements (Firebase session cookie, RBAC permissions), and realistic example payloads for all endpoints.
 
-- **FR-047**: The admin-api-component-tests project MUST implement component testing strategy for admin-api endpoints using MongoDB Docker containers and Firebase Authentication Emulator to validate API behavior against realistic database state rather than mocks.
+- **FR-047**: System MUST create a separate component testing project named "admin-api-component-tests" (apps/admin-api-component-tests/) following the web/web-e2e pattern to isolate component testing concerns from the admin-api application code.
 
-- **FR-048**: Component tests MUST automatically start and stop MongoDB Docker containers as part of the test lifecycle, ensuring test isolation and clean state for each test suite without manual container management.
+- **FR-048**: The admin-api-component-tests project MUST implement component testing strategy for admin-api endpoints using MongoDB Docker containers and Firebase Authentication Emulator to validate API behavior against realistic database state rather than mocks.
 
-- **FR-049**: Component tests MUST seed MongoDB with test fixtures (users, roles, permissions) before test execution and clean up test data after completion, ensuring predictable test state and avoiding test interdependencies.
+- **FR-049**: Component tests MUST automatically start and stop MongoDB Docker containers as part of the test lifecycle, ensuring test isolation and clean state for each test suite without manual container management.
 
-- **FR-050**: Component tests MUST validate actual MongoDB behavior including query execution, index usage, transaction handling, constraint validation, and error conditions (connection failures, duplicate keys, validation errors) that cannot be accurately tested with mocks.
+- **FR-050**: Component tests MUST seed MongoDB with test fixtures (users, roles, permissions) before test execution and clean up test data after completion, ensuring predictable test state and avoiding test interdependencies.
 
-- **FR-051**: Component tests MUST verify complete API request-response cycles including authentication (Firebase session cookie validation), authorization (RBAC permission checks), database operations (CRUD on user profiles, role configuration), logging to GCP Cloud Logging, and error handling.
+- **FR-051**: Component tests MUST validate actual MongoDB behavior including query execution, index usage, transaction handling, constraint validation, and error conditions (connection failures, duplicate keys, validation errors) that cannot be accurately tested with mocks.
 
-- **FR-052**: Component test suite MUST run in continuous integration (CI) environment with acceptable execution time (target: under 5 minutes for full suite) to provide fast feedback while maintaining realistic test coverage.
+- **FR-052**: Component tests MUST verify complete API request-response cycles including authentication (Firebase session cookie validation), authorization (RBAC permission checks), database operations (CRUD on user profiles, role configuration), logging to GCP Cloud Logging, and error handling.
 
-- **FR-053**: The admin-api-component-tests project MUST have its own configuration (Jest, TypeScript), dependencies (Docker management libraries like testcontainers), and CI pipeline definition, independent from the admin-api application but able to import and test admin-api code.
+- **FR-053**: Component test suite MUST run in continuous integration (CI) environment with acceptable execution time (target: under 5 minutes for full suite) to provide fast feedback while maintaining realistic test coverage.
+
+- **FR-054**: The admin-api-component-tests project MUST have its own configuration (Jest, TypeScript), dependencies (Docker management libraries like testcontainers), and CI pipeline definition, independent from the admin-api application but able to import and test admin-api code.
 
 ### Key Entities
 
 - **User Account (Firebase)**: Represents the authentication identity managed by Firebase Authentication. Contains email, password hash (managed by Firebase), unique user ID (UID), email verification status, creation timestamp, and last sign-in timestamp. Links to User Profile via UID.
 
-- **User Profile (MongoDB)**: Represents the persistent user data and preferences stored in MongoDB. Contains firebaseUID (string, indexed, unique, foreign key to Firebase), email (string, indexed), displayName (string, user's display name), avatarURL (string, URL to profile avatar), role (string, references RBAC role configuration), createdAt (timestamp, account creation time), updatedAt (timestamp, last profile update time), metadata (object, extensible for user preferences, settings, and custom fields), and status (string, values: active, suspended, deleted).
+- **User Profile (MongoDB)**: Represents the persistent user data and preferences stored in MongoDB. Contains firebaseUID (string, indexed, unique, foreign key to Firebase), email (string, indexed), firstName (string, required, user's first name from registration), lastName (string, required, user's last name from registration), displayName (string, user's display name derived from "firstName lastName"), avatarURL (string, URL to profile avatar), role (string, references RBAC role configuration), createdAt (timestamp, account creation time), updatedAt (timestamp, last profile update time), metadata (object, extensible for user preferences, settings, and custom fields), and status (string, values: active, suspended, deleted).
 
 - **Authentication Session**: Represents an active user session managed via Firebase Admin SDK session cookies. Contains session identifier (Firebase session cookie token), Firebase UID, creation timestamp, expiration timestamp (managed by Firebase), IP address, user agent, and last activity timestamp. Shared across landing page, admin panel, and API servers via cookie-based authentication.
 
