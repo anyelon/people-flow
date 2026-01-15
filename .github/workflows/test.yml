@@ -31,7 +31,13 @@ jobs:
         run: npm ci
 
       - name: Derive appropriate SHAs for base and head for 'nx affected' commands
+        if: github.ref != 'refs/heads/main'
         uses: nrwl/nx-set-shas@v4
 
-      - name: Run tests for affected projects
+      - name: Run all tests (main branch)
+        if: github.ref == 'refs/heads/main'
+        run: npx nx run-many -t test --all --parallel=3 --configuration=ci
+
+      - name: Run tests for affected projects (PRs and other branches)
+        if: github.ref != 'refs/heads/main'
         run: npx nx affected -t test --parallel=3 --configuration=ci
