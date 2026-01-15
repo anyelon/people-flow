@@ -8,6 +8,30 @@
     },
     {
       "path": "./apps/web"
+    },
+    {
+      "path": "./libs/ui"
+    },
+    {
+      "path": "./libs/utils"
+    },
+    {
+      "path": "./libs/shared"
+    },
+    {
+      "path": "./libs/data-access"
+    },
+    {
+      "path": "./libs/features"
+    },
+    {
+      "path": "./libs/validation"
+    },
+    {
+      "path": "./apps/admin-e2e"
+    },
+    {
+      "path": "./apps/admin"
     }
   ]
 }

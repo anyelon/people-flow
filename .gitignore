@@ -44,5 +44,25 @@ Thumbs.db
 # Next.js
 .next
 out
+build
+next-env.d.ts
 
+# Playwright
 test-output
+/playwright-report/
+/playwright/.cache/
+/test-results/
+
+# Environment variables
+.env
+.env*.local
+.env.production
+
+# Logs
+*.log
+
+# Claude Code
+.claude/
+
+# Turbopack
+.turbo

@@ -1,101 +1,277 @@
-# MyWorkspace
+# PeopleFlow
 
-<a alt="Nx logo" href="https://nx.dev" target="_blank" rel="noreferrer"><img src="https://raw.githubusercontent.com/nrwl/nx/master/images/nx-logo.png" width="45"></a>
+A modern HR and talent management platform built with Next.js, React, and MongoDB in an Nx monorepo.
 
-✨ Your new, shiny [Nx workspace](https://nx.dev) is ready ✨.
+## Overview
 
-[Learn more about this workspace setup and its capabilities](https://nx.dev/nx-api/next?utm_source=nx_project&amp;utm_medium=readme&amp;utm_campaign=nx_projects) or run `npx nx graph` to visually explore what was created. Now, let's get you up to speed!
+PeopleFlow is a comprehensive platform for managing human resources, recruitment, and talent acquisition. The application consists of a marketing website and a feature-rich admin dashboard for managing users, jobs, candidates, and analytics.
 
-## Run tasks
+## Tech Stack
 
-To run the dev server for your app, use:
+- **Framework**: Next.js 16 with App Router
+- **UI Library**: React 19
+- **Language**: TypeScript 5.9 (strict mode)
+- **Styling**: Tailwind CSS 3 with CSS variables
+- **Component Library**: shadcn/ui (Radix UI-based)
+- **Monorepo Tool**: Nx 22.3.3
+- **Testing**: Jest (unit), Playwright (E2E)
+- **Icons**: Lucide React
+- **Build Tool**: Turbopack
 
-```sh
+## Project Structure
+
+```
+.
+├── apps/
+│   ├── web/                    # Marketing website (localhost:3000)
+│   │   ├── src/
+│   │   │   ├── app/           # Next.js App Router pages
+│   │   │   ├── components/    # Web-specific components
+│   │   │   └── lib/           # Business logic
+│   │   └── tailwind.config.js
+│   │
+│   ├── web-e2e/               # E2E tests for web app
+│   │
+│   ├── admin/                  # Admin dashboard (localhost:3001)
+│   │   ├── src/
+│   │   │   ├── app/           # Dashboard, profile, admin modules
+│   │   │   ├── components/    # Admin-specific components
+│   │   │   └── lib/           # Auth, sample data, utilities
+│   │   └── tailwind.config.js
+│   │
+│   └── admin-e2e/             # E2E tests for admin app
+│
+├── libs/
+│   └── ui/                     # Shared UI component library
+│       ├── src/
+│       │   ├── components/    # Reusable components
+│       │   │   ├── ui/        # shadcn/ui components
+│       │   │   └── peopleflow-logo/
+│       │   └── index.ts       # Library exports
+│       └── tailwind.config.js
+│
+├── CLAUDE.md                   # Development guidelines for AI assistance
+└── nx.json                     # Nx workspace configuration
+```
+
+## Applications
+
+### Web (Marketing Site)
+- **URL**: http://localhost:3000
+- **Features**:
+  - Landing page with hero section
+  - Find Job and Find Talent pages
+  - Responsive header with navigation
+  - Theme toggle (light/dark mode)
+  - Links to admin authentication
+
+### Admin (Dashboard)
+- **URL**: http://localhost:3001
+- **Features**:
+  - Authentication (signup/login with localStorage)
+  - Protected routes
+  - Dashboard with analytics widgets
+  - User profile management (Personal, Professional, Preferences, Security)
+  - Left navigation with 14 admin modules:
+    - Dashboard
+    - Admin Panel
+    - Application Tracking
+    - Candidate Pool
+    - Enrollment
+    - Invoices
+    - Jobs
+    - My Account
+    - Pay
+    - People
+    - Recruiter Status
+    - Skill Index
+    - System
+    - Team Dashboard
+
+## Getting Started
+
+### Prerequisites
+
+- Node.js 18+
+- npm or yarn
+
+### Installation
+
+```bash
+# Install dependencies
+npm install
+
+# Or with yarn
+yarn install
+```
+
+### Development
+
+```bash
+# Start web app (localhost:3000)
 npx nx dev web
+
+# Start admin app (localhost:3001)
+npx nx dev admin
+
+# Start both apps simultaneously
+npx nx run-many -t dev -p web admin
 ```
 
-To create a production bundle:
+### Building
 
-```sh
+```bash
+# Build web app
 npx nx build web
+
+# Build admin app
+npx nx build admin
+
+# Build all apps
+npx nx run-many -t build
 ```
 
-To see all available targets to run for a project, run:
+### Testing
 
-```sh
+```bash
+# Run unit tests
+npx nx test web
+npx nx test admin
+
+# Run E2E tests
+npx nx e2e web-e2e
+npx nx e2e admin-e2e
+
+# Run all tests
+npx nx run-many -t test
+```
+
+### Linting & Formatting
+
+```bash
+# Lint code
+npx nx lint web
+npx nx lint admin
+
+# Format code with Prettier
+npx nx format:write
+
+# Check formatting
+npx nx format:check
+```
+
+## Authentication
+
+The admin app uses localStorage-based authentication for demonstration purposes.
+
+**Test Account:**
+- Email: `admin@peopleflow.com`
+- Password: `admin123`
+
+**Signup:**
+- Navigate to http://localhost:3001/signup
+- Create a new account with:
+  - First and last name
+  - Valid email address
+  - Password (minimum 6 characters)
+
+**Login:**
+- Navigate to http://localhost:3001/login
+- Use test account or your created account
+
+## Color Theme
+
+The application uses a vibrant orange and black color scheme:
+- **Primary**: Vibrant orange (HSL: 24, 95%, 53%)
+- **Accent**: Medium orange
+- **Background**: Dynamic (light/dark mode)
+
+Colors are defined using CSS variables in `apps/*/src/app/global.css` and can be easily customized.
+
+## Shared Component Library
+
+Reusable components are located in `libs/ui` and can be imported across apps:
+
+```typescript
+import {
+  Button,
+  Card,
+  Input,
+  PeopleFlowLogo
+} from '@my-workspace/ui';
+```
+
+### Adding shadcn/ui Components
+
+```bash
+# Add a new shadcn/ui component
+npx shadcn@latest add [component-name]
+
+# Components are added to libs/ui/src/components/ui/
+```
+
+## Workspace Commands
+
+```bash
+# Show project details
 npx nx show project web
+
+# Visualize project graph
+npx nx graph
+
+# List all plugins
+npx nx list
+
+# Run affected tests (only changed projects)
+npx nx affected:test
+
+# Generate new Next.js app
+npx nx g @nx/next:app <app-name>
+
+# Generate new React library
+npx nx g @nx/react:lib <library-name>
 ```
 
-These targets are either [inferred automatically](https://nx.dev/concepts/inferred-tasks?utm_source=nx_project&utm_medium=readme&utm_campaign=nx_projects) or defined in the `project.json` or `package.json` files.
+## Project Features
 
-[More about running tasks in the docs &raquo;](https://nx.dev/features/run-tasks?utm_source=nx_project&utm_medium=readme&utm_campaign=nx_projects)
+- ✅ Monorepo architecture with Nx
+- ✅ Two Next.js applications (web + admin)
+- ✅ Shared component library
+- ✅ TypeScript strict mode
+- ✅ Tailwind CSS with custom theme
+- ✅ shadcn/ui component library
+- ✅ Authentication system
+- ✅ Protected routes
+- ✅ Responsive design
+- ✅ Dark mode support
+- ✅ E2E testing with Playwright
+- ✅ Unit testing with Jest
+- ✅ ESLint + Prettier
 
-## Add new projects
+## Development Guidelines
 
-While you could add new projects to your workspace manually, you might want to leverage [Nx plugins](https://nx.dev/concepts/nx-plugins?utm_source=nx_project&utm_medium=readme&utm_campaign=nx_projects) and their [code generation](https://nx.dev/features/generate-code?utm_source=nx_project&utm_medium=readme&utm_campaign=nx_projects) feature.
+For detailed development guidelines, coding standards, and best practices, see [CLAUDE.md](./CLAUDE.md).
 
-Use the plugin's generator to create new projects.
+Key principles:
+- Test-Driven Development (TDD)
+- TypeScript strict mode (no `any` types)
+- Functional programming patterns
+- Clean Architecture
+- WCAG 2.2 AA accessibility compliance
+- Component-based design
 
-To generate a new application, use:
+## Contributing
 
-```sh
-npx nx g @nx/next:app demo
-```
+1. Follow the guidelines in [CLAUDE.md](./CLAUDE.md)
+2. Write tests for all new features
+3. Ensure all tests pass before submitting
+4. Use conventional commit messages
+5. Keep PRs focused and small
 
-To generate a new library, use:
+## License
 
-```sh
-npx nx g @nx/react:lib mylib
-```
+Proprietary - All rights reserved
 
-You can use `npx nx list` to get a list of installed plugins. Then, run `npx nx list <plugin-name>` to learn about more specific capabilities of a particular plugin. Alternatively, [install Nx Console](https://nx.dev/getting-started/editor-setup?utm_source=nx_project&utm_medium=readme&utm_campaign=nx_projects) to browse plugins and generators in your IDE.
+## Support
 
-[Learn more about Nx plugins &raquo;](https://nx.dev/concepts/nx-plugins?utm_source=nx_project&utm_medium=readme&utm_campaign=nx_projects) | [Browse the plugin registry &raquo;](https://nx.dev/plugin-registry?utm_source=nx_project&utm_medium=readme&utm_campaign=nx_projects)
-
-## Set up CI!
-
-### Step 1
-
-To connect to Nx Cloud, run the following command:
-
-```sh
-npx nx connect
-```
-
-Connecting to Nx Cloud ensures a [fast and scalable CI](https://nx.dev/ci/intro/why-nx-cloud?utm_source=nx_project&utm_medium=readme&utm_campaign=nx_projects) pipeline. It includes features such as:
-
-- [Remote caching](https://nx.dev/ci/features/remote-cache?utm_source=nx_project&utm_medium=readme&utm_campaign=nx_projects)
-- [Task distribution across multiple machines](https://nx.dev/ci/features/distribute-task-execution?utm_source=nx_project&utm_medium=readme&utm_campaign=nx_projects)
-- [Automated e2e test splitting](https://nx.dev/ci/features/split-e2e-tasks?utm_source=nx_project&utm_medium=readme&utm_campaign=nx_projects)
-- [Task flakiness detection and rerunning](https://nx.dev/ci/features/flaky-tasks?utm_source=nx_project&utm_medium=readme&utm_campaign=nx_projects)
-
-### Step 2
-
-Use the following command to configure a CI workflow for your workspace:
-
-```sh
-npx nx g ci-workflow
-```
-
-[Learn more about Nx on CI](https://nx.dev/ci/intro/ci-with-nx#ready-get-started-with-your-provider?utm_source=nx_project&utm_medium=readme&utm_campaign=nx_projects)
-
-## Install Nx Console
-
-Nx Console is an editor extension that enriches your developer experience. It lets you run tasks, generate code, and improves code autocompletion in your IDE. It is available for VSCode and IntelliJ.
-
-[Install Nx Console &raquo;](https://nx.dev/getting-started/editor-setup?utm_source=nx_project&utm_medium=readme&utm_campaign=nx_projects)
-
-## Useful links
-
-Learn more:
-
-- [Learn more about this workspace setup](https://nx.dev/nx-api/next?utm_source=nx_project&amp;utm_medium=readme&amp;utm_campaign=nx_projects)
-- [Learn about Nx on CI](https://nx.dev/ci/intro/ci-with-nx?utm_source=nx_project&utm_medium=readme&utm_campaign=nx_projects)
-- [Releasing Packages with Nx release](https://nx.dev/features/manage-releases?utm_source=nx_project&utm_medium=readme&utm_campaign=nx_projects)
-- [What are Nx plugins?](https://nx.dev/concepts/nx-plugins?utm_source=nx_project&utm_medium=readme&utm_campaign=nx_projects)
-
-And join the Nx community:
-- [Discord](https://go.nx.dev/community)
-- [Follow us on X](https://twitter.com/nxdevtools) or [LinkedIn](https://www.linkedin.com/company/nrwl)
-- [Our Youtube channel](https://www.youtube.com/@nxdevtools)
-- [Our blog](https://nx.dev/blog?utm_source=nx_project&utm_medium=readme&utm_campaign=nx_projects)
+For issues or questions, please contact the development team.
