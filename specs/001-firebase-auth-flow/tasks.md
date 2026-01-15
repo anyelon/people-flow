@@ -1,0 +1,629 @@
+# Tasks: Firebase Authentication Flow with MongoDB Profile Storage
+
+**Input**: Design documents from `/specs/001-firebase-auth-flow/`
+**Prerequisites**: plan.md, spec.md, research.md, data-model.md, contracts/
+
+**Tests**: Tests are included as part of TDD workflow following project constitution requirements.
+
+**Organization**: Tasks are grouped by user story to enable independent implementation and testing of each story.
+
+**Updated (2026-01-15)**: Incorporated implementation clarifications:
+- Firebase Emulator + MongoDB Docker for local development (fully offline)
+- Logging: Console logger for development, GCP Cloud Logging for production (environment-based)
+- Environment: Per-app `.env.sample` templates (web, admin, admin-api)
+- Testing: TDD (red-green-refactor) for unit tests, component tests written after implementation
+- Admin-API: Port 3001, serves both API endpoints and admin static files
+- Session cookies: `domain: 'localhost'` for local development
+- OpenAPI: Auto-generated from Fastify schemas using @fastify/swagger
+
+## Format: `[ID] [P?] [Story] Description`
+
+- **[P]**: Can run in parallel (different files, no dependencies)
+- **[Story]**: Which user story this task belongs to (e.g., US1, US2, US3)
+- Include exact file paths in descriptions
+
+## Phase 1: Setup (Shared Infrastructure)
+
+**Purpose**: Project initialization and basic structure for all 4 applications
+
+- [ ] T001 Create admin-api Fastify application using Nx generator in apps/admin-api/
+- [ ] T002 Create admin-api-component-tests project using Nx generator in apps/admin-api-component-tests/
+- [ ] T003 [P] Configure TypeScript strict mode in apps/admin-api/tsconfig.json
+- [ ] T004 [P] Configure Jest for unit tests in apps/admin-api/jest.config.ts
+- [ ] T005 [P] Configure Jest for component tests in apps/admin-api-component-tests/jest.config.ts
+- [ ] T006 [P] Install Firebase Admin SDK, MongoDB driver, Fastify dependencies in apps/admin-api/
+- [ ] T007 [P] Install testcontainers, Docker management dependencies in apps/admin-api-component-tests/
+- [ ] T008 [P] Create .env.sample template in apps/admin-api/.env.sample with Firebase Emulator, MongoDB Docker, logging config variables
+- [ ] T009 [P] Create .env.sample template in apps/web/.env.sample with Firebase Client SDK config
+- [ ] T010 [P] Create .env.sample template in apps/admin/.env.sample with Firebase Client SDK config
+- [ ] T011 [P] Configure ESLint rules for admin-api in apps/admin-api/.eslintrc.json
+- [ ] T012 Create project structure: domain/, application/, infrastructure/, lib/ in apps/admin-api/src/
+
+---
+
+## Phase 2: Foundational (Blocking Prerequisites)
+
+**Purpose**: Core infrastructure that MUST be complete before ANY user story can be implemented
+
+**⚠️ CRITICAL**: No user story work can begin until this phase is complete
+
+### MongoDB Infrastructure
+
+- [ ] T013 Implement MongoDB connection with connection pooling in apps/admin-api/src/infrastructure/database/mongodb-connection.ts
+- [ ] T014 Create MongoDB schema validation for users collection in apps/admin-api/src/infrastructure/database/mongodb-connection.ts
+- [ ] T015 Create MongoDB schema validation for rbac_roles collection in apps/admin-api/src/infrastructure/database/mongodb-connection.ts
+- [ ] T016 Create MongoDB indexes (firebaseUID, email, role, roleName) in apps/admin-api/src/infrastructure/database/mongodb-connection.ts
+- [ ] T017 Implement MongoDB helper for component tests in apps/admin-api-component-tests/src/helpers/mongodb-helper.ts
+
+### Firebase Admin SDK Infrastructure
+
+- [ ] T018 [P] Implement Firebase Admin SDK initialization in apps/admin-api/src/infrastructure/firebase/firebase-admin.ts
+- [ ] T019 [P] Implement session cookie creation function in apps/admin-api/src/infrastructure/firebase/firebase-admin.ts
+- [ ] T020 [P] Implement session cookie validation function in apps/admin-api/src/infrastructure/firebase/session-validator.ts
+- [ ] T021 [P] Write unit tests for session-validator in apps/admin-api/src/infrastructure/firebase/session-validator.spec.ts
+- [ ] T022 [P] Implement Firebase Emulator helper for component tests in apps/admin-api-component-tests/src/helpers/firebase-emulator-helper.ts
+
+### Logging Infrastructure (Console Dev / GCP Prod)
+
+- [ ] T023 [P] Define logger interface (severity, message, userId, requestId) in apps/admin-api/src/infrastructure/logging/logger.interface.ts
+- [ ] T024 [P] Implement console logger for development in apps/admin-api/src/infrastructure/logging/console-logger.ts
+- [ ] T025 [P] Implement GCP Cloud Logging for production in apps/admin-api/src/infrastructure/logging/gcp-logger.ts
+- [ ] T026 [P] Write unit tests for console-logger in apps/admin-api/src/infrastructure/logging/console-logger.spec.ts
+- [ ] T027 [P] Write unit tests for gcp-logger in apps/admin-api/src/infrastructure/logging/gcp-logger.spec.ts
+
+### Domain Layer Foundations
+
+- [ ] T028 [P] Create Result type for error handling in apps/admin-api/src/domain/types/result.ts
+- [ ] T029 [P] Create Email value object with validation in apps/admin-api/src/domain/value-objects/email.vo.ts
+- [ ] T030 [P] Write unit tests for Email value object in apps/admin-api/src/domain/value-objects/email.vo.spec.ts
+- [ ] T031 [P] Create Password value object with validation in apps/admin-api/src/domain/value-objects/password.vo.ts
+- [ ] T032 [P] Write unit tests for Password value object in apps/admin-api/src/domain/value-objects/password.vo.spec.ts
+- [ ] T033 [P] Create User entity with validation in apps/admin-api/src/domain/entities/user.entity.ts
+- [ ] T034 [P] Write unit tests for User entity in apps/admin-api/src/domain/entities/user.entity.spec.ts
+- [ ] T035 [P] Create RBAC Role entity in apps/admin-api/src/domain/entities/rbac-role.entity.ts
+- [ ] T036 [P] Write unit tests for RBAC Role entity in apps/admin-api/src/domain/entities/rbac-role.entity.spec.ts
+
+### Repository Interfaces
+
+- [ ] T037 [P] Define UserRepository interface in apps/admin-api/src/domain/repositories/user-repository.interface.ts
+- [ ] T038 [P] Define RBACRepository interface in apps/admin-api/src/domain/repositories/rbac-repository.interface.ts
+
+### Fastify Server Base
+
+- [ ] T039 Create Fastify server entry point in apps/admin-api/src/main.ts
+- [ ] T040 Configure Fastify plugins (helmet, cors, rate-limit) in apps/admin-api/src/main.ts
+- [ ] T041 [P] Implement error handler middleware in apps/admin-api/src/infrastructure/http/middlewares/error-handler.ts
+- [ ] T042 [P] Implement authentication middleware skeleton in apps/admin-api/src/infrastructure/http/middlewares/auth-middleware.ts
+- [ ] T043 [P] Implement RBAC middleware skeleton in apps/admin-api/src/infrastructure/http/middlewares/rbac-middleware.ts
+
+### OpenAPI Documentation Base
+
+- [ ] T044 [P] Configure Fastify Swagger for OpenAPI generation in apps/admin-api/src/infrastructure/http/openapi/openapi-spec.ts
+- [ ] T045 [P] Configure Scalar UI for API documentation in apps/admin-api/src/infrastructure/http/openapi/scalar-config.ts
+
+### Test Infrastructure
+
+- [ ] T046 [P] Create Docker helper for testcontainers in apps/admin-api-component-tests/src/helpers/docker-helper.ts
+- [ ] T047 [P] Create test server helper (Fastify instance for testing) in apps/admin-api-component-tests/src/helpers/test-server.ts
+- [ ] T048 [P] Create user fixtures for component tests in apps/admin-api-component-tests/src/fixtures/users.fixture.ts
+- [ ] T049 [P] Create role fixtures for component tests in apps/admin-api-component-tests/src/fixtures/roles.fixture.ts
+- [ ] T050 [P] Create permission fixtures for component tests in apps/admin-api-component-tests/src/fixtures/permissions.fixture.ts
+
+### RBAC Seeding
+
+- [ ] T051 Implement RBAC role seeding script for initial roles (admin, user, guest) in apps/admin-api/src/infrastructure/database/seed-rbac.ts
+- [ ] T052 Create RBAC seed data with permissions per research.md in apps/admin-api/src/infrastructure/database/seed-rbac.ts
+
+**Checkpoint**: Foundation ready - user story implementation can now begin in parallel
+
+---
+
+## Phase 3: User Story 1 - New User Registration (Priority: P1) 🎯 MVP
+
+**Goal**: Allow new users to register with email/password, create profile in MongoDB, and automatically sign in
+
+**Independent Test**: Visit sign-up page, enter valid credentials, verify account created in Firebase and MongoDB with session cookie
+
+### Domain Layer (US1)
+
+- [ ] T053 [P] [US1] Write unit test for name validation in apps/web/src/lib/validation/name-validator.spec.ts
+- [ ] T054 [P] [US1] Implement name validator (firstName, lastName) in apps/web/src/lib/validation/name-validator.ts
+- [ ] T055 [P] [US1] Write unit test for email validation in apps/web/src/lib/validation/email-validator.spec.ts
+- [ ] T056 [P] [US1] Implement email validator in apps/web/src/lib/validation/email-validator.ts
+- [ ] T057 [P] [US1] Write unit test for password validation in apps/web/src/lib/validation/password-validator.spec.ts
+- [ ] T058 [P] [US1] Implement password validator in apps/web/src/lib/validation/password-validator.ts
+
+### Application Layer (US1)
+
+- [ ] T059 [P] [US1] Create SignUpRequest DTO in apps/admin-api/src/application/dtos/sign-up.dto.ts
+- [ ] T060 [P] [US1] Create UserProfileResponse DTO in apps/admin-api/src/application/dtos/user-profile.dto.ts
+- [ ] T061 [US1] Write unit test for AuthService.signUp in apps/admin-api/src/application/services/auth-service.spec.ts
+- [ ] T062 [US1] Implement AuthService.signUp (Firebase + MongoDB transaction) in apps/admin-api/src/application/services/auth-service.ts
+- [ ] T063 [US1] Write unit test for UserService.createProfile in apps/admin-api/src/application/services/user-service.spec.ts
+- [ ] T064 [US1] Implement UserService.createProfile in apps/admin-api/src/application/services/user-service.ts
+
+### Infrastructure Layer (US1)
+
+- [ ] T065 [US1] Write unit test for UserRepository.create in apps/admin-api/src/infrastructure/database/user-repository.spec.ts
+- [ ] T066 [US1] Implement UserRepository.create (MongoDB insert) in apps/admin-api/src/infrastructure/database/user-repository.ts
+- [ ] T067 [US1] Write unit test for UserRepository.findByFirebaseUID in apps/admin-api/src/infrastructure/database/user-repository.spec.ts
+- [ ] T068 [US1] Implement UserRepository.findByFirebaseUID in apps/admin-api/src/infrastructure/database/user-repository.ts
+- [ ] T069 [US1] Implement POST /api/auth/sign-up route with validation in apps/admin-api/src/infrastructure/http/routes/auth.routes.ts
+- [ ] T070 [US1] Add OpenAPI schema for POST /api/auth/sign-up in apps/admin-api/src/infrastructure/http/routes/auth.routes.ts
+
+### Frontend (US1)
+
+- [ ] T071 [P] [US1] Create sign-up page component in apps/web/src/app/(auth)/sign-up/page.tsx
+- [ ] T072 [P] [US1] Create sign-up form component with validation in apps/web/src/app/(auth)/sign-up/components/SignUpForm.tsx
+- [ ] T073 [P] [US1] Implement auth API client for sign-up in apps/web/src/lib/api-client/auth-client.ts
+- [ ] T074 [P] [US1] Write unit test for auth-client.signUp in apps/web/src/lib/api-client/auth-client.spec.ts
+
+### Component Tests (US1)
+
+- [ ] T075 [US1] Write component test for sign-up flow (Firebase + MongoDB) in apps/admin-api-component-tests/src/tests/auth.component.spec.ts
+- [ ] T076 [US1] Verify component test captures duplicate email error in apps/admin-api-component-tests/src/tests/auth.component.spec.ts
+- [ ] T077 [US1] Verify component test captures password validation error in apps/admin-api-component-tests/src/tests/auth.component.spec.ts
+
+### E2E Tests (US1)
+
+- [ ] T078 [US1] Create sign-up page model in apps/web-e2e/src/page-models/sign-up-page-model.ts
+- [ ] T079 [US1] Write E2E test for successful sign-up flow in apps/web-e2e/src/auth/sign-up.spec.ts
+- [ ] T080 [US1] Write E2E test for duplicate email error in apps/web-e2e/src/auth/sign-up.spec.ts
+
+**Checkpoint**: User Story 1 complete and testable - users can register and sign in
+
+---
+
+## Phase 4: User Story 4 - Admin Application Access Protection (Priority: P1)
+
+**Goal**: Protect admin pages with authentication and RBAC checks, redirect unauthenticated users to sign-in
+
+**Independent Test**: Attempt to access admin pages without authentication (redirect to sign-in), with different roles (verify RBAC)
+
+**Note**: US4 and US5 can be implemented in parallel with US1 after foundational phase
+
+### Application Layer (US4)
+
+- [ ] T081 [P] [US4] Write unit test for RBACService.checkPermission in apps/admin-api/src/application/services/rbac-service.spec.ts
+- [ ] T082 [P] [US4] Implement RBACService.checkPermission in apps/admin-api/src/application/services/rbac-service.ts
+- [ ] T083 [P] [US4] Write unit test for RBACService.getUserPermissions in apps/admin-api/src/application/services/rbac-service.spec.ts
+- [ ] T084 [P] [US4] Implement RBACService.getUserPermissions in apps/admin-api/src/application/services/rbac-service.ts
+
+### Infrastructure Layer (US4)
+
+- [ ] T085 [US4] Write unit test for RBACRepository.findRoleByName in apps/admin-api/src/infrastructure/database/rbac-repository.spec.ts
+- [ ] T086 [US4] Implement RBACRepository.findRoleByName in apps/admin-api/src/infrastructure/database/rbac-repository.ts
+- [ ] T087 [US4] Complete auth-middleware implementation (validate session cookie) in apps/admin-api/src/infrastructure/http/middlewares/auth-middleware.ts
+- [ ] T088 [US4] Complete rbac-middleware implementation (check permissions) in apps/admin-api/src/infrastructure/http/middlewares/rbac-middleware.ts
+
+### Frontend (US4)
+
+- [ ] T089 [P] [US4] Create auth layout for admin app in apps/admin/src/app/layout.tsx
+- [ ] T090 [P] [US4] Implement session validation client-side in apps/admin/src/lib/auth/session-validator.ts
+- [ ] T091 [P] [US4] Create protected route wrapper component in apps/admin/src/components/ProtectedRoute.tsx
+- [ ] T092 [P] [US4] Create admin dashboard page in apps/admin/src/app/dashboard/page.tsx
+
+### Component Tests (US4)
+
+- [ ] T093 [US4] Write component test for unauthenticated access (401) in apps/admin-api-component-tests/src/tests/auth.component.spec.ts
+- [ ] T094 [US4] Write component test for unauthorized role access (403) in apps/admin-api-component-tests/src/tests/rbac.component.spec.ts
+- [ ] T095 [US4] Write component test for admin role access (200) in apps/admin-api-component-tests/src/tests/rbac.component.spec.ts
+
+### E2E Tests (US4)
+
+- [ ] T096 [US4] Create admin dashboard page model in apps/admin-e2e/src/page-models/dashboard-page-model.ts
+- [ ] T097 [US4] Write E2E test for unauthenticated redirect to sign-in in apps/admin-e2e/src/auth/protected-routes.spec.ts
+- [ ] T098 [US4] Write E2E test for admin role accessing dashboard in apps/admin-e2e/src/auth/protected-routes.spec.ts
+
+**Checkpoint**: Admin pages protected with authentication and RBAC
+
+---
+
+## Phase 5: User Story 5 - API Endpoint Protection (Priority: P1)
+
+**Goal**: Protect all API endpoints with Firebase session validation and RBAC checks
+
+**Independent Test**: Make API requests without auth (401), with wrong role (403), with correct role (200)
+
+**Note**: US5 can be implemented in parallel with US1 and US4 after foundational phase
+
+### Infrastructure Layer (US5)
+
+- [ ] T099 [P] [US5] Apply auth-middleware to all protected routes in apps/admin-api/src/infrastructure/http/routes/users.routes.ts
+- [ ] T100 [P] [US5] Apply rbac-middleware to role-restricted routes in apps/admin-api/src/infrastructure/http/routes/users.routes.ts
+- [ ] T101 [P] [US5] Apply auth-middleware to rbac routes in apps/admin-api/src/infrastructure/http/routes/rbac.routes.ts
+- [ ] T102 [P] [US5] Add OpenAPI security definitions to protected endpoints in apps/admin-api/src/infrastructure/http/openapi/openapi-spec.ts
+
+### Logging (US5)
+
+- [ ] T103 [US5] Implement logging for unauthorized access attempts in apps/admin-api/src/infrastructure/http/middlewares/auth-middleware.ts
+- [ ] T104 [US5] Implement logging for RBAC permission denied in apps/admin-api/src/infrastructure/http/middlewares/rbac-middleware.ts
+
+### Component Tests (US5)
+
+- [ ] T105 [P] [US5] Write component test for POST /api/users without auth (401) in apps/admin-api-component-tests/src/tests/users.component.spec.ts
+- [ ] T106 [P] [US5] Write component test for DELETE /api/users with user role (403) in apps/admin-api-component-tests/src/tests/users.component.spec.ts
+- [ ] T107 [P] [US5] Write component test for DELETE /api/users with admin role (200) in apps/admin-api-component-tests/src/tests/users.component.spec.ts
+
+**Checkpoint**: All API endpoints protected with authentication and RBAC
+
+---
+
+## Phase 6: User Story 2 - Existing User Sign In (Priority: P2)
+
+**Goal**: Allow existing users to sign in with email/password, create session cookie, and access platform
+
+**Independent Test**: Sign in with valid credentials, verify session cookie created, access protected resources
+
+### Application Layer (US2)
+
+- [ ] T108 [P] [US2] Create SignInRequest DTO in apps/admin-api/src/application/dtos/sign-in.dto.ts
+- [ ] T109 [US2] Write unit test for AuthService.signIn in apps/admin-api/src/application/services/auth-service.spec.ts
+- [ ] T110 [US2] Implement AuthService.signIn (verify credentials, create session) in apps/admin-api/src/application/services/auth-service.ts
+
+### Infrastructure Layer (US2)
+
+- [ ] T111 [US2] Implement POST /api/auth/sign-in route in apps/admin-api/src/infrastructure/http/routes/auth.routes.ts
+- [ ] T112 [US2] Add OpenAPI schema for POST /api/auth/sign-in in apps/admin-api/src/infrastructure/http/routes/auth.routes.ts
+
+### Logging (US2)
+
+- [ ] T113 [US2] Implement logging for successful sign-in events in apps/admin-api/src/application/services/auth-service.ts
+- [ ] T114 [US2] Implement logging for failed sign-in attempts in apps/admin-api/src/application/services/auth-service.ts
+
+### Frontend (US2)
+
+- [ ] T115 [P] [US2] Create sign-in page component in apps/web/src/app/(auth)/sign-in/page.tsx
+- [ ] T116 [P] [US2] Create sign-in form component in apps/web/src/app/(auth)/sign-in/components/SignInForm.tsx
+- [ ] T117 [P] [US2] Implement auth API client for sign-in in apps/web/src/lib/api-client/auth-client.ts
+- [ ] T118 [P] [US2] Write unit test for auth-client.signIn in apps/web/src/lib/api-client/auth-client.spec.ts
+
+### Component Tests (US2)
+
+- [ ] T119 [US2] Write component test for successful sign-in in apps/admin-api-component-tests/src/tests/auth.component.spec.ts
+- [ ] T120 [US2] Write component test for invalid credentials (401) in apps/admin-api-component-tests/src/tests/auth.component.spec.ts
+- [ ] T121 [US2] Write component test for session cookie creation in apps/admin-api-component-tests/src/tests/session.component.spec.ts
+
+### E2E Tests (US2)
+
+- [ ] T122 [US2] Create sign-in page model in apps/web-e2e/src/page-models/sign-in-page-model.ts
+- [ ] T123 [US2] Write E2E test for successful sign-in flow in apps/web-e2e/src/auth/sign-in.spec.ts
+- [ ] T124 [US2] Write E2E test for invalid credentials error in apps/web-e2e/src/auth/sign-in.spec.ts
+- [ ] T125 [US2] Write E2E test for session sharing across apps (web → admin) in apps/web-e2e/src/auth/session-sharing.spec.ts
+
+**Checkpoint**: Users can sign in and access platform with shared session
+
+---
+
+## Phase 7: User Story 6 - User Profile Creation and Management (Priority: P2)
+
+**Goal**: Allow users to view and update their profiles, admins to list all users
+
+**Independent Test**: Sign in, view profile, update profile fields, verify changes persist
+
+### Application Layer (US6)
+
+- [ ] T126 [P] [US6] Create UpdateProfileRequest DTO in apps/admin-api/src/application/dtos/user-profile.dto.ts
+- [ ] T127 [US6] Write unit test for UserService.getProfile in apps/admin-api/src/application/services/user-service.spec.ts
+- [ ] T128 [US6] Implement UserService.getProfile in apps/admin-api/src/application/services/user-service.ts
+- [ ] T129 [US6] Write unit test for UserService.updateProfile in apps/admin-api/src/application/services/user-service.spec.ts
+- [ ] T130 [US6] Implement UserService.updateProfile in apps/admin-api/src/application/services/user-service.ts
+- [ ] T131 [US6] Write unit test for UserService.listUsers in apps/admin-api/src/application/services/user-service.spec.ts
+- [ ] T132 [US6] Implement UserService.listUsers (pagination, filtering) in apps/admin-api/src/application/services/user-service.ts
+
+### Infrastructure Layer (US6)
+
+- [ ] T133 [US6] Write unit test for UserRepository.update in apps/admin-api/src/infrastructure/database/user-repository.spec.ts
+- [ ] T134 [US6] Implement UserRepository.update in apps/admin-api/src/infrastructure/database/user-repository.ts
+- [ ] T135 [US6] Write unit test for UserRepository.findAll in apps/admin-api/src/infrastructure/database/user-repository.spec.ts
+- [ ] T136 [US6] Implement UserRepository.findAll (pagination, filtering) in apps/admin-api/src/infrastructure/database/user-repository.ts
+- [ ] T137 [US6] Implement GET /api/users/me route in apps/admin-api/src/infrastructure/http/routes/users.routes.ts
+- [ ] T138 [US6] Implement PATCH /api/users/me route in apps/admin-api/src/infrastructure/http/routes/users.routes.ts
+- [ ] T139 [US6] Implement GET /api/users route (admin-only) in apps/admin-api/src/infrastructure/http/routes/users.routes.ts
+- [ ] T140 [P] [US6] Add OpenAPI schema for GET /api/users/me in apps/admin-api/src/infrastructure/http/routes/users.routes.ts
+- [ ] T141 [P] [US6] Add OpenAPI schema for PATCH /api/users/me in apps/admin-api/src/infrastructure/http/routes/users.routes.ts
+- [ ] T142 [P] [US6] Add OpenAPI schema for GET /api/users in apps/admin-api/src/infrastructure/http/routes/users.routes.ts
+
+### Frontend (US6)
+
+- [ ] T143 [P] [US6] Create user profile page in apps/admin/src/app/profile/page.tsx
+- [ ] T144 [P] [US6] Create profile update form component in apps/admin/src/app/profile/components/ProfileForm.tsx
+- [ ] T145 [P] [US6] Implement users API client in apps/admin/src/lib/api-client/users-client.ts
+- [ ] T146 [P] [US6] Write unit test for users-client in apps/admin/src/lib/api-client/users-client.spec.ts
+
+### Component Tests (US6)
+
+- [ ] T147 [P] [US6] Write component test for GET /api/users/me in apps/admin-api-component-tests/src/tests/users.component.spec.ts
+- [ ] T148 [P] [US6] Write component test for PATCH /api/users/me in apps/admin-api-component-tests/src/tests/users.component.spec.ts
+- [ ] T149 [P] [US6] Write component test for GET /api/users (admin) in apps/admin-api-component-tests/src/tests/users.component.spec.ts
+- [ ] T150 [P] [US6] Write component test for GET /api/users (user role, 403) in apps/admin-api-component-tests/src/tests/users.component.spec.ts
+
+### E2E Tests (US6)
+
+- [ ] T151 [US6] Create profile page model in apps/admin-e2e/src/page-models/profile-page-model.ts
+- [ ] T152 [US6] Write E2E test for viewing profile in apps/admin-e2e/src/profile/view-profile.spec.ts
+- [ ] T153 [US6] Write E2E test for updating profile in apps/admin-e2e/src/profile/update-profile.spec.ts
+
+**Checkpoint**: Users can manage their profiles, admins can list all users
+
+---
+
+## Phase 8: User Story 7 - RBAC Permission Management (Priority: P2)
+
+**Goal**: Admins can view and modify RBAC roles and permissions through admin UI
+
+**Independent Test**: Sign in as admin, navigate to RBAC module, view roles, modify permissions, verify changes take effect
+
+### Application Layer (US7)
+
+- [ ] T154 [P] [US7] Create RBACRoleResponse DTO in apps/admin-api/src/application/dtos/rbac-role.dto.ts
+- [ ] T155 [P] [US7] Create UpdateRBACRoleRequest DTO in apps/admin-api/src/application/dtos/rbac-role.dto.ts
+- [ ] T156 [US7] Write unit test for RBACService.listRoles in apps/admin-api/src/application/services/rbac-service.spec.ts
+- [ ] T157 [US7] Implement RBACService.listRoles in apps/admin-api/src/application/services/rbac-service.ts
+- [ ] T158 [US7] Write unit test for RBACService.getRole in apps/admin-api/src/application/services/rbac-service.spec.ts
+- [ ] T159 [US7] Implement RBACService.getRole in apps/admin-api/src/application/services/rbac-service.ts
+- [ ] T160 [US7] Write unit test for RBACService.updateRole in apps/admin-api/src/application/services/rbac-service.spec.ts
+- [ ] T161 [US7] Implement RBACService.updateRole (prevent removing last admin) in apps/admin-api/src/application/services/rbac-service.ts
+
+### Infrastructure Layer (US7)
+
+- [ ] T162 [US7] Write unit test for RBACRepository.findAll in apps/admin-api/src/infrastructure/database/rbac-repository.spec.ts
+- [ ] T163 [US7] Implement RBACRepository.findAll in apps/admin-api/src/infrastructure/database/rbac-repository.ts
+- [ ] T164 [US7] Write unit test for RBACRepository.update in apps/admin-api/src/infrastructure/database/rbac-repository.spec.ts
+- [ ] T165 [US7] Implement RBACRepository.update in apps/admin-api/src/infrastructure/database/rbac-repository.ts
+- [ ] T166 [US7] Implement GET /api/rbac/roles route in apps/admin-api/src/infrastructure/http/routes/rbac.routes.ts
+- [ ] T167 [US7] Implement GET /api/rbac/roles/{roleName} route in apps/admin-api/src/infrastructure/http/routes/rbac.routes.ts
+- [ ] T168 [US7] Implement PATCH /api/rbac/roles/{roleName} route (admin-only) in apps/admin-api/src/infrastructure/http/routes/rbac.routes.ts
+- [ ] T169 [P] [US7] Add OpenAPI schema for GET /api/rbac/roles in apps/admin-api/src/infrastructure/http/routes/rbac.routes.ts
+- [ ] T170 [P] [US7] Add OpenAPI schema for GET /api/rbac/roles/{roleName} in apps/admin-api/src/infrastructure/http/routes/rbac.routes.ts
+- [ ] T171 [P] [US7] Add OpenAPI schema for PATCH /api/rbac/roles/{roleName} in apps/admin-api/src/infrastructure/http/routes/rbac.routes.ts
+
+### Frontend (US7)
+
+- [ ] T172 [P] [US7] Create RBAC management page in apps/admin/src/app/rbac/page.tsx
+- [ ] T173 [P] [US7] Create permissions matrix component in apps/admin/src/app/rbac/components/PermissionsMatrix/index.tsx
+- [ ] T174 [P] [US7] Implement RBAC API client in apps/admin/src/lib/api-client/rbac-client.ts
+- [ ] T175 [P] [US7] Write unit test for rbac-client in apps/admin/src/lib/api-client/rbac-client.spec.ts
+
+### Component Tests (US7)
+
+- [ ] T176 [P] [US7] Write component test for GET /api/rbac/roles in apps/admin-api-component-tests/src/tests/rbac.component.spec.ts
+- [ ] T177 [P] [US7] Write component test for GET /api/rbac/roles/{roleName} in apps/admin-api-component-tests/src/tests/rbac.component.spec.ts
+- [ ] T178 [P] [US7] Write component test for PATCH /api/rbac/roles/{roleName} in apps/admin-api-component-tests/src/tests/rbac.component.spec.ts
+- [ ] T179 [P] [US7] Write component test for preventing last admin removal in apps/admin-api-component-tests/src/tests/rbac.component.spec.ts
+
+### E2E Tests (US7)
+
+- [ ] T180 [US7] Create RBAC page model in apps/admin-e2e/src/page-models/rbac-page-model.ts
+- [ ] T181 [US7] Write E2E test for viewing RBAC matrix in apps/admin-e2e/src/rbac/view-rbac.spec.ts
+- [ ] T182 [US7] Write E2E test for modifying role permissions in apps/admin-e2e/src/rbac/modify-permissions.spec.ts
+- [ ] T183 [US7] Write E2E test for non-admin access denied in apps/admin-e2e/src/rbac/access-denied.spec.ts
+
+**Checkpoint**: Admins can manage RBAC roles and permissions
+
+---
+
+## Phase 9: User Story 3 - Authenticated User Sign Out (Priority: P3)
+
+**Goal**: Allow users to sign out, revoke session cookie, terminate access across all apps
+
+**Independent Test**: Sign in, sign out, verify session cookie revoked, cannot access protected resources
+
+### Application Layer (US3)
+
+- [ ] T184 [US3] Write unit test for AuthService.signOut in apps/admin-api/src/application/services/auth-service.spec.ts
+- [ ] T185 [US3] Implement AuthService.signOut (revoke session cookie) in apps/admin-api/src/application/services/auth-service.ts
+
+### Infrastructure Layer (US3)
+
+- [ ] T186 [US3] Implement POST /api/auth/sign-out route in apps/admin-api/src/infrastructure/http/routes/auth.routes.ts
+- [ ] T187 [US3] Add OpenAPI schema for POST /api/auth/sign-out in apps/admin-api/src/infrastructure/http/routes/auth.routes.ts
+
+### Logging (US3)
+
+- [ ] T188 [US3] Implement logging for sign-out events in apps/admin-api/src/application/services/auth-service.ts
+
+### Frontend (US3)
+
+- [ ] T189 [P] [US3] Create sign-out button component in apps/web/src/components/SignOutButton.tsx
+- [ ] T190 [P] [US3] Add sign-out button to admin layout in apps/admin/src/app/layout.tsx
+- [ ] T191 [P] [US3] Implement auth API client for sign-out in apps/web/src/lib/api-client/auth-client.ts
+
+### Component Tests (US3)
+
+- [ ] T192 [US3] Write component test for POST /api/auth/sign-out in apps/admin-api-component-tests/src/tests/auth.component.spec.ts
+- [ ] T193 [US3] Write component test for session cookie invalidation in apps/admin-api-component-tests/src/tests/session.component.spec.ts
+
+### E2E Tests (US3)
+
+- [ ] T194 [US3] Write E2E test for sign-out from web app in apps/web-e2e/src/auth/sign-out.spec.ts
+- [ ] T195 [US3] Write E2E test for sign-out from admin app in apps/admin-e2e/src/auth/sign-out.spec.ts
+- [ ] T196 [US3] Write E2E test for session termination across apps in apps/web-e2e/src/auth/session-termination.spec.ts
+
+**Checkpoint**: Users can sign out and sessions are terminated across all apps
+
+---
+
+## Phase 10: Polish & Cross-Cutting Concerns
+
+**Purpose**: Improvements that affect multiple user stories
+
+- [ ] T197 [P] Add comprehensive API documentation to Scalar UI in apps/admin-api/src/infrastructure/http/openapi/
+- [ ] T198 [P] Add JSDoc comments to all public APIs in apps/admin-api/src/
+- [ ] T199 [P] Optimize MongoDB queries with projection in apps/admin-api/src/infrastructure/database/
+- [ ] T200 [P] Add request ID tracking for distributed tracing in apps/admin-api/src/infrastructure/http/middlewares/
+- [ ] T201 [P] Implement password reset flow (FR-031) in apps/admin-api/src/infrastructure/http/routes/auth.routes.ts
+- [ ] T202 [P] Add accessibility attributes (aria-labels, roles) to all forms in apps/web/src/ and apps/admin/src/
+- [ ] T203 [P] Add keyboard navigation support for all interactive elements in apps/web/src/ and apps/admin/src/
+- [ ] T204 [P] Verify WCAG 2.2 AA compliance using automated testing tools
+- [ ] T205 [P] Run security audit (npm audit, OWASP checks)
+- [ ] T206 [P] Verify all environment variables documented in quickstart.md
+- [ ] T207 [P] Run performance benchmarks (sign-in <10s, profile retrieval <200ms, RBAC <50ms)
+- [ ] T208 [P] Verify component test suite runs in <5 minutes
+- [ ] T209 [P] Verify 90% test coverage target achieved (80% minimum)
+- [ ] T210 Code cleanup and refactoring across all applications
+- [ ] T211 Final review against all 54 functional requirements from spec.md
+- [ ] T212 Final review against all 24 success criteria from spec.md
+
+---
+
+## Dependencies & Execution Order
+
+### Phase Dependencies
+
+- **Setup (Phase 1)**: No dependencies - can start immediately
+- **Foundational (Phase 2)**: Depends on Setup completion - BLOCKS all user stories
+- **User Stories (Phase 3-9)**: All depend on Foundational phase completion
+  - US1, US4, US5 (P1) can proceed in parallel after Foundational
+  - US2, US6, US7 (P2) can proceed in parallel after Foundational
+  - US3 (P3) can proceed after Foundational
+- **Polish (Phase 10)**: Depends on all desired user stories being complete
+
+### User Story Dependencies
+
+- **User Story 1 (P1)**: Can start after Foundational (Phase 2) - No dependencies on other stories
+- **User Story 4 (P1)**: Can start after Foundational (Phase 2) - Parallel with US1, US5
+- **User Story 5 (P1)**: Can start after Foundational (Phase 2) - Parallel with US1, US4
+- **User Story 2 (P2)**: Can start after Foundational (Phase 2) - Independent, benefits from US1 being complete
+- **User Story 6 (P2)**: Can start after Foundational (Phase 2) - Benefits from US1, US2 being complete
+- **User Story 7 (P2)**: Can start after Foundational (Phase 2) - Independent
+- **User Story 3 (P3)**: Can start after Foundational (Phase 2) - Benefits from US1, US2 being complete
+
+### Within Each User Story
+
+- Unit tests MUST be written and FAIL before implementation (TDD)
+- Domain layer before application layer
+- Application layer before infrastructure layer
+- Infrastructure layer before frontend
+- Component tests after implementation
+- E2E tests after frontend complete
+
+### Parallel Opportunities
+
+- All Setup tasks marked [P] can run in parallel
+- All Foundational tasks marked [P] can run in parallel (within Phase 2)
+- Once Foundational phase completes, P1 user stories (US1, US4, US5) can start in parallel
+- P2 user stories (US2, US6, US7) can start in parallel after Foundational
+- All tests within a story marked [P] can run in parallel
+- All domain/application tasks marked [P] within a story can run in parallel
+- Different user stories can be worked on in parallel by different team members
+
+---
+
+## Parallel Example: User Story 1 (Registration)
+
+```bash
+# Domain layer (all parallel after foundational complete):
+Task T049: Write unit test for name validation
+Task T051: Write unit test for email validation
+Task T053: Write unit test for password validation
+
+Task T050: Implement name validator
+Task T052: Implement email validator
+Task T054: Implement password validator
+
+# Application layer DTOs (parallel):
+Task T055: Create SignUpRequest DTO
+Task T056: Create UserProfileResponse DTO
+
+# Frontend (parallel):
+Task T067: Create sign-up page component
+Task T068: Create sign-up form component
+Task T069: Implement auth API client for sign-up
+
+# Component tests (parallel):
+Task T071: Write component test for sign-up flow
+Task T072: Verify duplicate email error test
+Task T073: Verify password validation error test
+```
+
+---
+
+## Implementation Strategy
+
+### MVP First (P1 User Stories Only)
+
+1. Complete Phase 1: Setup (~10 tasks, ~1 day)
+2. Complete Phase 2: Foundational (~38 tasks, ~3-4 days) - CRITICAL
+3. Complete Phase 3: User Story 1 (Registration) (~28 tasks, ~2-3 days)
+4. Complete Phase 4: User Story 4 (Admin Page Protection) (~18 tasks, ~1-2 days)
+5. Complete Phase 5: User Story 5 (API Protection) (~9 tasks, ~1 day)
+6. **STOP and VALIDATE**: Test all P1 stories independently
+7. Deploy/demo MVP with authentication, registration, and access control
+
+**MVP Scope**: ~103 tasks covering core authentication and security (P1 only)
+
+### Incremental Delivery
+
+1. Complete Setup + Foundational → Foundation ready
+2. Add User Story 1 (P1) → Test independently → Deploy/Demo (registration works!)
+3. Add User Story 4 (P1) → Test independently → Deploy/Demo (pages protected!)
+4. Add User Story 5 (P1) → Test independently → Deploy/Demo (APIs protected!)
+5. **MVP COMPLETE** → Full authentication system working
+6. Add User Story 2 (P2) → Test independently → Deploy/Demo (sign-in enhanced!)
+7. Add User Story 6 (P2) → Test independently → Deploy/Demo (profiles manageable!)
+8. Add User Story 7 (P2) → Test independently → Deploy/Demo (RBAC configurable!)
+9. Add User Story 3 (P3) → Test independently → Deploy/Demo (sign-out complete!)
+10. Polish phase → Final production-ready system
+
+### Parallel Team Strategy
+
+With multiple developers after Foundational phase completes:
+
+**Week 1 (P1 Focus)**:
+- Developer A: User Story 1 (Registration)
+- Developer B: User Story 4 (Admin Page Protection)
+- Developer C: User Story 5 (API Protection)
+
+**Week 2 (P2 Focus)**:
+- Developer A: User Story 2 (Sign In)
+- Developer B: User Story 6 (Profile Management)
+- Developer C: User Story 7 (RBAC Management)
+
+**Week 3 (P3 + Polish)**:
+- Developer A: User Story 3 (Sign Out)
+- Developer B: Polish & Documentation
+- Developer C: E2E Testing & Performance
+
+---
+
+## Task Summary
+
+**Total Tasks**: 212 (updated 2026-01-15)
+
+**By Phase**:
+- Phase 1 (Setup): 13 tasks (added .env.sample templates for web, admin, admin-api)
+- Phase 2 (Foundational): 39 tasks (added logging abstraction: console logger + GCP logger + interface)
+- Phase 3 (US1 - Registration): 28 tasks
+- Phase 4 (US4 - Admin Protection): 18 tasks
+- Phase 5 (US5 - API Protection): 9 tasks
+- Phase 6 (US2 - Sign In): 18 tasks
+- Phase 7 (US6 - Profile Management): 28 tasks
+- Phase 8 (US7 - RBAC Management): 30 tasks
+- Phase 9 (US3 - Sign Out): 13 tasks
+- Phase 10 (Polish): 16 tasks
+
+**By Priority**:
+- P1 (MVP): Setup + Foundational + US1 + US4 + US5 = 107 tasks (~50%)
+- P2: US2 + US6 + US7 = 76 tasks (~36%)
+- P3: US3 = 13 tasks (~6%)
+- Polish: 16 tasks (~8%)
+
+**Parallel Opportunities**: 99 tasks marked [P] can run in parallel within their phase
+
+**Independent Test Criteria**: Each user story phase ends with a checkpoint for independent validation
+
+---
+
+## Notes
+
+- [P] tasks = different files, no dependencies - can run in parallel
+- [Story] label maps task to specific user story for traceability
+- Each user story should be independently completable and testable
+- TDD mandatory: write tests FIRST, ensure they FAIL, then implement
+- Commit after each task or logical group of related tasks
+- Stop at any checkpoint to validate story independently before proceeding
+- Component tests validate behavior against real MongoDB (not mocks)
+- E2E tests validate complete user journeys across applications
+- Follow Clean Architecture: domain → application → infrastructure → frontend
+- All tasks include exact file paths from plan.md structure
