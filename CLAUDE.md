@@ -50,6 +50,7 @@ Apps go under the /apps directory
 - **Fastify**: Fast, low-overhead web framework (admin-api)
 - **React 19**: UI library
 - **TypeScript 5.9**: Type safety (strict mode enforced)
+- **Zod**: TypeScript-first schema validation with type inference
 - **Tailwind CSS 3**: Utility-first CSS framework
 - **shadcn/ui**: Accessible and customizable component library
 - **Firebase Authentication**: User authentication with Admin SDK for session validation
@@ -373,13 +374,33 @@ Test through the public API, not implementation. Validation code gets 100% cover
 
 ## Project-Specific Patterns
 
+### Shared Validation Library (NON-NEGOTIABLE)
+
+**All validation schemas MUST be in libs/validation, never in individual apps**. This shared library architecture is mandatory even when validation is initially used by only one app. Use Zod for all validation with TypeScript type inference.
+
+```typescript
+// libs/validation/src/lib/schemas/auth.schemas.ts
+export const emailSchema = z.string().trim().toLowerCase().email();
+export const passwordSchema = z.string().min(8).regex(/[A-Z]/).regex(/[a-z]/)...;
+
+// Infer TypeScript types from schemas
+export type SignUpFormInput = z.infer<typeof signUpFormSchema>;
+```
+
+**Key principles:**
+- **Single source of truth**: All apps use same validation rules
+- **Type safety**: Zod schemas provide TypeScript types via `z.infer<>`
+- **Data normalization**: Use `.trim()`, `.toLowerCase()` transforms
+- **Consistent errors**: Zod provides structured error messages
+- **Reusability**: Import schemas from `@my-workspace/validation`
+
 ### Component Testing Strategy
 
 **TDD for unit tests, component tests after implementation**. Component tests involve Docker containers (MongoDB, Firebase Emulator) which adds complexity and reduces speed. Follow TDD strictly for business logic (unit tests), but write component tests after implementation is working to validate infrastructure integration.
 
 ### Domain Value Objects
 
-Use value objects for domain validation (Email, Password). Value objects encapsulate validation logic and ensure invalid data cannot be constructed. Example: `Email.create(string)` returns `Result<Email>` with validation errors if invalid.
+Use value objects for domain validation (Email, Password). Value objects delegate validation to shared Zod schemas and encapsulate domain logic. Example: `Email.create(string)` validates with Zod schema and returns `Result<Email>` with validation errors if invalid.
 
 ### Dual Logging Strategy
 
@@ -434,6 +455,7 @@ The key is to write clean, testable, functional code that evolves through small,
 
 For detailed technology-specific guidelines, refer to these skill files in `.claude/skills/`:
 
+- **[validation-skill.md](./.claude/skills/validation-skill.md)**: Zod schemas, shared library architecture, type inference, error handling, testing strategies
 - **[clean-architecture-skill.md](./.claude/skills/clean-architecture-skill.md)**: Domain/Application/Infrastructure layers, SOLID principles, Repository/DTO patterns
 - **[nextjs-skill.md](./.claude/skills/nextjs-skill.md)**: Next.js 16 App Router, environment variables, performance optimization, shadcn/ui
 - **[react-skill.md](./.claude/skills/react-skill.md)**: Component patterns, hooks, file structure, `lib/` folder principles, self-contained components
@@ -450,7 +472,8 @@ For detailed technology-specific guidelines, refer to these skill files in `.cla
 - Fastify web framework for admin-api REST API
 - Firebase Admin SDK for session validation
 - MongoDB native driver for data persistence
-- Domain value objects (Email, Password) for validation
+- Zod for schema validation with TypeScript type inference
+- Domain value objects (Email, Password) delegating to Zod schemas
 - GCP Cloud Logging (production) / Console (development)
 
 **Frontend Stack:**
@@ -472,6 +495,19 @@ For detailed technology-specific guidelines, refer to these skill files in `.cla
 - Permission checks in middleware (frontend and backend)
 
 ## Recent Changes
+
+**2026-01-16** - Shared Zod Validation Library:
+- Created libs/validation shared library with comprehensive Zod schemas
+- Implemented FR-004 password validation (8 chars, uppercase, lowercase, number, special)
+- Implemented FR-003 name validation (1-50 chars, alphabetic + spaces/hyphens/apostrophes)
+- Implemented FR-002 email validation with normalization
+- Updated admin-api value objects and entities to delegate to Zod schemas
+- Updated admin-api HTTP routes with Zod validation at API boundary
+- Updated admin app auth.ts to validate with Zod schemas
+- Created comprehensive test suite with 211 tests (61 validation + 117 admin-api + 33 admin)
+- Added Jest configuration and test infrastructure for admin app
+- Documented NON-NEGOTIABLE shared library architecture requirement
+- All tests passing with full coverage of validation rules
 
 **2026-01-16** - Complete Development Environment:
 - Added component test infrastructure with MongoDB and Firebase helpers

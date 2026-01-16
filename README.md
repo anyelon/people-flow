@@ -12,6 +12,7 @@ PeopleFlow is a comprehensive platform for managing human resources, recruitment
 - **Backend Framework**: Fastify (admin-api)
 - **UI Library**: React 19
 - **Language**: TypeScript 5.9 (strict mode)
+- **Validation**: Zod (TypeScript-first schema validation)
 - **Styling**: Tailwind CSS 3 with CSS variables
 - **Component Library**: shadcn/ui (Radix UI-based)
 - **Authentication**: Firebase Authentication with Admin SDK
@@ -65,6 +66,10 @@ PeopleFlow is a comprehensive platform for managing human resources, recruitment
 │           └── tests/                # Component test suites
 │
 ├── libs/
+│   ├── validation/                    # Shared validation library (Zod schemas)
+│   │   └── src/
+│   │       └── lib/schemas/          # Auth, user validation schemas
+│   │
 │   └── ui/                            # Shared UI component library
 │       ├── src/
 │       │   ├── components/           # Reusable components
@@ -257,10 +262,10 @@ The platform uses **Firebase Authentication** with session cookies shared across
 ### User Registration
 
 Navigate to http://localhost:3002/signup and create a new account with:
-- **First Name**: Alphabetic characters only (1-50 chars)
-- **Last Name**: Alphabetic characters only (1-50 chars)
-- **Email**: Valid email address
-- **Password**: Minimum 6 characters (Firebase enforced)
+- **First Name**: Alphabetic characters, spaces, hyphens, apostrophes (1-50 chars) - validated with Zod
+- **Last Name**: Alphabetic characters, spaces, hyphens, apostrophes (1-50 chars) - validated with Zod
+- **Email**: Valid email address (normalized to lowercase) - validated with Zod
+- **Password**: Minimum 8 characters with uppercase, lowercase, number, and special character (FR-004) - validated with Zod
 
 Upon successful registration:
 - Account created in Firebase Authentication
@@ -301,7 +306,30 @@ The application uses a vibrant orange and black color scheme:
 
 Colors are defined using CSS variables in `apps/*/src/app/global.css` and can be easily customized.
 
-## Shared Component Library
+## Shared Libraries
+
+### Validation Library
+
+All validation schemas are centralized in `libs/validation` using Zod for TypeScript-first validation:
+
+```typescript
+import {
+  emailSchema,
+  passwordSchema,
+  signUpFormSchema,
+  signInFormSchema
+} from '@my-workspace/validation';
+
+// Use schemas for validation
+const result = signUpFormSchema.safeParse(formData);
+
+// Infer TypeScript types from schemas
+type SignUpInput = z.infer<typeof signUpFormSchema>;
+```
+
+**NON-NEGOTIABLE**: All validation must be in the shared library, never in individual apps.
+
+### UI Component Library
 
 Reusable components are located in `libs/ui` and can be imported across apps:
 
@@ -373,6 +401,7 @@ npx nx g @nx/react:lib <library-name>
 **Architecture:**
 - ✅ Monorepo architecture with Nx 22.3.3
 - ✅ Three applications: web (Next.js), admin (Next.js), admin-api (Fastify)
+- ✅ Shared validation library (Zod) - NON-NEGOTIABLE centralized validation
 - ✅ Shared UI component library
 - ✅ Domain-driven design with value objects
 - ✅ Clean architecture layers (domain/infrastructure/routes)
