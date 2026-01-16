@@ -133,15 +133,54 @@ export async function registerAuthRoutes(
           },
           400: {
             description: 'Validation error',
-            $ref: '#/components/schemas/Error',
+            type: 'object',
+            properties: {
+              error: {
+                type: 'object',
+                properties: {
+                  message: { type: 'string' },
+                  code: { type: 'string' },
+                  statusCode: { type: 'number' },
+                },
+              },
+              timestamp: { type: 'string' },
+              path: { type: 'string' },
+              requestId: { type: 'string' },
+            },
           },
           409: {
             description: 'Email already exists',
-            $ref: '#/components/schemas/Error',
+            type: 'object',
+            properties: {
+              error: {
+                type: 'object',
+                properties: {
+                  message: { type: 'string' },
+                  code: { type: 'string' },
+                  statusCode: { type: 'number' },
+                },
+              },
+              timestamp: { type: 'string' },
+              path: { type: 'string' },
+              requestId: { type: 'string' },
+            },
           },
           500: {
             description: 'Server error',
-            $ref: '#/components/schemas/Error',
+            type: 'object',
+            properties: {
+              error: {
+                type: 'object',
+                properties: {
+                  message: { type: 'string' },
+                  code: { type: 'string' },
+                  statusCode: { type: 'number' },
+                },
+              },
+              timestamp: { type: 'string' },
+              path: { type: 'string' },
+              requestId: { type: 'string' },
+            },
           },
         },
       },
