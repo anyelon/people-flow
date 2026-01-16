@@ -1,0 +1,73 @@
+#!/usr/bin/env sh
+. "$(dirname -- "$0")/_/husky.sh"
+
+echo "🔍 Running pre-commit checks..."
+echo ""
+
+# Track if any check fails
+FAILED=0
+
+# 1. Lint-staged (linter + prettier on staged files)
+echo "📝 Running linter and formatter on staged files..."
+npx lint-staged
+if [ $? -ne 0 ]; then
+  echo "❌ Lint-staged failed"
+  FAILED=1
+else
+  echo "✅ Lint-staged passed"
+fi
+echo ""
+
+# 2. TypeScript type checking on affected projects
+echo "🔷 Running TypeScript type checking on affected projects..."
+npx nx affected --target=typecheck --base=HEAD~1 --head=HEAD --parallel=3
+if [ $? -ne 0 ]; then
+  echo "❌ TypeScript type checking failed"
+  FAILED=1
+else
+  echo "✅ TypeScript type checking passed"
+fi
+echo ""
+
+# 3. Run affected unit tests
+echo "🧪 Running unit tests on affected projects..."
+npx nx affected --target=test --base=HEAD~1 --head=HEAD --parallel=3 --coverage=false
+if [ $? -ne 0 ]; then
+  echo "❌ Unit tests failed"
+  FAILED=1
+else
+  echo "✅ Unit tests passed"
+fi
+echo ""
+
+# 4. Secret detection (disabled until npm install issue is resolved)
+# echo "🔒 Scanning for secrets..."
+# npx secretlint "**/*"
+# if [ $? -ne 0 ]; then
+#   echo "⚠️  Secret detection failed or found issues (non-blocking)"
+#   echo "   Run 'npm install' to install secretlint dependencies"
+# else
+#   echo "✅ No secrets detected"
+# fi
+echo "⚠️  Secret detection skipped (npm install issue - dependencies not available)"
+echo ""
+
+# 5. Dependency audit (non-blocking, just warning)
+echo "🔐 Running dependency audit..."
+npm audit --audit-level=high
+if [ $? -ne 0 ]; then
+  echo "⚠️  Dependency vulnerabilities found (non-blocking)"
+  echo "   Run 'npm audit' for details and 'npm audit fix' to resolve"
+else
+  echo "✅ No high-severity vulnerabilities found"
+fi
+echo ""
+
+# Exit with error if any check failed
+if [ $FAILED -eq 1 ]; then
+  echo "❌ Pre-commit checks failed. Please fix the issues above."
+  exit 1
+fi
+
+echo "✅ All pre-commit checks passed!"
+exit 0

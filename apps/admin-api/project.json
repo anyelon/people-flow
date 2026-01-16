@@ -6,6 +6,13 @@
       "options": {
         "command": "nx serve admin-api"
       }
+    },
+    "typecheck": {
+      "executor": "nx:run-commands",
+      "options": {
+        "cwd": "apps/admin-api",
+        "command": "tsc --noEmit"
+      }
     }
   }
 }

@@ -15,6 +15,13 @@
         "passWithNoTests": true
       },
       "outputs": ["{workspaceRoot}/coverage/apps/admin"]
+    },
+    "typecheck": {
+      "executor": "nx:run-commands",
+      "options": {
+        "cwd": "apps/admin",
+        "command": "tsc --noEmit"
+      }
     }
   }
 }
