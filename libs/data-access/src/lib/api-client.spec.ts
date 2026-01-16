@@ -16,7 +16,7 @@ describe('data-access/api-client', () => {
         json: async () => mockData,
       });
 
-      const result = await get('/api/hello');
+      const result = await get('/hello');
 
       expect(result).toEqual(mockData);
       expect(global.fetch).toHaveBeenCalledWith(
@@ -40,7 +40,7 @@ describe('data-access/api-client', () => {
         }),
       });
 
-      await expect(get('/api/invalid')).rejects.toThrow(ApiClientError);
+      await expect(get('/invalid')).rejects.toThrow(ApiClientError);
     });
   });
 
@@ -52,7 +52,7 @@ describe('data-access/api-client', () => {
         json: async () => mockData,
       });
 
-      const result = await post('/api/users', { name: 'Test' });
+      const result = await post('/users', { name: 'Test' });
 
       expect(result).toEqual(mockData);
       expect(global.fetch).toHaveBeenCalledWith(
@@ -77,7 +77,7 @@ describe('data-access/api-client', () => {
       });
 
       try {
-        await get('/api/error');
+        await get('/error');
       } catch (error) {
         expect(error).toBeInstanceOf(ApiClientError);
         expect((error as ApiClientError).statusCode).toBe(500);

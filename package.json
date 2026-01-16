@@ -7,7 +7,7 @@
     "dev:web": "nx dev web",
     "dev:admin": "nx dev admin",
     "dev:api": "nx serve admin-api",
-    "dev:all": "nx run-many --target=dev --projects=web,admin --parallel=2 & nx serve admin-api",
+    "dev:all": "nx run-many --target=dev --projects=web,admin,admin-api --parallel=3",
     "docker:up": "docker compose up -d",
     "docker:down": "docker compose down",
     "docker:logs": "docker compose logs -f",

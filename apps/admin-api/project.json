@@ -1,0 +1,11 @@
+{
+  "name": "@my-workspace/admin-api",
+  "targets": {
+    "dev": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "nx serve admin-api"
+      }
+    }
+  }
+}

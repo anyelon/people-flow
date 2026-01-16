@@ -11,7 +11,6 @@ import {
   FileText,
   DollarSign,
   UserCircle,
-  CreditCard,
   UserCheck,
   BookOpen,
   Settings,

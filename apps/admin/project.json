@@ -1,0 +1,12 @@
+{
+  "name": "@my-workspace/admin",
+  "targets": {
+    "dev": {
+      "executor": "nx:run-commands",
+      "options": {
+        "cwd": "apps/admin",
+        "command": "next dev --port 3002"
+      }
+    }
+  }
+}

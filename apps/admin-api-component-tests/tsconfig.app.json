@@ -14,11 +14,11 @@
     "noFallthroughCasesInSwitch": true,
     "esModuleInterop": true
   },
-  "include": ["src/**/*.ts"],
-  "exclude": [
-    "out-tsc",
-    "dist",
-    "jest.config.ts",
-    "jest.config.cts"
+  "include": ["src/**/*.ts", "../admin-api/src/**/*.ts"],
+  "exclude": ["out-tsc", "dist", "jest.config.ts", "jest.config.cts", "../admin-api/src/**/*.spec.ts", "../admin-api/src/**/*.test.ts"],
+  "references": [
+    {
+      "path": "../admin-api/tsconfig.app.json"
+    }
   ]
 }

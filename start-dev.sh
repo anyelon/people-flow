@@ -58,8 +58,7 @@ echo "Press Ctrl+C to stop all services"
 echo ""
 
 # Start all applications in parallel
-npx nx run-many --target=dev --projects=web,admin --parallel=2 & \
-npx nx serve admin-api
+npx nx run-many --target=dev --projects=web,admin,admin-api --parallel=3
 
 # Cleanup on exit
 trap "echo ''; echo '🛑 Shutting down...'; kill 0" EXIT

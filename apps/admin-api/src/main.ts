@@ -1,1 +1,124 @@
-console.log('Hello World');
+import Fastify from 'fastify';
+import cors from '@fastify/cors';
+import helmet from '@fastify/helmet';
+import rateLimit from '@fastify/rate-limit';
+import { connectToMongoDB } from './infrastructure/database/mongodb-connection';
+import { errorHandler } from './infrastructure/http/middlewares/error-handler';
+import { configureOpenAPI } from './infrastructure/http/openapi/openapi-spec';
+import { configureScalarUI } from './infrastructure/http/openapi/scalar-config';
+
+const PORT = process.env.PORT ? parseInt(process.env.PORT, 10) : 3001;
+const HOST = process.env.HOST || '0.0.0.0';
+const MONGODB_URI = process.env.MONGODB_URI || 'mongodb://localhost:27017';
+const MONGODB_DATABASE = process.env.MONGODB_DATABASE || 'peopleflow';
+
+/**
+ * Main application entry point
+ * Configures Fastify server with plugins and starts listening
+ */
+async function main() {
+  const fastify = Fastify({
+    logger: {
+      level: process.env.LOG_LEVEL || 'info',
+    },
+  });
+
+  try {
+    // Security: Helmet for security headers
+    await fastify.register(helmet, {
+      contentSecurityPolicy: {
+        directives: {
+          defaultSrc: ["'self'"],
+          styleSrc: ["'self'", "'unsafe-inline'"],
+          scriptSrc: ["'self'", "'unsafe-inline'"],
+          imgSrc: ["'self'", 'data:', 'https:'],
+        },
+      },
+    });
+
+    // CORS configuration
+    await fastify.register(cors, {
+      origin:
+        process.env.NODE_ENV === 'production'
+          ? process.env.ALLOWED_ORIGINS?.split(',') || []
+          : true, // Allow all origins in development
+      credentials: true,
+      methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+      allowedHeaders: ['Content-Type', 'Authorization'],
+    });
+
+    // Rate limiting
+    await fastify.register(rateLimit, {
+      max: 100, // Maximum 100 requests
+      timeWindow: '15 minutes', // Per 15 minutes
+      cache: 10000, // Cache size
+      allowList: process.env.RATE_LIMIT_ALLOWLIST?.split(',') || [],
+      redis: process.env.REDIS_URL
+        ? { url: process.env.REDIS_URL }
+        : undefined,
+    });
+
+    // Connect to MongoDB
+    fastify.log.info('Connecting to MongoDB...');
+    await connectToMongoDB({
+      uri: MONGODB_URI,
+      database: MONGODB_DATABASE,
+    });
+    fastify.log.info('MongoDB connected successfully');
+
+    // OpenAPI specification
+    await configureOpenAPI(fastify);
+
+    // Scalar API documentation UI
+    await configureScalarUI(fastify);
+
+    // Error handler (must be registered before routes)
+    fastify.setErrorHandler(errorHandler);
+
+    // Health check endpoint
+    fastify.get('/health', async () => {
+      return {
+        status: 'healthy',
+        timestamp: new Date().toISOString(),
+        uptime: process.uptime(),
+      };
+    });
+
+    // Root endpoint
+    fastify.get('/', async () => {
+      return {
+        name: 'Admin API',
+        version: '1.0.0',
+        environment: process.env.NODE_ENV || 'development',
+      };
+    });
+
+    // Start server
+    await fastify.listen({ port: PORT, host: HOST });
+    fastify.log.info(`Server listening on http://${HOST}:${PORT}`);
+
+    // Display user-friendly startup message
+    console.log('\n   \x1b[38;2;173;127;168m▲ Admin API (Fastify)\x1b[0m');
+    console.log(`   - Local:         http://localhost:${PORT}`);
+    console.log(`   - Network:       http://${HOST}:${PORT}`);
+    console.log(`   - API Docs:      http://localhost:${PORT}/docs`);
+    console.log(`   - Health Check:  http://localhost:${PORT}/health`);
+    console.log('\n   \x1b[32m✓ Ready\x1b[0m');
+  } catch (error) {
+    fastify.log.error(error);
+    process.exit(1);
+  }
+
+  // Graceful shutdown
+  const signals: NodeJS.Signals[] = ['SIGINT', 'SIGTERM'];
+  for (const signal of signals) {
+    process.on(signal, async () => {
+      fastify.log.info(`Received ${signal}, closing server gracefully...`);
+      await fastify.close();
+      process.exit(0);
+    });
+  }
+}
+
+// Start the application
+main();
