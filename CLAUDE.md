@@ -7,29 +7,59 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 Nx monorepo with Next.js 16, React 19, and TypeScript. Testing setup includes Jest for unit tests and Playwright for e2e tests.
 
 **Current Apps:**
-- `web`: Main Next.js application (apps/web)
+- `web`: Next.js marketing website (apps/web) - localhost:3000
 - `web-e2e`: Playwright e2e tests for web app
+- `admin`: Next.js admin dashboard (apps/admin) - localhost:3002
+- `admin-e2e`: Playwright e2e tests for admin app
+- `admin-api`: Fastify REST API backend (apps/admin-api) - localhost:3001
+- `admin-api-component-tests`: Component tests with testcontainers
 
 ### Applications
 
 Apps go under the /apps directory
 
-- **web**: Next.js 16 frontend application
+- **web**: Next.js 16 marketing website (localhost:3000)
   - React 19
   - TypeScript for type safety
   - Tailwind CSS for styling
   - shadcn/ui for component library
   - Server-side rendering with Next.js App Router
 
+- **admin**: Next.js 16 admin dashboard (localhost:3002)
+  - React 19
+  - Firebase Authentication integration
+  - Protected routes with session validation
+  - RBAC-based UI access control
+
+- **admin-api**: Fastify REST API backend (localhost:3001)
+  - Firebase Admin SDK for session validation
+  - MongoDB native driver for data persistence
+  - Domain-driven design with value objects
+  - OpenAPI 3.1 docs with Scalar UI
+  - Middleware: authentication, RBAC, error handling
+  - Structured logging (Console dev, GCP Cloud Logging prod)
+
+- **admin-api-component-tests**: Component testing suite
+  - testcontainers for MongoDB and Firebase Emulator
+  - Realistic database and authentication testing
+  - Separate from unit tests for infrastructure validation
+
 ### Technology Stack
 - **Nx 22.3.3**: Monorepo tooling with plugin-based task inference
-- **Next.js 16**: React framework with App Router
+- **Next.js 16**: React framework with App Router (web, admin apps)
+- **Fastify**: Fast, low-overhead web framework (admin-api)
 - **React 19**: UI library
-- **TypeScript 5.9**: Type safety
+- **TypeScript 5.9**: Type safety (strict mode enforced)
 - **Tailwind CSS 3**: Utility-first CSS framework
 - **shadcn/ui**: Accessible and customizable component library
+- **Firebase Authentication**: User authentication with Admin SDK for session validation
+- **MongoDB**: Database for user profiles and RBAC configuration (native driver)
+- **OpenAPI 3.1**: API specification with Scalar UI for documentation
+- **GCP Cloud Logging**: Structured logging for production (Console for dev)
+- **Docker Compose**: Local development environment (MongoDB, Firebase Emulator)
 - **Jest**: Unit testing with React Testing Library
 - **Playwright**: E2e testing
+- **testcontainers**: Component testing with real Docker containers
 - **ESLint**: Linting with Next.js and React plugins
 
 ## Core Philosophy
@@ -341,6 +371,61 @@ Test through the public API, not implementation. Validation code gets 100% cover
 - **Nested conditionals**: Use guard clauses (`if (!user) return;`)
 - **Large functions**: Compose small functions
 
+## Project-Specific Patterns
+
+### Component Testing Strategy
+
+**TDD for unit tests, component tests after implementation**. Component tests involve Docker containers (MongoDB, Firebase Emulator) which adds complexity and reduces speed. Follow TDD strictly for business logic (unit tests), but write component tests after implementation is working to validate infrastructure integration.
+
+### Domain Value Objects
+
+Use value objects for domain validation (Email, Password). Value objects encapsulate validation logic and ensure invalid data cannot be constructed. Example: `Email.create(string)` returns `Result<Email>` with validation errors if invalid.
+
+### Dual Logging Strategy
+
+**Console logging in development, GCP Cloud Logging in production**. Determined by environment variable. Unblocks local development (no GCP credentials needed) while supporting production observability requirements.
+
+### Firebase Session Management
+
+**Session cookies shared across applications** using `domain: 'localhost'` for local development. Firebase Admin SDK validates sessions in both Next.js middleware (frontend) and Fastify middleware (backend). Session cookies are more secure than client-side tokens and work across different ports.
+
+### RBAC Implementation
+
+**Permission-based authorization**: Users have roles, roles have permissions. Permissions define actions on entities (read, write, list). Store RBAC configuration in MongoDB for flexibility. Check permissions in middleware before allowing access to resources.
+
+### MongoDB Integration
+
+**Native driver over Mongoose**. Provides full control, better TypeScript integration, and avoids ORM overhead. Use repository pattern to encapsulate database operations. Define clear interfaces for repositories to enable testing and swapping implementations.
+
+### API Documentation
+
+**Auto-generate OpenAPI from Fastify schemas**. Define schemas once using JSON Schema, get both validation and documentation automatically. Use `@fastify/swagger` with Scalar for modern developer experience. Avoids documentation drift from implementation.
+
+### Environment Variables
+
+**Each app has `.env.sample` template**. Following Next.js conventions, each app maintains its own environment config. Provides clear setup instructions and prevents missing configuration issues.
+
+### Development Startup
+
+**Single command starts everything**: `./start-dev.sh` starts Docker services (MongoDB), waits for health checks, then starts all apps in parallel. Provides consistent developer experience and reduces setup friction.
+
+## Common Patterns to Avoid
+
+### Port Configuration Gotchas
+
+- **admin-api runs on port 3001** (serves both API and admin frontend static files in production)
+- **admin runs on port 3002** (development only)
+- **web runs on port 3000**
+- Ensure `.env` files have correct ports to avoid conflicts
+
+### Component Test Isolation
+
+**Do not share Docker containers across tests**. Each test suite should start/stop its own containers to ensure isolation and prevent test pollution. Use testcontainers lifecycle hooks.
+
+### Firebase Emulator vs Production
+
+**Different connection methods for emulator vs production**. In development, use `connectAuthEmulator()` for client SDK and set `FIREBASE_AUTH_EMULATOR_HOST` for Admin SDK. In production, use real Firebase project. Handle both cases in configuration.
+
 ## Summary
 
 The key is to write clean, testable, functional code that evolves through small, safe increments. Every change should be driven by a test that describes the desired behavior, and the implementation should be the simplest thing that makes that test pass. When in doubt, favor simplicity and readability over cleverness.
@@ -360,10 +445,64 @@ For detailed technology-specific guidelines, refer to these skill files in `.cla
 - **[performance-skill.md](./.claude/skills/performance-skill.md)**: Concurrency, database optimization, API best practices, caching
 
 ## Active Technologies
-- TypeScript 5.9 + Firebase Admin SDK, MongoDB driver, Fastify, Next.js 16, React 19, GCP Cloud Logging SDK, Scalar (OpenAPI docs), testcontainers (component testing) (001-firebase-auth-flow)
-- MongoDB for user profiles and RBAC configuration, Firebase Authentication for user accounts and session managemen (001-firebase-auth-flow)
-- TypeScript 5.9 + Firebase Admin SDK, MongoDB driver, Fastify, Next.js 16, React 19, Console logging (dev) / GCP Cloud Logging SDK (prod), Scalar (OpenAPI docs), testcontainers (component testing) (001-firebase-auth-flow)
+
+**Backend Stack:**
+- Fastify web framework for admin-api REST API
+- Firebase Admin SDK for session validation
+- MongoDB native driver for data persistence
+- Domain value objects (Email, Password) for validation
+- GCP Cloud Logging (production) / Console (development)
+
+**Frontend Stack:**
+- Next.js 16 with App Router for web and admin apps
+- React 19
+- Firebase Authentication client SDK
+- TypeScript 5.9 (strict mode)
+- Tailwind CSS 3 + shadcn/ui
+
+**Infrastructure:**
+- Docker Compose for MongoDB and Firebase Emulator
+- OpenAPI 3.1 with Scalar for API documentation
+- testcontainers for component testing
+- GitHub Actions CI/CD with Dependabot
+
+**Authorization:**
+- Role-Based Access Control (RBAC)
+- MongoDB stores users, roles, and permissions
+- Permission checks in middleware (frontend and backend)
 
 ## Recent Changes
-- 001-firebase-auth-flow: Added TypeScript 5.9 + Firebase Admin SDK, MongoDB driver, Fastify, Next.js 16, React 19, GCP Cloud Logging SDK, Scalar (OpenAPI docs), testcontainers (component testing)
-- 2026-01-15: Refactored CLAUDE.md into modular skill-based architecture with 9 specialized skill files in `.claude/skills/` directory
+
+**2026-01-16** - Complete Development Environment:
+- Added component test infrastructure with MongoDB and Firebase helpers
+- Implemented RBAC entities and repositories with full test coverage
+- Added HTTP middlewares for authentication, error handling, and RBAC
+- Configured OpenAPI specification with Scalar UI documentation
+- Fixed TypeScript errors across all projects
+- Added Jest browser API mocks for Next.js apps
+- Created start-dev.sh for parallel app startup with health checks
+- Added RBAC seed script for initial role/permission setup
+
+**2026-01-15** - Firebase Auth & Admin API Foundation:
+- Created admin-api Fastify application with Firebase Admin SDK
+- Implemented MongoDB connection with testcontainers support
+- Added domain value objects (Email, Password) for validation
+- Implemented dual logging system (Console/GCP)
+- Configured Docker Compose (MongoDB, Mongo Express, Firebase Emulator)
+- Added component testing setup with testcontainers
+- Created Claude Code custom commands and specialized review agents
+- Set up VSCode debug configurations
+- Added environment variable templates for all apps
+
+**2026-01-15** - Documentation & Specifications:
+- Refactored CLAUDE.md into modular skill-based architecture (9 skill files)
+- Added comprehensive Firebase auth specification (001-firebase-auth-flow)
+- Created OpenAPI contracts, TypeScript types, and data models
+- Documented implementation plan and task breakdown
+
+**2026-01-14** - Initial Platform:
+- Created initial PeopleFlow platform with web and admin Next.js apps
+- Implemented shared UI component library with shadcn/ui
+- Added GitHub Actions CI/CD workflow
+- Configured Dependabot for dependency updates
+- Set up Nx monorepo structure with workspace configuration
