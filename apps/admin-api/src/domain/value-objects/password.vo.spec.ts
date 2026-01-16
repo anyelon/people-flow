@@ -20,7 +20,7 @@ describe('Password Value Object', () => {
       // Assert
       expect(result.success).toBe(false);
       if (!result.success) {
-        expect(result.error.message).toContain('Password is required');
+        expect(result.error.message).toContain('at least 8 characters');
       }
     });
 

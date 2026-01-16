@@ -1,4 +1,5 @@
 import type { User, AuthCredentials, SignupData, AuthResult } from './auth-types';
+import { signInFormSchema, signUpFormSchema } from '@my-workspace/validation';
 
 const STORAGE_KEYS = {
   USERS: 'peopleflow_users',
@@ -97,14 +98,17 @@ export function clearCurrentUser(): void {
  * Checks against sample admin account and registered users
  */
 export function login(credentials: AuthCredentials): AuthResult {
-  const { email, password } = credentials;
+  // Validate credentials using Zod schema
+  const validationResult = signInFormSchema.safeParse(credentials);
 
-  if (!email || !password) {
+  if (!validationResult.success) {
     return {
       success: false,
-      error: 'Email and password are required',
+      error: validationResult.error.issues[0].message,
     };
   }
+
+  const { email, password } = validationResult.data;
 
   // Check against sample admin account
   if (email === SAMPLE_ADMIN.email && password === SAMPLE_PASSWORD) {
@@ -140,14 +144,17 @@ export function login(credentials: AuthCredentials): AuthResult {
  * Stores user data in localStorage
  */
 export function signup(data: SignupData): AuthResult {
-  const { email, password, firstName, lastName } = data;
+  // Validate signup data using Zod schema
+  const validationResult = signUpFormSchema.safeParse(data);
 
-  if (!email || !password || !firstName || !lastName) {
+  if (!validationResult.success) {
     return {
       success: false,
-      error: 'All fields are required',
+      error: validationResult.error.issues[0].message,
     };
   }
+
+  const { email, password, firstName, lastName } = validationResult.data;
 
   // Check if email already exists
   const users = getUsers();

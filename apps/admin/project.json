@@ -7,6 +7,14 @@
         "cwd": "apps/admin",
         "command": "next dev --port 3002"
       }
+    },
+    "test": {
+      "executor": "@nx/jest:jest",
+      "options": {
+        "jestConfig": "apps/admin/jest.config.cts",
+        "passWithNoTests": true
+      },
+      "outputs": ["{workspaceRoot}/coverage/apps/admin"]
     }
   }
 }

@@ -6,6 +6,8 @@ import { connectToMongoDB } from './infrastructure/database/mongodb-connection';
 import { errorHandler } from './infrastructure/http/middlewares/error-handler';
 import { configureOpenAPI } from './infrastructure/http/openapi/openapi-spec';
 import { configureScalarUI } from './infrastructure/http/openapi/scalar-config';
+import { registerAuthRoutes } from './infrastructure/http/routes/auth.routes';
+import { initializeFirebaseAdmin } from './infrastructure/firebase/firebase-admin';
 
 const PORT = process.env.PORT ? parseInt(process.env.PORT, 10) : 3001;
 const HOST = process.env.HOST || '0.0.0.0';
@@ -66,6 +68,18 @@ async function main() {
     });
     fastify.log.info('MongoDB connected successfully');
 
+    // Initialize Firebase Admin SDK
+    fastify.log.info('Initializing Firebase Admin SDK...');
+    initializeFirebaseAdmin({
+      projectId: process.env.FIREBASE_PROJECT_ID || 'demo-project',
+      clientEmail:
+        process.env.FIREBASE_CLIENT_EMAIL || 'firebase-adminsdk@demo-project.iam.gserviceaccount.com',
+      privateKey:
+        process.env.FIREBASE_PRIVATE_KEY || 'fake-key-for-emulator',
+      emulatorHost: process.env.FIREBASE_AUTH_EMULATOR_HOST,
+    });
+    fastify.log.info('Firebase Admin SDK initialized successfully');
+
     // OpenAPI specification
     await configureOpenAPI(fastify);
 
@@ -74,6 +88,9 @@ async function main() {
 
     // Error handler (must be registered before routes)
     fastify.setErrorHandler(errorHandler);
+
+    // Register routes
+    await registerAuthRoutes(fastify);
 
     // Health check endpoint
     fastify.get('/health', async () => {

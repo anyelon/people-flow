@@ -22,5 +22,10 @@
     "jest.config.cts",
     "src/**/*.spec.ts",
     "src/**/*.test.ts"
+  ],
+  "references": [
+    {
+      "path": "../../libs/validation/tsconfig.lib.json"
+    }
   ]
 }

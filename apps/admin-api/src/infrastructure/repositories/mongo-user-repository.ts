@@ -1,0 +1,329 @@
+import { Db, Collection, ObjectId } from 'mongodb';
+import {
+  UserRepository,
+  UserFilter,
+  PaginationOptions,
+  PaginatedResult,
+} from '../../domain/repositories/user-repository.interface';
+import { User } from '../../domain/entities/user.entity';
+import { Email } from '../../domain/value-objects/email.vo';
+import { Result } from '../../domain/types/result';
+
+/**
+ * MongoDB document structure for users collection
+ */
+interface UserDocument {
+  _id?: ObjectId;
+  firebaseUID: string;
+  email: string;
+  firstName: string;
+  lastName: string;
+  displayName: string;
+  avatarURL: string;
+  role: string;
+  status: string;
+  metadata: Record<string, unknown>;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+/**
+ * MongoDB implementation of UserRepository
+ *
+ * Handles persistence of User entities to MongoDB users collection.
+ * Maps between domain User entities and MongoDB documents.
+ */
+export class MongoUserRepository implements UserRepository {
+  private readonly collection: Collection<UserDocument>;
+
+  constructor(private readonly db: Db) {
+    this.collection = db.collection<UserDocument>('users');
+  }
+
+  /**
+   * Create a new user profile in MongoDB
+   *
+   * @param user - Domain User entity
+   * @returns Created User or error
+   */
+  async create(user: User): Promise<Result<User>> {
+    try {
+      const document: UserDocument = this.mapUserToDocument(user);
+
+      await this.collection.insertOne(document);
+
+      return {
+        success: true,
+        data: user,
+      };
+    } catch (error) {
+      return {
+        success: false,
+        error: error instanceof Error ? error : new Error(String(error)),
+      };
+    }
+  }
+
+  /**
+   * Find user by Firebase UID
+   *
+   * @param firebaseUID - Firebase Authentication UID
+   * @returns User or null if not found
+   */
+  async findByFirebaseUID(firebaseUID: string): Promise<Result<User | null>> {
+    try {
+      const document = await this.collection.findOne({ firebaseUID });
+
+      if (!document) {
+        return {
+          success: true,
+          data: null,
+        };
+      }
+
+      const userResult = this.mapDocumentToUser(document);
+
+      if (!userResult.success) {
+        return {
+          success: false,
+          error: userResult.error,
+        };
+      }
+
+      return {
+        success: true,
+        data: userResult.data,
+      };
+    } catch (error) {
+      return {
+        success: false,
+        error: error instanceof Error ? error : new Error(String(error)),
+      };
+    }
+  }
+
+  /**
+   * Find user by email address
+   *
+   * @param email - User email address
+   * @returns User or null if not found
+   */
+  async findByEmail(email: string): Promise<Result<User | null>> {
+    try {
+      const document = await this.collection.findOne({ email });
+
+      if (!document) {
+        return {
+          success: true,
+          data: null,
+        };
+      }
+
+      const userResult = this.mapDocumentToUser(document);
+
+      if (!userResult.success) {
+        return {
+          success: false,
+          error: userResult.error,
+        };
+      }
+
+      return {
+        success: true,
+        data: userResult.data,
+      };
+    } catch (error) {
+      return {
+        success: false,
+        error: error instanceof Error ? error : new Error(String(error)),
+      };
+    }
+  }
+
+  /**
+   * Update existing user profile
+   *
+   * @param user - Domain User entity
+   * @returns Updated User or error
+   */
+  async update(user: User): Promise<Result<User>> {
+    try {
+      const document = this.mapUserToDocument(user);
+
+      await this.collection.updateOne(
+        { firebaseUID: user.firebaseUID },
+        { $set: document }
+      );
+
+      return {
+        success: true,
+        data: user,
+      };
+    } catch (error) {
+      return {
+        success: false,
+        error: error instanceof Error ? error : new Error(String(error)),
+      };
+    }
+  }
+
+  /**
+   * Find all users with optional filtering and pagination
+   *
+   * @param filter - Optional filter criteria
+   * @param pagination - Optional pagination options
+   * @returns Paginated result with users
+   */
+  async findAll(
+    filter?: UserFilter,
+    pagination?: PaginationOptions
+  ): Promise<Result<PaginatedResult<User>>> {
+    try {
+      const query: Record<string, unknown> = {};
+
+      if (filter?.role) {
+        query.role = filter.role;
+      }
+
+      if (filter?.status) {
+        query.status = filter.status;
+      }
+
+      if (filter?.search) {
+        query.$or = [
+          { firstName: { $regex: filter.search, $options: 'i' } },
+          { lastName: { $regex: filter.search, $options: 'i' } },
+          { email: { $regex: filter.search, $options: 'i' } },
+        ];
+      }
+
+      const page = pagination?.page || 1;
+      const limit = pagination?.limit || 10;
+      const skip = (page - 1) * limit;
+
+      const [documents, total] = await Promise.all([
+        this.collection.find(query).skip(skip).limit(limit).toArray(),
+        this.collection.countDocuments(query),
+      ]);
+
+      const users: User[] = [];
+      for (const doc of documents) {
+        const userResult = this.mapDocumentToUser(doc);
+        if (userResult.success) {
+          users.push(userResult.data);
+        }
+      }
+
+      return {
+        success: true,
+        data: {
+          data: users,
+          total,
+          page,
+          limit,
+          totalPages: Math.ceil(total / limit),
+        },
+      };
+    } catch (error) {
+      return {
+        success: false,
+        error: error instanceof Error ? error : new Error(String(error)),
+      };
+    }
+  }
+
+  /**
+   * Check if a user exists by Firebase UID
+   *
+   * @param firebaseUID - Firebase Authentication UID
+   * @returns True if exists, false otherwise
+   */
+  async exists(firebaseUID: string): Promise<Result<boolean>> {
+    try {
+      const count = await this.collection.countDocuments({ firebaseUID });
+      return {
+        success: true,
+        data: count > 0,
+      };
+    } catch (error) {
+      return {
+        success: false,
+        error: error instanceof Error ? error : new Error(String(error)),
+      };
+    }
+  }
+
+  /**
+   * Delete user profile (hard delete)
+   *
+   * @param firebaseUID - Firebase Authentication UID
+   * @returns Success or error
+   */
+  async delete(firebaseUID: string): Promise<Result<void>> {
+    try {
+      await this.collection.deleteOne({ firebaseUID });
+      return {
+        success: true,
+        data: undefined,
+      };
+    } catch (error) {
+      return {
+        success: false,
+        error: error instanceof Error ? error : new Error(String(error)),
+      };
+    }
+  }
+
+  /**
+   * Maps User entity to MongoDB document
+   *
+   * @param user - Domain User entity
+   * @returns MongoDB document
+   */
+  private mapUserToDocument(user: User): UserDocument {
+    return {
+      firebaseUID: user.firebaseUID,
+      email: user.email.value,
+      firstName: user.firstName,
+      lastName: user.lastName,
+      displayName: user.displayName,
+      avatarURL: user.avatarURL,
+      role: user.role,
+      status: user.status,
+      metadata: user.metadata,
+      createdAt: user.createdAt,
+      updatedAt: user.updatedAt,
+    };
+  }
+
+  /**
+   * Maps MongoDB document to User entity
+   *
+   * @param document - MongoDB document
+   * @returns Domain User entity or error
+   */
+  private mapDocumentToUser(document: UserDocument): Result<User> {
+    const emailResult = Email.create(document.email);
+
+    if (!emailResult.success) {
+      return {
+        success: false,
+        error: emailResult.error,
+      };
+    }
+
+    return User.create({
+      firebaseUID: document.firebaseUID,
+      email: emailResult.data,
+      firstName: document.firstName,
+      lastName: document.lastName,
+      displayName: document.displayName,
+      avatarURL: document.avatarURL,
+      role: document.role,
+      status: document.status as 'active' | 'suspended' | 'deleted',
+      metadata: document.metadata,
+      createdAt: document.createdAt,
+      updatedAt: document.updatedAt,
+    });
+  }
+}

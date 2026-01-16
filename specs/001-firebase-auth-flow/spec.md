@@ -32,6 +32,12 @@
 - Q: Should component tests be written alongside implementation or after each user story is complete? → A: TDD for unit tests (write first, RED-GREEN-REFACTOR cycle), but component tests written after implementation is working. This maintains TDD discipline for business logic while being pragmatic about Docker test complexity and speed.
 - Q: Should OpenAPI spec be hand-written or auto-generated from Fastify schemas? → A: Auto-generate from Fastify route schemas using `@fastify/swagger`. Define schemas once, get both validation and documentation. Less maintenance, guaranteed accuracy between code and docs.
 
+### Session 2026-01-16 (Validation Library and Architecture)
+
+- Q: What validation library should be used for input validation across frontend and backend? → A: Zod for all validation (email, names, passwords, API requests/responses). Zod provides TypeScript-first schema validation with single source of truth for both validation logic and types. Use Zod schemas in both frontend (form validation, React Hook Form integration) and backend (API request validation, domain value objects). This eliminates duplication between frontend validators and backend value objects, ensures consistency, and provides superior developer experience with type inference.
+
+- Q: Where should validation schemas be located in the monorepo structure? → A: **NON-NEGOTIABLE**: All validation schemas MUST be in shared libraries under `libs/` directory (e.g., `libs/validation/` or `libs/schemas/`), never in individual app folders (`apps/web/src/lib/`, `apps/admin-api/src/domain/`, etc.). This ensures reusability across all apps from day one, even if only one app uses them initially. Apps import validation schemas from shared libs. This architectural principle applies to all reusable code including validation, utilities, types, and domain logic.
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - New User Registration (Priority: P1)

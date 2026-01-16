@@ -16,6 +16,12 @@
 - Session cookies: `domain: 'localhost'` for local development
 - OpenAPI: Auto-generated from Fastify schemas using @fastify/swagger
 
+**Updated (2026-01-16)**: Validation library decision:
+- Zod for all validation (frontend forms, API requests, domain value objects)
+- Single source of truth for validation logic and TypeScript types
+- Eliminates duplication between frontend validators and backend value objects
+- Integrates with React Hook Form for form validation
+
 ## Format: `[ID] [P?] [Story] Description`
 
 - **[P]**: Can run in parallel (different files, no dependencies)
@@ -26,18 +32,24 @@
 
 **Purpose**: Project initialization and basic structure for all 4 applications
 
-- [ ] T001 Create admin-api Fastify application using Nx generator in apps/admin-api/
-- [ ] T002 Create admin-api-component-tests project using Nx generator in apps/admin-api-component-tests/
-- [ ] T003 [P] Configure TypeScript strict mode in apps/admin-api/tsconfig.json
-- [ ] T004 [P] Configure Jest for unit tests in apps/admin-api/jest.config.ts
-- [ ] T005 [P] Configure Jest for component tests in apps/admin-api-component-tests/jest.config.ts
-- [ ] T006 [P] Install Firebase Admin SDK, MongoDB driver, Fastify dependencies in apps/admin-api/
-- [ ] T007 [P] Install testcontainers, Docker management dependencies in apps/admin-api-component-tests/
-- [ ] T008 [P] Create .env.sample template in apps/admin-api/.env.sample with Firebase Emulator, MongoDB Docker, logging config variables
-- [ ] T009 [P] Create .env.sample template in apps/web/.env.sample with Firebase Client SDK config
-- [ ] T010 [P] Create .env.sample template in apps/admin/.env.sample with Firebase Client SDK config
-- [ ] T011 [P] Configure ESLint rules for admin-api in apps/admin-api/.eslintrc.json
-- [ ] T012 Create project structure: domain/, application/, infrastructure/, lib/ in apps/admin-api/src/
+- [ ] T001 [P] Create validation shared library using Nx generator `nx g @nx/js:library validation` in libs/validation/
+- [ ] T002 [P] Create shared utilities library using Nx generator in libs/shared/
+- [ ] T003 Create admin-api Fastify application using Nx generator in apps/admin-api/
+- [ ] T004 Create admin-api-component-tests project using Nx generator in apps/admin-api-component-tests/
+- [ ] T005 [P] Configure TypeScript strict mode in apps/admin-api/tsconfig.json
+- [ ] T006 [P] Configure Jest for unit tests in apps/admin-api/jest.config.ts
+- [ ] T007 [P] Configure Jest for component tests in apps/admin-api-component-tests/jest.config.ts
+- [ ] T008 [P] Configure Jest for libs/validation/jest.config.ts
+- [ ] T009 [P] Install Zod in libs/validation/ (shared library)
+- [ ] T010 [P] Install Firebase Admin SDK, MongoDB driver, Fastify dependencies in apps/admin-api/
+- [ ] T011 [P] Install React Hook Form, @hookform/resolvers in apps/web/
+- [ ] T012 [P] Install testcontainers, Docker management dependencies in apps/admin-api-component-tests/
+- [ ] T013 [P] Create .env.sample template in apps/admin-api/.env.sample with Firebase Emulator, MongoDB Docker, logging config variables
+- [ ] T014 [P] Create .env.sample template in apps/web/.env.sample with Firebase Client SDK config
+- [ ] T015 [P] Create .env.sample template in apps/admin/.env.sample with Firebase Client SDK config
+- [ ] T016 [P] Configure ESLint rules for admin-api in apps/admin-api/.eslintrc.json
+- [ ] T017 Create project structure: domain/, application/, infrastructure/, lib/ in apps/admin-api/src/
+- [ ] T018 Create library structure: lib/schemas/ in libs/validation/src/
 
 ---
 
@@ -71,48 +83,56 @@
 - [ ] T026 [P] Write unit tests for console-logger in apps/admin-api/src/infrastructure/logging/console-logger.spec.ts
 - [ ] T027 [P] Write unit tests for gcp-logger in apps/admin-api/src/infrastructure/logging/gcp-logger.spec.ts
 
+### Shared Validation Library (libs/validation/)
+
+- [ ] T028 [P] Create Zod auth schemas (email, password, firstName, lastName) with validation rules in libs/validation/src/lib/schemas/auth.schemas.ts
+  - Email: RFC 5322 format with `.email()` and `.toLowerCase()` transform
+  - Password: Min 8 chars, uppercase, lowercase, number, special character (FR-004)
+  - FirstName/LastName: 1-50 chars, alphabetic + spaces/hyphens/apostrophes, `.trim()` transform (FR-003)
+- [ ] T029 [P] Write unit tests for auth schemas in libs/validation/src/lib/schemas/auth.schemas.spec.ts
+- [ ] T030 [P] Create Zod user entity schemas in libs/validation/src/lib/schemas/user.schemas.ts
+- [ ] T031 [P] Write unit tests for user schemas in libs/validation/src/lib/schemas/user.schemas.spec.ts
+- [ ] T032 [P] Create Zod RBAC schemas in libs/validation/src/lib/schemas/rbac.schemas.ts
+- [ ] T033 [P] Export all schemas from libs/validation/src/index.ts
+
 ### Domain Layer Foundations
 
-- [ ] T028 [P] Create Result type for error handling in apps/admin-api/src/domain/types/result.ts
-- [ ] T029 [P] Create Email value object with validation in apps/admin-api/src/domain/value-objects/email.vo.ts
-- [ ] T030 [P] Write unit tests for Email value object in apps/admin-api/src/domain/value-objects/email.vo.spec.ts
-- [ ] T031 [P] Create Password value object with validation in apps/admin-api/src/domain/value-objects/password.vo.ts
-- [ ] T032 [P] Write unit tests for Password value object in apps/admin-api/src/domain/value-objects/password.vo.spec.ts
-- [ ] T033 [P] Create User entity with validation in apps/admin-api/src/domain/entities/user.entity.ts
-- [ ] T034 [P] Write unit tests for User entity in apps/admin-api/src/domain/entities/user.entity.spec.ts
-- [ ] T035 [P] Create RBAC Role entity in apps/admin-api/src/domain/entities/rbac-role.entity.ts
-- [ ] T036 [P] Write unit tests for RBAC Role entity in apps/admin-api/src/domain/entities/rbac-role.entity.spec.ts
+- [ ] T034 [P] Create Result type for error handling in libs/shared/src/lib/types/result.ts
+- [ ] T035 [P] Create User entity importing Zod schemas from @my-workspace/validation in apps/admin-api/src/domain/entities/user.entity.ts
+- [ ] T036 [P] Write unit tests for User entity in apps/admin-api/src/domain/entities/user.entity.spec.ts
+- [ ] T037 [P] Create RBAC Role entity importing Zod schemas from @my-workspace/validation in apps/admin-api/src/domain/entities/rbac-role.entity.ts
+- [ ] T038 [P] Write unit tests for RBAC Role entity in apps/admin-api/src/domain/entities/rbac-role.entity.spec.ts
 
 ### Repository Interfaces
 
-- [ ] T037 [P] Define UserRepository interface in apps/admin-api/src/domain/repositories/user-repository.interface.ts
-- [ ] T038 [P] Define RBACRepository interface in apps/admin-api/src/domain/repositories/rbac-repository.interface.ts
+- [ ] T039 [P] Define UserRepository interface in apps/admin-api/src/domain/repositories/user-repository.interface.ts
+- [ ] T040 [P] Define RBACRepository interface in apps/admin-api/src/domain/repositories/rbac-repository.interface.ts
 
 ### Fastify Server Base
 
-- [ ] T039 Create Fastify server entry point in apps/admin-api/src/main.ts
-- [ ] T040 Configure Fastify plugins (helmet, cors, rate-limit) in apps/admin-api/src/main.ts
-- [ ] T041 [P] Implement error handler middleware in apps/admin-api/src/infrastructure/http/middlewares/error-handler.ts
-- [ ] T042 [P] Implement authentication middleware skeleton in apps/admin-api/src/infrastructure/http/middlewares/auth-middleware.ts
-- [ ] T043 [P] Implement RBAC middleware skeleton in apps/admin-api/src/infrastructure/http/middlewares/rbac-middleware.ts
+- [ ] T041 Create Fastify server entry point in apps/admin-api/src/main.ts
+- [ ] T042 Configure Fastify plugins (helmet, cors, rate-limit) in apps/admin-api/src/main.ts
+- [ ] T043 [P] Implement error handler middleware in apps/admin-api/src/infrastructure/http/middlewares/error-handler.ts
+- [ ] T044 [P] Implement authentication middleware skeleton in apps/admin-api/src/infrastructure/http/middlewares/auth-middleware.ts
+- [ ] T045 [P] Implement RBAC middleware skeleton in apps/admin-api/src/infrastructure/http/middlewares/rbac-middleware.ts
 
 ### OpenAPI Documentation Base
 
-- [ ] T044 [P] Configure Fastify Swagger for OpenAPI generation in apps/admin-api/src/infrastructure/http/openapi/openapi-spec.ts
-- [ ] T045 [P] Configure Scalar UI for API documentation in apps/admin-api/src/infrastructure/http/openapi/scalar-config.ts
+- [ ] T046 [P] Configure Fastify Swagger for OpenAPI generation in apps/admin-api/src/infrastructure/http/openapi/openapi-spec.ts
+- [ ] T047 [P] Configure Scalar UI for API documentation in apps/admin-api/src/infrastructure/http/openapi/scalar-config.ts
 
 ### Test Infrastructure
 
-- [ ] T046 [P] Create Docker helper for testcontainers in apps/admin-api-component-tests/src/helpers/docker-helper.ts
-- [ ] T047 [P] Create test server helper (Fastify instance for testing) in apps/admin-api-component-tests/src/helpers/test-server.ts
-- [ ] T048 [P] Create user fixtures for component tests in apps/admin-api-component-tests/src/fixtures/users.fixture.ts
-- [ ] T049 [P] Create role fixtures for component tests in apps/admin-api-component-tests/src/fixtures/roles.fixture.ts
-- [ ] T050 [P] Create permission fixtures for component tests in apps/admin-api-component-tests/src/fixtures/permissions.fixture.ts
+- [ ] T048 [P] Create Docker helper for testcontainers in apps/admin-api-component-tests/src/helpers/docker-helper.ts
+- [ ] T049 [P] Create test server helper (Fastify instance for testing) in apps/admin-api-component-tests/src/helpers/test-server.ts
+- [ ] T050 [P] Create user fixtures for component tests in apps/admin-api-component-tests/src/fixtures/users.fixture.ts
+- [ ] T051 [P] Create role fixtures for component tests in apps/admin-api-component-tests/src/fixtures/roles.fixture.ts
+- [ ] T052 [P] Create permission fixtures for component tests in apps/admin-api-component-tests/src/fixtures/permissions.fixture.ts
 
 ### RBAC Seeding
 
-- [ ] T051 Implement RBAC role seeding script for initial roles (admin, user, guest) in apps/admin-api/src/infrastructure/database/seed-rbac.ts
-- [ ] T052 Create RBAC seed data with permissions per research.md in apps/admin-api/src/infrastructure/database/seed-rbac.ts
+- [ ] T053 Implement RBAC role seeding script for initial roles (admin, user, guest) in apps/admin-api/src/infrastructure/database/seed-rbac.ts
+- [ ] T054 Create RBAC seed data with permissions per research.md in apps/admin-api/src/infrastructure/database/seed-rbac.ts
 
 **Checkpoint**: Foundation ready - user story implementation can now begin in parallel
 
@@ -124,51 +144,50 @@
 
 **Independent Test**: Visit sign-up page, enter valid credentials, verify account created in Firebase and MongoDB with session cookie
 
-### Domain Layer (US1)
+### Validation Layer (US1) - Import from libs/validation
 
-- [ ] T053 [P] [US1] Write unit test for name validation in apps/web/src/lib/validation/name-validator.spec.ts
-- [ ] T054 [P] [US1] Implement name validator (firstName, lastName) in apps/web/src/lib/validation/name-validator.ts
-- [ ] T055 [P] [US1] Write unit test for email validation in apps/web/src/lib/validation/email-validator.spec.ts
-- [ ] T056 [P] [US1] Implement email validator in apps/web/src/lib/validation/email-validator.ts
-- [ ] T057 [P] [US1] Write unit test for password validation in apps/web/src/lib/validation/password-validator.spec.ts
-- [ ] T058 [P] [US1] Implement password validator in apps/web/src/lib/validation/password-validator.ts
+**NOTE**: All Zod schemas are already created in libs/validation (Phase 2, T028-T033).
+Frontend simply imports them via `@my-workspace/validation`.
+
+- [ ] T055 [US1] Verify libs/validation schemas are available and exported correctly
+- [ ] T056 [US1] Import auth schemas in apps/web from @my-workspace/validation
 
 ### Application Layer (US1)
 
-- [ ] T059 [P] [US1] Create SignUpRequest DTO in apps/admin-api/src/application/dtos/sign-up.dto.ts
-- [ ] T060 [P] [US1] Create UserProfileResponse DTO in apps/admin-api/src/application/dtos/user-profile.dto.ts
-- [ ] T061 [US1] Write unit test for AuthService.signUp in apps/admin-api/src/application/services/auth-service.spec.ts
-- [ ] T062 [US1] Implement AuthService.signUp (Firebase + MongoDB transaction) in apps/admin-api/src/application/services/auth-service.ts
-- [ ] T063 [US1] Write unit test for UserService.createProfile in apps/admin-api/src/application/services/user-service.spec.ts
-- [ ] T064 [US1] Implement UserService.createProfile in apps/admin-api/src/application/services/user-service.ts
+- [ ] T057 [P] [US1] Create SignUpRequest DTO using Zod schemas from @my-workspace/validation in apps/admin-api/src/application/dtos/sign-up.dto.ts
+- [ ] T058 [P] [US1] Create UserProfileResponse DTO in apps/admin-api/src/application/dtos/user-profile.dto.ts
+- [ ] T059 [US1] Write unit test for AuthService.signUp in apps/admin-api/src/application/services/auth-service.spec.ts
+- [ ] T060 [US1] Implement AuthService.signUp (Firebase + MongoDB transaction) with Zod validation in apps/admin-api/src/application/services/auth-service.ts
+- [ ] T061 [US1] Write unit test for UserService.createProfile in apps/admin-api/src/application/services/user-service.spec.ts
+- [ ] T062 [US1] Implement UserService.createProfile in apps/admin-api/src/application/services/user-service.ts
 
 ### Infrastructure Layer (US1)
 
-- [ ] T065 [US1] Write unit test for UserRepository.create in apps/admin-api/src/infrastructure/database/user-repository.spec.ts
-- [ ] T066 [US1] Implement UserRepository.create (MongoDB insert) in apps/admin-api/src/infrastructure/database/user-repository.ts
-- [ ] T067 [US1] Write unit test for UserRepository.findByFirebaseUID in apps/admin-api/src/infrastructure/database/user-repository.spec.ts
-- [ ] T068 [US1] Implement UserRepository.findByFirebaseUID in apps/admin-api/src/infrastructure/database/user-repository.ts
-- [ ] T069 [US1] Implement POST /api/auth/sign-up route with validation in apps/admin-api/src/infrastructure/http/routes/auth.routes.ts
-- [ ] T070 [US1] Add OpenAPI schema for POST /api/auth/sign-up in apps/admin-api/src/infrastructure/http/routes/auth.routes.ts
+- [ ] T063 [US1] Write unit test for UserRepository.create in apps/admin-api/src/infrastructure/repositories/mongo-user-repository.spec.ts
+- [ ] T064 [US1] Implement UserRepository.create (MongoDB insert) in apps/admin-api/src/infrastructure/repositories/mongo-user-repository.ts
+- [ ] T065 [US1] Write unit test for UserRepository.findByFirebaseUID in apps/admin-api/src/infrastructure/repositories/mongo-user-repository.spec.ts
+- [ ] T066 [US1] Implement UserRepository.findByFirebaseUID in apps/admin-api/src/infrastructure/repositories/mongo-user-repository.ts
+- [ ] T067 [US1] Implement POST /api/auth/sign-up route with Zod validation from @my-workspace/validation in apps/admin-api/src/infrastructure/http/routes/auth.routes.ts
+- [ ] T068 [US1] Add OpenAPI schema for POST /api/auth/sign-up in apps/admin-api/src/infrastructure/http/routes/auth.routes.ts
 
 ### Frontend (US1)
 
-- [ ] T071 [P] [US1] Create sign-up page component in apps/web/src/app/(auth)/sign-up/page.tsx
-- [ ] T072 [P] [US1] Create sign-up form component with validation in apps/web/src/app/(auth)/sign-up/components/SignUpForm.tsx
-- [ ] T073 [P] [US1] Implement auth API client for sign-up in apps/web/src/lib/api-client/auth-client.ts
-- [ ] T074 [P] [US1] Write unit test for auth-client.signUp in apps/web/src/lib/api-client/auth-client.spec.ts
+- [ ] T069 [P] [US1] Create sign-up page component in apps/web/src/app/(auth)/sign-up/page.tsx
+- [ ] T070 [P] [US1] Create sign-up form component with React Hook Form + Zod schemas from @my-workspace/validation in apps/web/src/app/(auth)/sign-up/components/SignUpForm.tsx
+- [ ] T071 [P] [US1] Implement auth API client for sign-up in apps/web/src/lib/api-client/auth-client.ts
+- [ ] T072 [P] [US1] Write unit test for auth-client.signUp in apps/web/src/lib/api-client/auth-client.spec.ts
 
 ### Component Tests (US1)
 
-- [ ] T075 [US1] Write component test for sign-up flow (Firebase + MongoDB) in apps/admin-api-component-tests/src/tests/auth.component.spec.ts
-- [ ] T076 [US1] Verify component test captures duplicate email error in apps/admin-api-component-tests/src/tests/auth.component.spec.ts
-- [ ] T077 [US1] Verify component test captures password validation error in apps/admin-api-component-tests/src/tests/auth.component.spec.ts
+- [ ] T073 [US1] Write component test for sign-up flow (Firebase + MongoDB) in apps/admin-api-component-tests/src/tests/auth.component.spec.ts
+- [ ] T074 [US1] Verify component test captures duplicate email error in apps/admin-api-component-tests/src/tests/auth.component.spec.ts
+- [ ] T075 [US1] Verify component test captures password validation error (FR-004: 8 chars, complexity) in apps/admin-api-component-tests/src/tests/auth.component.spec.ts
 
 ### E2E Tests (US1)
 
-- [ ] T078 [US1] Create sign-up page model in apps/web-e2e/src/page-models/sign-up-page-model.ts
-- [ ] T079 [US1] Write E2E test for successful sign-up flow in apps/web-e2e/src/auth/sign-up.spec.ts
-- [ ] T080 [US1] Write E2E test for duplicate email error in apps/web-e2e/src/auth/sign-up.spec.ts
+- [ ] T076 [US1] Create sign-up page model in apps/web-e2e/src/page-models/sign-up-page-model.ts
+- [ ] T077 [US1] Write E2E test for successful sign-up flow in apps/web-e2e/src/auth/sign-up.spec.ts
+- [ ] T078 [US1] Write E2E test for duplicate email error in apps/web-e2e/src/auth/sign-up.spec.ts
 
 **Checkpoint**: User Story 1 complete and testable - users can register and sign in
 

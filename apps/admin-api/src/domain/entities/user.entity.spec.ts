@@ -150,7 +150,7 @@ describe('User Entity', () => {
       // Assert
       expect(result.success).toBe(false);
       if (!result.success) {
-        expect(result.error.message).toContain('firstName');
+        expect(result.error.message).toContain('First name is required');
       }
     });
 
@@ -173,7 +173,7 @@ describe('User Entity', () => {
       // Assert
       expect(result.success).toBe(false);
       if (!result.success) {
-        expect(result.error.message).toContain('lastName');
+        expect(result.error.message).toContain('Last name');
       }
     });
 
@@ -219,7 +219,7 @@ describe('User Entity', () => {
       // Assert
       expect(result.success).toBe(false);
       if (!result.success) {
-        expect(result.error.message).toContain('firstName');
+        expect(result.error.message).toContain('First name');
         expect(result.error.message).toContain('50');
       }
     });
@@ -243,7 +243,7 @@ describe('User Entity', () => {
       // Assert
       expect(result.success).toBe(false);
       if (!result.success) {
-        expect(result.error.message).toContain('lastName');
+        expect(result.error.message).toContain('Last name');
         expect(result.error.message).toContain('50');
       }
     });
@@ -437,7 +437,7 @@ describe('User Entity', () => {
       // Assert
       expect(result.success).toBe(false);
       if (!result.success) {
-        expect(result.error.message).toContain('firstName');
+        expect(result.error.message).toContain('First name');
       }
     });
   });

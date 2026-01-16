@@ -1,5 +1,6 @@
 import { Email } from '../value-objects/email.vo';
 import { Result } from '../types/result';
+import { firstNameSchema, lastNameSchema } from '@my-workspace/validation';
 
 export type UserStatus = 'active' | 'suspended' | 'deleted';
 
@@ -49,17 +50,21 @@ export class User {
       };
     }
 
-    if (!props.firstName || props.firstName.trim() === '') {
+    // Validate firstName using Zod schema
+    const firstNameResult = firstNameSchema.safeParse(props.firstName);
+    if (!firstNameResult.success) {
       return {
         success: false,
-        error: new Error('firstName is required and cannot be empty'),
+        error: new Error(firstNameResult.error.issues[0].message),
       };
     }
 
-    if (!props.lastName || props.lastName.trim() === '') {
+    // Validate lastName using Zod schema
+    const lastNameResult = lastNameSchema.safeParse(props.lastName);
+    if (!lastNameResult.success) {
       return {
         success: false,
-        error: new Error('lastName is required and cannot be empty'),
+        error: new Error(lastNameResult.error.issues[0].message),
       };
     }
 
@@ -70,24 +75,10 @@ export class User {
       };
     }
 
-    // Validate field lengths
-    if (props.firstName.length > 50) {
-      return {
-        success: false,
-        error: new Error('firstName must not exceed 50 characters'),
-      };
-    }
-
-    if (props.lastName.length > 50) {
-      return {
-        success: false,
-        error: new Error('lastName must not exceed 50 characters'),
-      };
-    }
-
     // Generate displayName if not provided
     const displayName =
-      props.displayName || `${props.firstName} ${props.lastName}`;
+      props.displayName ||
+      `${firstNameResult.data} ${lastNameResult.data}`;
 
     const now = new Date();
 
@@ -96,8 +87,8 @@ export class User {
       data: new User(
         props.firebaseUID,
         props.email,
-        props.firstName,
-        props.lastName,
+        firstNameResult.data,
+        lastNameResult.data,
         displayName,
         props.avatarURL || '',
         props.role,
@@ -110,47 +101,40 @@ export class User {
   }
 
   updateProfile(updates: UpdateProfileProps): Result<User> {
-    // Validate updates if provided
+    // Validate firstName update using Zod schema
+    let newFirstName = this.firstName;
     if (updates.firstName !== undefined) {
-      if (!updates.firstName || updates.firstName.trim() === '') {
+      const firstNameResult = firstNameSchema.safeParse(updates.firstName);
+      if (!firstNameResult.success) {
         return {
           success: false,
-          error: new Error('firstName cannot be empty'),
+          error: new Error(firstNameResult.error.issues[0].message),
         };
       }
-
-      if (updates.firstName.length > 50) {
-        return {
-          success: false,
-          error: new Error('firstName must not exceed 50 characters'),
-        };
-      }
+      newFirstName = firstNameResult.data;
     }
 
+    // Validate lastName update using Zod schema
+    let newLastName = this.lastName;
     if (updates.lastName !== undefined) {
-      if (!updates.lastName || updates.lastName.trim() === '') {
+      const lastNameResult = lastNameSchema.safeParse(updates.lastName);
+      if (!lastNameResult.success) {
         return {
           success: false,
-          error: new Error('lastName cannot be empty'),
+          error: new Error(lastNameResult.error.issues[0].message),
         };
       }
-
-      if (updates.lastName.length > 50) {
-        return {
-          success: false,
-          error: new Error('lastName must not exceed 50 characters'),
-        };
-      }
+      newLastName = lastNameResult.data;
     }
-
-    const newFirstName = updates.firstName || this.firstName;
-    const newLastName = updates.lastName || this.lastName;
 
     // Regenerate displayName if firstName or lastName changed, unless displayName is explicitly provided
     let newDisplayName = this.displayName;
     if (updates.displayName !== undefined) {
       newDisplayName = updates.displayName;
-    } else if (updates.firstName !== undefined || updates.lastName !== undefined) {
+    } else if (
+      updates.firstName !== undefined ||
+      updates.lastName !== undefined
+    ) {
       newDisplayName = `${newFirstName} ${newLastName}`;
     }
 

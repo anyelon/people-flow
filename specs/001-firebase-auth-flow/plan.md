@@ -11,11 +11,14 @@ Implement comprehensive Firebase Authentication system with MongoDB profile stor
 
 **Updated (2026-01-15)**: Implementation clarifications incorporated - Firebase Emulator + MongoDB Docker for local development, admin-api serves admin frontend on port 3001, console logging in development mode, TDD for unit tests with component tests after implementation, OpenAPI auto-generated from Fastify schemas.
 
+**Updated (2026-01-16)**: Validation architecture decision - Zod schemas in shared libs/ directory (libs/validation/) for reuse across all apps. NON-NEGOTIABLE: No validation code in app folders, always in shared libraries.
+
 ## Technical Context
 
 **Language/Version**: TypeScript 5.9
-**Primary Dependencies**: Firebase Admin SDK, MongoDB driver, Fastify, Next.js 16, React 19, Console logging (dev) / GCP Cloud Logging SDK (prod), Scalar (OpenAPI docs), testcontainers (component testing)
+**Primary Dependencies**: Firebase Admin SDK, MongoDB driver, Fastify, Next.js 16, React 19, Zod (validation), Console logging (dev) / GCP Cloud Logging SDK (prod), Scalar (OpenAPI docs), testcontainers (component testing)
 **Storage**: MongoDB for user profiles and RBAC configuration, Firebase Authentication for user accounts and session management
+**Validation**: Zod schemas for all input validation (frontend forms, API requests, domain value objects) with single source of truth
 **Testing**: Jest for unit tests (TDD red-green-refactor), Jest + testcontainers + MongoDB Docker for component tests (written after implementation), Playwright for E2E tests
 **Target Platform**: Web applications (Next.js for web/admin frontends, Fastify for admin-api backend), Docker containers for local development (Firebase Emulator + MongoDB) and testing
 **Project Type**: Multi-app monorepo (web, admin, admin-api, admin-api-component-tests)
@@ -41,8 +44,10 @@ Implement comprehensive Firebase Authentication system with MongoDB profile stor
 - **apps/admin**: Admin panel Next.js application (static files served by admin-api in production)
 - **apps/admin-api**: Backend Fastify application (isolated, no frontend code)
 - **apps/admin-api-component-tests**: Component testing project (separate from admin-api)
+- **libs/validation**: Shared Zod validation schemas (NON-NEGOTIABLE: all validation in libs/, never in apps/)
+- **libs/shared**: Shared types, utilities, constants across all apps
 - Clear single purpose for each application
-- Follows Nx conventions for apps/ directory
+- Follows Nx conventions for apps/ and libs/ directories
 - Independently buildable and testable
 
 ### II. Type Safety First ✅
@@ -149,6 +154,33 @@ specs/001-firebase-auth-flow/
 ### Source Code (repository root)
 
 ```text
+libs/                              # Shared libraries (reusable across all apps)
+├── validation/                    # Zod validation schemas (NON-NEGOTIABLE: all validation here)
+│   ├── src/
+│   │   ├── lib/
+│   │   │   ├── schemas/
+│   │   │   │   ├── auth.schemas.ts         # Email, password, name Zod schemas
+│   │   │   │   ├── auth.schemas.spec.ts    # Schema validation tests
+│   │   │   │   ├── user.schemas.ts         # User entity schemas
+│   │   │   │   └── rbac.schemas.ts         # RBAC schemas
+│   │   │   └── index.ts                    # Public API exports
+│   │   └── index.ts                        # Library entry point
+│   ├── jest.config.ts
+│   ├── tsconfig.json
+│   ├── tsconfig.lib.json
+│   └── project.json
+│
+├── shared/                        # Shared utilities, types, constants
+│   ├── src/
+│   │   ├── lib/
+│   │   │   ├── types/
+│   │   │   │   └── result.ts               # Result type for error handling
+│   │   │   ├── utils/
+│   │   │   └── constants/
+│   │   └── index.ts
+│   ├── jest.config.ts
+│   └── tsconfig.json
+│
 apps/
 ├── web/                           # Landing page Next.js application
 │   ├── src/
@@ -165,17 +197,11 @@ apps/
 │   │   ├── components/           # Shared web components
 │   │   │   └── ui/               # shadcn/ui components
 │   │   ├── lib/                  # Business logic (zero React dependencies)
-│   │   │   ├── validation/
-│   │   │   │   ├── email-validator.ts
-│   │   │   │   ├── email-validator.spec.ts
-│   │   │   │   ├── name-validator.ts
-│   │   │   │   ├── name-validator.spec.ts
-│   │   │   │   ├── password-validator.ts
-│   │   │   │   └── password-validator.spec.ts
 │   │   │   ├── api-client/
 │   │   │   │   ├── auth-client.ts
 │   │   │   │   └── auth-client.spec.ts
 │   │   │   └── utils.ts          # cn() helper
+│   │   │   # NOTE: Validation schemas are in libs/validation, not here!
 │   │   ├── __tests__/            # Test utilities
 │   │   │   └── fixtures.ts
 │   │   └── .env.sample           # Environment variable template
@@ -215,16 +241,10 @@ apps/
 │   │   │   │   ├── user.entity.spec.ts
 │   │   │   │   ├── rbac-role.entity.ts
 │   │   │   │   └── rbac-role.entity.spec.ts
-│   │   │   ├── value-objects/
-│   │   │   │   ├── email.vo.ts
-│   │   │   │   ├── email.vo.spec.ts
-│   │   │   │   ├── password.vo.ts
-│   │   │   │   └── password.vo.spec.ts
 │   │   │   ├── repositories/
 │   │   │   │   ├── user-repository.interface.ts
 │   │   │   │   └── rbac-repository.interface.ts
-│   │   │   └── types/
-│   │   │       └── result.ts
+│   │   │   # NOTE: Validation schemas are in libs/validation, entities import from there!
 │   │   ├── application/          # Use cases and orchestration
 │   │   │   ├── services/
 │   │   │   │   ├── auth-service.ts
@@ -321,7 +341,7 @@ No violations. All constitution principles satisfied:
 - Multi-app structure aligns with separation of concerns and independent deployment
 - **Updated**: Logging abstraction and environment-specific configuration (Firebase Emulator vs production, console vs GCP logging) add minimal justified complexity for development experience and production requirements
 
-## Implementation Clarifications (2026-01-15)
+## Implementation Clarifications (2026-01-15 and 2026-01-16)
 
 The following decisions were made during implementation planning to resolve ambiguities:
 
@@ -335,5 +355,6 @@ The following decisions were made during implementation planning to resolve ambi
 8. **Migration from localStorage**: Clean break, remove existing auth entirely (temporary/insecure)
 9. **Testing Strategy**: TDD (red-green-refactor) for unit tests mandatory, component tests written after working implementation
 10. **OpenAPI Documentation**: Auto-generated from Fastify route schemas using `@fastify/swagger` for accuracy and maintainability
+11. **Validation Library**: Zod for all validation (frontend forms, API requests, domain value objects) with single source of truth for validation logic and TypeScript types. **NON-NEGOTIABLE**: All validation schemas MUST be in `libs/validation/` shared library, never in app folders. This ensures reusability across all apps from day one, even if initially used by only one app. Apps import schemas via `@my-workspace/validation`. **(2026-01-16)**
 
-These clarifications are documented in `spec.md` under "Session 2026-01-15 (Implementation Planning)" section.
+These clarifications are documented in `spec.md` under "Session 2026-01-15 (Implementation Planning)" and "Session 2026-01-16 (Validation Library)" sections.

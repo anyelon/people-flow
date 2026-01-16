@@ -1,8 +1,10 @@
 import { Result, success, failure } from '../types/result';
+import { emailSchema } from '@my-workspace/validation';
 
 /**
  * Email value object
  * Ensures email format validity following RFC 5322
+ * Delegates validation to shared Zod schema from @my-workspace/validation
  */
 export class Email {
   private constructor(private readonly _value: string) {}
@@ -21,22 +23,13 @@ export class Email {
    * @returns Result with Email or validation error
    */
   static create(email: string): Result<Email, Error> {
-    // Check if empty
-    if (!email || email.trim().length === 0) {
-      return failure(new Error('Email address is required'));
+    const result = emailSchema.safeParse(email);
+
+    if (!result.success) {
+      return failure(new Error(result.error.issues[0].message));
     }
 
-    // Normalize to lowercase
-    const normalizedEmail = email.trim().toLowerCase();
-
-    // RFC 5322 compliant email regex (simplified but sufficient)
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
-    if (!emailRegex.test(normalizedEmail)) {
-      return failure(new Error('Invalid email format'));
-    }
-
-    return success(new Email(normalizedEmail));
+    return success(new Email(result.data));
   }
 
   /**

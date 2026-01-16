@@ -43,18 +43,15 @@ export default function SignupPage() {
     e.preventDefault();
     setError('');
 
+    // Check password confirmation (not part of Zod schema)
     if (formData.password !== formData.confirmPassword) {
       setError('Passwords do not match');
       return;
     }
 
-    if (formData.password.length < 6) {
-      setError('Password must be at least 6 characters');
-      return;
-    }
-
     setIsLoading(true);
 
+    // Zod validation happens in auth.ts (FR-004: 8 chars + complexity)
     const result = signup({
       firstName: formData.firstName,
       lastName: formData.lastName,
@@ -132,7 +129,7 @@ export default function SignupPage() {
                 id="password"
                 name="password"
                 type="password"
-                placeholder="At least 6 characters"
+                placeholder="8+ chars, uppercase, lowercase, number, special"
                 value={formData.password}
                 onChange={handleChange}
                 required

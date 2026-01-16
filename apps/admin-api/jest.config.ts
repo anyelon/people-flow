@@ -11,6 +11,10 @@ export default {
     ],
   },
   moduleFileExtensions: ['ts', 'js', 'html'],
+  moduleNameMapper: {
+    '^@my-workspace/validation$':
+      '<rootDir>/../../libs/validation/src/index.ts',
+  },
   coverageDirectory: '../../coverage/apps/admin-api',
   coveragePathIgnorePatterns: ['/node_modules/', '/dist/', '/.*.spec.ts$/'],
   testMatch: ['**/*.spec.ts'],

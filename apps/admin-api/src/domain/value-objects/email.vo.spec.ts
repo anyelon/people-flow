@@ -65,7 +65,7 @@ describe('Email Value Object', () => {
       // Assert
       expect(result.success).toBe(false);
       if (!result.success) {
-        expect(result.error.message).toContain('Email address is required');
+        expect(result.error.message).toContain('Email is required');
       }
     });
 
@@ -76,7 +76,7 @@ describe('Email Value Object', () => {
       // Assert
       expect(result.success).toBe(false);
       if (!result.success) {
-        expect(result.error.message).toContain('Invalid email format');
+        expect(result.error.message).toContain('valid email');
       }
     });
 
@@ -87,7 +87,7 @@ describe('Email Value Object', () => {
       // Assert
       expect(result.success).toBe(false);
       if (!result.success) {
-        expect(result.error.message).toContain('Invalid email format');
+        expect(result.error.message).toContain('valid email');
       }
     });
 
@@ -98,7 +98,7 @@ describe('Email Value Object', () => {
       // Assert
       expect(result.success).toBe(false);
       if (!result.success) {
-        expect(result.error.message).toContain('Invalid email format');
+        expect(result.error.message).toContain('valid email');
       }
     });
 
@@ -109,7 +109,7 @@ describe('Email Value Object', () => {
       // Assert
       expect(result.success).toBe(false);
       if (!result.success) {
-        expect(result.error.message).toContain('Invalid email format');
+        expect(result.error.message).toContain('valid email');
       }
     });
 
@@ -120,7 +120,7 @@ describe('Email Value Object', () => {
       // Assert
       expect(result.success).toBe(false);
       if (!result.success) {
-        expect(result.error.message).toContain('Invalid email format');
+        expect(result.error.message).toContain('valid email');
       }
     });
   });
