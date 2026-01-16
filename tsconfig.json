@@ -32,6 +32,12 @@
     },
     {
       "path": "./apps/admin"
+    },
+    {
+      "path": "./apps/admin-api"
+    },
+    {
+      "path": "./apps/admin-api-component-tests"
     }
   ]
 }

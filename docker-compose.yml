@@ -1,0 +1,47 @@
+services:
+  mongodb:
+    image: mongo:7
+    container_name: mongodb-dev
+    restart: unless-stopped
+    ports:
+      - '27017:27017'
+    environment:
+      - MONGO_INITDB_DATABASE=auth-dev
+    volumes:
+      - mongodb_data:/data/db
+      - mongodb_config:/data/configdb
+    healthcheck:
+      test: echo 'db.runCommand("ping").ok' | mongosh localhost:27017/auth-dev --quiet
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 40s
+    networks:
+      - firebase-auth-network
+
+  # Firebase Emulator (optional - uncomment to enable)
+  # firebase-emulator:
+  #   image: node:20-alpine
+  #   container_name: firebase-emulator
+  #   restart: unless-stopped
+  #   ports:
+  #     - '4000:4000'   # Emulator UI
+  #     - '9099:9099'   # Auth Emulator
+  #     - '8080:8080'   # Functions Emulator
+  #   volumes:
+  #     - ./firebase.json:/app/firebase.json
+  #     - ./firebase-emulator-data:/app/.emulator-data
+  #   working_dir: /app
+  #   command: sh -c "npm install -g firebase-tools && firebase emulators:start"
+  #   networks:
+  #     - firebase-auth-network
+
+volumes:
+  mongodb_data:
+    driver: local
+  mongodb_config:
+    driver: local
+
+networks:
+  firebase-auth-network:
+    driver: bridge
