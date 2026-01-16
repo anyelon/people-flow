@@ -36,7 +36,7 @@ interface UserDocument {
 export class MongoUserRepository implements UserRepository {
   private readonly collection: Collection<UserDocument>;
 
-  constructor(private readonly db: Db) {
+  constructor(db: Db) {
     this.collection = db.collection<UserDocument>('users');
   }
 
