@@ -18,6 +18,8 @@
     "db:logs": "docker compose logs -f mongodb",
     "db:shell": "docker compose exec mongodb mongosh auth-dev",
     "db:reset": "docker compose down mongodb && docker volume rm nx-nextjs-react-shadcn-mongodb_mongodb_data && docker compose up -d mongodb",
+    "firebase:emulator": "firebase emulators:start --only auth",
+    "firebase:emulator:ui": "firebase emulators:start --only auth",
     "test": "nx run-many --target=test --all",
     "test:api": "nx test admin-api",
     "test:component": "nx test admin-api-component-tests",

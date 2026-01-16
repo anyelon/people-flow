@@ -24,20 +24,26 @@ export function initializeFirebaseAdmin(
 
   const { projectId, clientEmail, privateKey, emulatorHost } = config;
 
-  app = initializeApp({
-    credential: cert({
-      projectId,
-      clientEmail,
-      privateKey: privateKey.replace(/\\n/g, '\n'),
-    }),
-  });
-
-  auth = getAuth(app);
-
-  // Use Firebase Emulator for local development
+  // Set emulator host BEFORE initializing app
   if (emulatorHost) {
     process.env.FIREBASE_AUTH_EMULATOR_HOST = emulatorHost;
+
+    // For emulator, initialize with project ID only (no credentials needed)
+    app = initializeApp({
+      projectId,
+    });
+  } else {
+    // For production, use service account credentials
+    app = initializeApp({
+      credential: cert({
+        projectId,
+        clientEmail,
+        privateKey: privateKey.replace(/\\n/g, '\n'),
+      }),
+    });
   }
+
+  auth = getAuth(app);
 
   return auth;
 }
