@@ -40,16 +40,15 @@ else
 fi
 echo ""
 
-# 4. Secret detection (disabled until npm install issue is resolved)
-# echo "🔒 Scanning for secrets..."
-# npx secretlint "**/*"
-# if [ $? -ne 0 ]; then
-#   echo "⚠️  Secret detection failed or found issues (non-blocking)"
-#   echo "   Run 'npm install' to install secretlint dependencies"
-# else
-#   echo "✅ No secrets detected"
-# fi
-echo "⚠️  Secret detection skipped (npm install issue - dependencies not available)"
+# 4. Secret detection
+echo "🔒 Scanning for secrets..."
+npx secretlint "**/*"
+if [ $? -ne 0 ]; then
+  echo "❌ Secret detection found issues"
+  FAILED=1
+else
+  echo "✅ No secrets detected"
+fi
 echo ""
 
 # 5. Dependency audit (non-blocking, just warning)
