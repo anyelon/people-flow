@@ -227,22 +227,40 @@ npx nx run-many -t build
 
 ### Testing
 
+**Three-tier testing strategy:**
+
 ```bash
-# Run unit tests
+# 1. Unit tests (fast, run in pre-commit)
 npx nx test web
 npx nx test admin
 npx nx test admin-api
 
-# Run component tests (with testcontainers)
+# 2. Component tests (medium, require Docker, run in CI/CD only)
 npm run test:component
+# or
+npx nx test admin-api-component-tests
 
-# Run E2E tests
-npx nx e2e web-e2e
+# 3. E2E tests (slower, require Playwright, run in CI/CD only)
 npx nx e2e admin-e2e
+npx nx e2e web-e2e
 
-# Run all tests
+# Run all unit tests (excluding component and E2E)
 npm test
 ```
+
+**Pre-commit hooks:**
+
+- ✅ Unit tests only (fast feedback <2min)
+- ✅ Linting, TypeScript checking, secret detection
+- ❌ Component and E2E tests excluded (run in CI/CD)
+
+**CI/CD pipeline runs:**
+
+- ✅ Unit tests (all projects)
+- ✅ Component tests (with Docker)
+- ✅ E2E tests (with Playwright)
+
+See [docs/TESTING.md](docs/TESTING.md) for detailed testing documentation.
 
 ### Linting & Formatting
 

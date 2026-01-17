@@ -34,10 +34,32 @@ jobs:
         if: github.ref != 'refs/heads/main'
         uses: nrwl/nx-set-shas@v4
 
-      - name: Run all tests (main branch)
+      # Unit tests only (excluding component and E2E tests)
+      - name: Run all unit tests (main branch)
         if: github.ref == 'refs/heads/main'
-        run: npx nx run-many -t test --all --parallel=3 --configuration=ci
+        run: npx nx run-many -t test --all --parallel=3 --configuration=ci --exclude=admin-api-component-tests,admin-e2e,web-e2e
 
-      - name: Run tests for affected projects (PRs and other branches)
+      - name: Run unit tests for affected projects (PRs and other branches)
         if: github.ref != 'refs/heads/main'
-        run: npx nx affected -t test --parallel=3 --configuration=ci
+        run: npx nx affected -t test --parallel=3 --configuration=ci --exclude=admin-api-component-tests,admin-e2e,web-e2e
+
+      # Component tests (require Docker for testcontainers)
+      - name: Run all component tests (main branch)
+        if: github.ref == 'refs/heads/main'
+        run: npx nx test admin-api-component-tests --configuration=ci
+
+      - name: Run component tests for affected projects (PRs and other branches)
+        if: github.ref != 'refs/heads/main' && github.event_name == 'pull_request'
+        run: npx nx affected -t test --parallel=1 --configuration=ci --projects=admin-api-component-tests
+
+      # E2E tests
+      - name: Install Playwright browsers
+        run: npx playwright install --with-deps chromium
+
+      - name: Run all E2E tests (main branch)
+        if: github.ref == 'refs/heads/main'
+        run: npx nx run-many -t e2e-ci --all --parallel=1
+
+      - name: Run E2E tests for affected projects (PRs and other branches)
+        if: github.ref != 'refs/heads/main'
+        run: npx nx affected -t e2e-ci --parallel=1

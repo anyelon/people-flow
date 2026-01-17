@@ -26,18 +26,21 @@ This project follows **Test-Driven Development (TDD)** as a non-negotiable pract
 ```
 
 **Unit Tests (70%):**
+
 - Fast execution (milliseconds)
 - Test business logic and validation
 - Domain value objects, services, utilities
 - TDD: Write test first, then implementation
 
 **Component Tests (20%):**
+
 - Medium execution (seconds)
 - Test integration with real services (MongoDB, Firebase)
 - Use testcontainers for realistic infrastructure
 - Written after implementation is working
 
 **E2E Tests (10%):**
+
 - Slower execution (seconds to minutes)
 - Test complete user journeys
 - Verify UI, API, database working together
@@ -172,7 +175,7 @@ describe('UserService', () => {
         email: 'user@example.com',
         firstName: 'John',
         lastName: 'Doe',
-        password: 'password123'
+        password: 'password123',
       };
 
       const result = await service.createUser(userData);
@@ -186,14 +189,14 @@ describe('UserService', () => {
 
     it('should reject duplicate email', async () => {
       mockRepository.findByEmail.mockResolvedValue({
-        email: 'existing@example.com'
+        email: 'existing@example.com',
       });
 
       const result = await service.createUser({
         email: 'existing@example.com',
         firstName: 'John',
         lastName: 'Doe',
-        password: 'password123'
+        password: 'password123',
       });
 
       expect(result.success).toBe(false);
@@ -288,6 +291,7 @@ npx nx test admin-api --testNamePattern="Email validation"
    - Don't test internal methods directly
 
 2. **Use descriptive test names**
+
    ```typescript
    // ✅ Good
    it('should reject email without @ symbol', () => {});
@@ -297,6 +301,7 @@ npx nx test admin-api --testNamePattern="Email validation"
    ```
 
 3. **Arrange-Act-Assert pattern**
+
    ```typescript
    it('should create user', () => {
      // Arrange
@@ -329,6 +334,7 @@ npx nx test admin-api --testNamePattern="Email validation"
 ### When to Write Component Tests
 
 **Write component tests AFTER implementation:**
+
 - Domain logic is complete and unit tested
 - Infrastructure integration needs validation
 - Database queries, indexes, transactions need testing
@@ -381,14 +387,14 @@ describe('User Repository Component Tests', () => {
         displayName: 'John Doe',
         role: 'user',
         createdAt: new Date(),
-        updatedAt: new Date()
+        updatedAt: new Date(),
       };
 
       await repository.create(user);
 
       // Verify user was saved
       const saved = await db.collection('users').findOne({
-        firebaseUID: 'test-uid-123'
+        firebaseUID: 'test-uid-123',
       });
 
       expect(saved).toBeDefined();
@@ -404,7 +410,7 @@ describe('User Repository Component Tests', () => {
         displayName: 'John Doe',
         role: 'user',
         createdAt: new Date(),
-        updatedAt: new Date()
+        updatedAt: new Date(),
       };
 
       const user2 = {
@@ -415,7 +421,7 @@ describe('User Repository Component Tests', () => {
         displayName: 'Jane Doe',
         role: 'user',
         createdAt: new Date(),
-        updatedAt: new Date()
+        updatedAt: new Date(),
       };
 
       await repository.create(user1);
@@ -435,7 +441,7 @@ describe('User Repository Component Tests', () => {
         displayName: 'John Doe',
         role: 'user',
         createdAt: new Date(),
-        updatedAt: new Date()
+        updatedAt: new Date(),
       });
 
       const user = await repository.findByEmail('user@example.com');
@@ -460,15 +466,13 @@ describe('User Repository Component Tests', () => {
         displayName: 'John Doe',
         role: 'user',
         createdAt: new Date(),
-        updatedAt: new Date()
+        updatedAt: new Date(),
       }));
 
       await db.collection('users').insertMany(users);
 
       // Query should use index (verify via explain)
-      const explain = await db.collection('users')
-        .find({ email: 'user500@example.com' })
-        .explain();
+      const explain = await db.collection('users').find({ email: 'user500@example.com' }).explain();
 
       expect(explain.executionStats.executionSuccess).toBe(true);
       expect(explain.executionStats.totalDocsExamined).toBeLessThan(100);
@@ -662,6 +666,7 @@ npx nx e2e admin-e2e --browser=webkit
 ### E2E Test Best Practices
 
 1. **Use data-testid attributes**
+
    ```typescript
    // ✅ Good - stable selector
    await page.click('[data-testid="submit-button"]');
@@ -671,6 +676,7 @@ npx nx e2e admin-e2e --browser=webkit
    ```
 
 2. **Wait for elements explicitly**
+
    ```typescript
    // ✅ Good
    await expect(page.locator('#success-message')).toBeVisible();
@@ -680,6 +686,7 @@ npx nx e2e admin-e2e --browser=webkit
    ```
 
 3. **Use unique test data**
+
    ```typescript
    // Generate unique email to avoid conflicts
    const email = `test-${Date.now()}@example.com`;
@@ -726,9 +733,9 @@ export default {
       branches: 80,
       functions: 80,
       lines: 80,
-      statements: 80
-    }
-  }
+      statements: 80,
+    },
+  },
 };
 ```
 
@@ -756,11 +763,11 @@ export class MockUserRepository {
   }
 
   async findByEmail(email: string) {
-    return this.users.find(u => u.email === email) || null;
+    return this.users.find((u) => u.email === email) || null;
   }
 
   async findByFirebaseUID(uid: string) {
-    return this.users.find(u => u.firebaseUID === uid) || null;
+    return this.users.find((u) => u.firebaseUID === uid) || null;
   }
 }
 ```
@@ -771,23 +778,80 @@ export class MockUserRepository {
 jest.mock('firebase-admin', () => ({
   auth: () => ({
     verifyIdToken: jest.fn().mockResolvedValue({ uid: 'test-uid' }),
-    createSessionCookie: jest.fn().mockResolvedValue('session-cookie')
-  })
+    createSessionCookie: jest.fn().mockResolvedValue('session-cookie'),
+  }),
 }));
 ```
 
-## Continuous Integration
+## Test Execution Strategy
 
-### GitHub Actions Workflow
+### Pre-commit Hooks (Fast Feedback)
+
+**Purpose:** Catch issues before they're committed
+
+**File:** `.husky/pre-commit`
+
+**What runs:**
+
+- ✅ **Unit tests only** (excluding component and E2E tests)
+- ✅ Linting and formatting (lint-staged)
+- ✅ TypeScript type checking (affected projects)
+- ✅ Secret detection (secretlint)
+- ✅ Dependency audit (high severity, non-blocking)
+
+**Execution time:** < 2 minutes (fast feedback loop)
+
+```bash
+# Pre-commit hook excludes slow tests
+npx nx affected --target=test --exclude=admin-api-component-tests,admin-e2e,web-e2e
+```
+
+**Why exclude component and E2E tests:**
+
+- Component tests require Docker (testcontainers startup ~10-20 seconds)
+- E2E tests require browser setup and are slower (~1-5 minutes per suite)
+- Pre-commit should be fast to maintain development flow
+- These tests run in CI/CD where infrastructure is available
+
+### CI/CD Pipeline (Comprehensive Validation)
+
+**Purpose:** Full test suite with all test types
 
 **File:** `.github/workflows/test.yml`
+
+**What runs:**
+
+1. **Unit tests** - All business logic tests
+2. **Component tests** - Infrastructure integration tests (MongoDB, Firebase)
+3. **E2E tests** - Full user journey tests with Playwright
+
+**Execution strategy:**
+
+```yaml
+# Unit tests (fast, run in parallel)
+- name: Run unit tests
+  run: npx nx affected -t test --parallel=3 --exclude=admin-api-component-tests,admin-e2e,web-e2e
+
+# Component tests (medium, require Docker)
+- name: Run component tests
+  run: npx nx affected -t test --projects=admin-api-component-tests
+
+# E2E tests (slower, run sequentially)
+- name: Install Playwright browsers
+  run: npx playwright install --with-deps chromium
+
+- name: Run E2E tests
+  run: npx nx affected -t e2e-ci --parallel=1
+```
+
+**Full CI/CD workflow:**
 
 ```yaml
 name: Test
 
 on:
   push:
-    branches: [main]
+    branches: ['**']
   pull_request:
     branches: [main]
 
@@ -795,40 +859,48 @@ jobs:
   test:
     runs-on: ubuntu-latest
 
-    services:
-      mongodb:
-        image: mongo:7
-        ports:
-          - 27017:27017
-
     steps:
-      - uses: actions/checkout@v3
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Setup Node.js
-        uses: actions/setup-node@v3
+        uses: actions/setup-node@v4
         with:
-          node-version: 18
+          node-version: 20
 
       - name: Install dependencies
         run: npm ci
 
-      - name: Run linting
-        run: npm run lint
-
+      # Unit tests
       - name: Run unit tests
-        run: npm test
+        run: npx nx affected -t test --parallel=3 --exclude=admin-api-component-tests,admin-e2e,web-e2e
 
+      # Component tests (Docker included in GitHub Actions runner)
       - name: Run component tests
-        run: npm run test:component
+        run: npx nx test admin-api-component-tests
+
+      # E2E tests
+      - name: Install Playwright browsers
+        run: npx playwright install --with-deps chromium
 
       - name: Run E2E tests
-        run: npx nx run-many --target=e2e --all
-
-      - name: Upload coverage
-        uses: codecov/codecov-action@v3
-        with:
-          files: ./coverage/*/lcov.info
+        run: npx nx affected -t e2e-ci --parallel=1
 ```
+
+### Test Execution Summary
+
+| Test Type       | Pre-commit | CI/CD  | Execution Time   | Infrastructure      |
+| --------------- | ---------- | ------ | ---------------- | ------------------- |
+| Unit Tests      | ✅ Yes     | ✅ Yes | Fast (~30s)      | None                |
+| Component Tests | ❌ No      | ✅ Yes | Medium (~1-2min) | Docker required     |
+| E2E Tests       | ❌ No      | ✅ Yes | Slow (~2-5min)   | Playwright browsers |
+
+**Rationale:**
+
+- **Fast pre-commit feedback** keeps developers productive
+- **Comprehensive CI/CD coverage** ensures quality before merge
+- **Infrastructure tests in CI** where Docker and browsers are available
 
 ## Debugging Tests
 
@@ -865,6 +937,7 @@ npx nx e2e admin-e2e --headed --pause-on-failure
 ### Common Test Issues
 
 **Issue:** Test timeout
+
 ```typescript
 // Increase timeout for slow operations
 it('should complete slow operation', async () => {
@@ -873,6 +946,7 @@ it('should complete slow operation', async () => {
 ```
 
 **Issue:** Flaky E2E tests
+
 ```typescript
 // Use explicit waits
 await expect(page.locator('#element')).toBeVisible({ timeout: 10000 });
@@ -882,6 +956,7 @@ npx nx e2e admin-e2e --retries=2
 ```
 
 **Issue:** Container startup fails
+
 ```bash
 # Check Docker resources
 docker system df

@@ -29,9 +29,9 @@ else
 fi
 echo ""
 
-# 3. Run affected unit tests
+# 3. Run affected unit tests (excluding component and E2E tests)
 echo "🧪 Running unit tests on affected projects..."
-npx nx affected --target=test --base=HEAD~1 --head=HEAD --parallel=3 --coverage=false
+npx nx affected --target=test --base=HEAD~1 --head=HEAD --parallel=3 --coverage=false --exclude=admin-api-component-tests,admin-e2e,web-e2e
 if [ $? -ne 0 ]; then
   echo "❌ Unit tests failed"
   FAILED=1
