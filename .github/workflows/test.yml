@@ -90,8 +90,8 @@ jobs:
           echo "Firebase Auth emulator is ready on port 9099"
         timeout-minutes: 2
 
-      - name: Run component tests for affected projects
-        run: npx nx affected -t test --parallel=1 --configuration=ci --projects=admin-api-component-tests
+      - name: Run component tests
+        run: npx nx test admin-api-component-tests
 
       - name: Stop Docker services
         if: always()
