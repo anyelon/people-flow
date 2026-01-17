@@ -1,4 +1,3 @@
-import { FastifyReply } from 'fastify';
 import { AuthenticatedRequest } from './auth-middleware';
 import { UnauthorizedError, ForbiddenError } from './error-handler';
 import { Operation } from '../../../domain/entities/rbac-role.entity';

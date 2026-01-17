@@ -263,12 +263,12 @@ npx nx affected -t test --base=origin/main --head=HEAD
 
 - Always use `if: always()` for cleanup steps
 - Close all connections in `afterAll` hooks
-- Remove Docker volumes after tests: `docker-compose down -v`
+- Remove Docker volumes after tests: `docker compose down -v`
 
 ### 3. Use Health Checks
 
 - Verify services are ready before running tests
-- Use `--wait` flag in docker-compose for reliability
+- Use `--wait` flag in docker compose for reliability
 - Add explicit verification steps (mongosh ping, curl Firebase)
 
 ### 4. Cache Dependencies
