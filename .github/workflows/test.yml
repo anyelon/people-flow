@@ -73,7 +73,18 @@ jobs:
           echo "Checking MongoDB..."
           docker exec admin-api-test-mongodb mongosh --eval "db.adminCommand('ping')" --quiet
           echo "Checking Firebase Emulator..."
-          curl -f http://localhost:9099/ || (echo "Firebase emulator not ready" && exit 1)
+          # Wait for Firebase Auth emulator to be ready (check emulator UI on port 4000)
+          for i in {1..30}; do
+            if curl -sf http://localhost:4000/ > /dev/null 2>&1; then
+              echo "Firebase Emulator UI is ready"
+              break
+            fi
+            echo "Waiting for Firebase Emulator... ($i/30)"
+            sleep 2
+          done
+          # Verify Auth emulator port is listening
+          nc -z localhost 9099 || (echo "Firebase Auth emulator port not open" && exit 1)
+          echo "Firebase Auth emulator is ready on port 9099"
         timeout-minutes: 2
 
       - name: Run component tests for affected projects
