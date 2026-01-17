@@ -270,66 +270,70 @@ Frontend simply imports them via `@my-workspace/validation`.
 
 ### Admin App API Client (Required by FR-022)
 
-- [ ] T079A [P] [US4] Create base API client for admin app in apps/admin/src/lib/api-client/base-client.ts
+- [x] T079A [P] [US4] Create base API client for admin app in apps/admin/src/lib/api-client/base-client.ts
   - Configure base URL to admin-api (http://localhost:3001 in dev)
   - Include credentials: 'include' for cookie handling
   - Handle common error responses (401, 403, 500)
 
-- [ ] T079B [P] [US4] Write unit tests for base-client in apps/admin/src/lib/api-client/base-client.spec.ts
+- [x] T079B [P] [US4] Write unit tests for base-client in apps/admin/src/lib/api-client/base-client.spec.ts
 
-- [ ] T079C [P] [US4] Create auth API client for admin app in apps/admin/src/lib/api-client/auth-client.ts
+- [x] T079C [P] [US4] Create auth API client for admin app in apps/admin/src/lib/api-client/auth-client.ts
   - signUp(email, password, firstName, lastName): POST /api/auth/sign-up
   - signIn(email, password): POST /api/auth/sign-in
   - signOut(): POST /api/auth/sign-out
   - getSession(): GET /api/auth/session (validate current session)
 
-- [ ] T079D [P] [US4] Write unit tests for auth-client in apps/admin/src/lib/api-client/auth-client.spec.ts
+- [x] T079D [P] [US4] Write unit tests for auth-client in apps/admin/src/lib/api-client/auth-client.spec.ts
 
 ### Admin App Auth Pages (Required by FR-001, FR-007)
 
-- [ ] T079E [P] [US4] Create sign-in page for admin app in apps/admin/src/app/(auth)/sign-in/page.tsx
+- [x] T079E [P] [US4] Create sign-in page for admin app in apps/admin/src/app/login/page.tsx
   - Client component with 'use client' directive
   - Uses React Hook Form + Zod schemas from @my-workspace/validation
   - Calls auth-client.signIn() on submit
   - Redirects to dashboard on success
   - Shows error messages on failure
+  - **Note**: Implemented at /login instead of (auth)/sign-in; form inline in page
 
-- [ ] T079F [P] [US4] Create SignInForm component in apps/admin/src/app/(auth)/sign-in/components/SignInForm.tsx
+- [x] T079F [P] [US4] Create SignInForm component (integrated into login/page.tsx)
+  - **Note**: Form logic integrated directly into page component
 
-- [ ] T079G [P] [US4] Create sign-up page for admin app in apps/admin/src/app/(auth)/sign-up/page.tsx
+- [x] T079G [P] [US4] Create sign-up page for admin app in apps/admin/src/app/signup/page.tsx
   - Client component with 'use client' directive
   - Uses React Hook Form + Zod schemas from @my-workspace/validation
   - Calls auth-client.signUp() on submit
   - Redirects to dashboard on success
+  - **Note**: Implemented at /signup instead of (auth)/sign-up; form inline in page
 
-- [ ] T079H [P] [US4] Create SignUpForm component in apps/admin/src/app/(auth)/sign-up/components/SignUpForm.tsx
+- [x] T079H [P] [US4] Create SignUpForm component (integrated into signup/page.tsx)
+  - **Note**: Form logic integrated directly into page component
 
-- [ ] T079I [P] [US4] Create auth layout in apps/admin/src/app/(auth)/layout.tsx
-  - Redirects authenticated users to dashboard
-  - Provides consistent auth page styling
+- [x] T079I [P] [US4] Auth redirect logic in ProtectedLayout
+  - Redirects unauthenticated users to /login
+  - **Note**: Using ProtectedLayout instead of (auth) route group layout
 
 ### Replace Mock Auth with Firebase Integration (Required by FR-040)
 
-- [ ] T079J [US4] Replace mock auth functions in apps/admin/src/lib/auth.ts with admin-api calls
+- [x] T079J [US4] Replace mock auth functions in apps/admin/src/lib/auth.ts with admin-api calls
   - Remove localStorage-based mock implementation
   - getCurrentUser(): Call auth-client.getSession() and cache result
   - isAuthenticated(): Check session validity via admin-api
   - login(): Delegate to auth-client.signIn()
   - logout(): Delegate to auth-client.signOut()
 
-- [ ] T079K [US4] Update ProtectedLayout to use Firebase session validation
+- [x] T079K [US4] Update ProtectedLayout to use Firebase session validation
   - Call getSession() on mount to validate session
-  - Redirect to /sign-in if session invalid (401)
+  - Redirect to /login if session invalid (401)
   - Show loading state while validating
 
 ### Session Validation Endpoint (Admin-API)
 
-- [ ] T079L [US4] Implement GET /api/auth/session route in apps/admin-api/src/infrastructure/http/routes/auth.routes.ts
+- [x] T079L [US4] Implement GET /api/auth/session route in apps/admin-api/src/infrastructure/http/routes/auth.routes.ts
   - Validates Firebase session cookie from request
   - Returns user profile if session valid
   - Returns 401 if session invalid or missing
 
-- [ ] T079M [US4] Add OpenAPI schema for GET /api/auth/session
+- [x] T079M [US4] Add OpenAPI schema for GET /api/auth/session
 
 - [ ] T079N [US4] Write component test for GET /api/auth/session in apps/admin-api-component-tests/src/tests/auth.component.spec.ts
 
@@ -389,19 +393,19 @@ Frontend simply imports them via `@my-workspace/validation`.
 
 ### Application Layer (US2)
 
-- [ ] T108 [P] [US2] Create SignInRequest DTO in apps/admin-api/src/application/dtos/sign-in.dto.ts
-- [ ] T109 [US2] Write unit test for AuthService.signIn in apps/admin-api/src/application/services/auth-service.spec.ts
-- [ ] T110 [US2] Implement AuthService.signIn (verify credentials, create session) in apps/admin-api/src/application/services/auth-service.ts
+- [x] T108 [P] [US2] Create SignInRequest DTO in apps/admin-api/src/application/dtos/sign-in.dto.ts
+- [x] T109 [US2] Write unit test for AuthService.signIn in apps/admin-api/src/application/services/auth-service.spec.ts
+- [x] T110 [US2] Implement AuthService.signIn (verify credentials, create session) in apps/admin-api/src/application/services/auth-service.ts
 
 ### Infrastructure Layer (US2)
 
-- [ ] T111 [US2] Implement POST /api/auth/sign-in route in apps/admin-api/src/infrastructure/http/routes/auth.routes.ts
-- [ ] T112 [US2] Add OpenAPI schema for POST /api/auth/sign-in in apps/admin-api/src/infrastructure/http/routes/auth.routes.ts
+- [x] T111 [US2] Implement POST /api/auth/sign-in route in apps/admin-api/src/infrastructure/http/routes/auth.routes.ts
+- [x] T112 [US2] Add OpenAPI schema for POST /api/auth/sign-in in apps/admin-api/src/infrastructure/http/routes/auth.routes.ts
 
 ### Logging (US2)
 
-- [ ] T113 [US2] Implement logging for successful sign-in events in apps/admin-api/src/application/services/auth-service.ts
-- [ ] T114 [US2] Implement logging for failed sign-in attempts in apps/admin-api/src/application/services/auth-service.ts
+- [x] T113 [US2] Implement logging for successful sign-in events in apps/admin-api/src/application/services/auth-service.ts
+- [x] T114 [US2] Implement logging for failed sign-in attempts in apps/admin-api/src/application/services/auth-service.ts
 
 ### Frontend (US2)
 
@@ -544,16 +548,16 @@ Frontend simply imports them via `@my-workspace/validation`.
 ### Application Layer (US3)
 
 - [ ] T184 [US3] Write unit test for AuthService.signOut in apps/admin-api/src/application/services/auth-service.spec.ts
-- [ ] T185 [US3] Implement AuthService.signOut (revoke session cookie) in apps/admin-api/src/application/services/auth-service.ts
+- [x] T185 [US3] Implement AuthService.signOut (revoke session cookie) in apps/admin-api/src/application/services/auth-service.ts
 
 ### Infrastructure Layer (US3)
 
-- [ ] T186 [US3] Implement POST /api/auth/sign-out route in apps/admin-api/src/infrastructure/http/routes/auth.routes.ts
-- [ ] T187 [US3] Add OpenAPI schema for POST /api/auth/sign-out in apps/admin-api/src/infrastructure/http/routes/auth.routes.ts
+- [x] T186 [US3] Implement POST /api/auth/sign-out route in apps/admin-api/src/infrastructure/http/routes/auth.routes.ts
+- [x] T187 [US3] Add OpenAPI schema for POST /api/auth/sign-out in apps/admin-api/src/infrastructure/http/routes/auth.routes.ts
 
 ### Logging (US3)
 
-- [ ] T188 [US3] Implement logging for sign-out events in apps/admin-api/src/application/services/auth-service.ts
+- [x] T188 [US3] Implement logging for sign-out events in apps/admin-api/src/application/services/auth-service.ts
 
 ### Frontend (US3)
 
