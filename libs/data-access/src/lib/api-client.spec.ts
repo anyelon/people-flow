@@ -1,4 +1,4 @@
-import { fetchFromApi, get, post, ApiClientError } from './api-client';
+import { get, post, ApiClientError } from './api-client.js';
 
 // Mock fetch globally
 global.fetch = jest.fn();
@@ -10,7 +10,10 @@ describe('data-access/api-client', () => {
 
   describe('when making GET requests', () => {
     it('fetches data successfully', async () => {
-      const mockData = { message: 'Success', timestamp: '2025-01-14T00:00:00Z' };
+      const mockData = {
+        message: 'Success',
+        timestamp: '2025-01-14T00:00:00Z',
+      };
       (global.fetch as jest.Mock).mockResolvedValueOnce({
         ok: true,
         json: async () => mockData,
@@ -26,7 +29,7 @@ describe('data-access/api-client', () => {
           headers: expect.objectContaining({
             'Content-Type': 'application/json',
           }),
-        })
+        }),
       );
     });
 
@@ -60,7 +63,7 @@ describe('data-access/api-client', () => {
         expect.objectContaining({
           method: 'POST',
           body: JSON.stringify({ name: 'Test' }),
-        })
+        }),
       );
     });
   });

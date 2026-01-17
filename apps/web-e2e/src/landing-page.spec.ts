@@ -129,10 +129,6 @@ test.describe('Landing Page', () => {
   test('should be responsive on mobile', async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 667 });
     await expect(page.locator('h1')).toBeVisible();
-    // Mobile menu button should be visible
-    const mobileMenuButton = page
-      .locator('header button[aria-label*="menu"], header button')
-      .filter({ hasText: /menu/i });
     // Just check that the page renders without errors at mobile size
     await expect(page.locator('text=Modern People Management')).toBeVisible();
   });

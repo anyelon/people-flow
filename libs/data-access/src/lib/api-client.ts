@@ -1,4 +1,4 @@
-import type { ApiResponse, ApiError } from '@my-workspace/shared';
+import type { ApiError } from '@my-workspace/shared';
 import { API_BASE_URL, HTTP_STATUS } from '@my-workspace/shared';
 
 /**
@@ -16,7 +16,7 @@ class ApiClientError extends Error {
   constructor(
     message: string,
     public statusCode: number,
-    public details?: unknown
+    public details?: unknown,
   ) {
     super(message);
     this.name = 'ApiClientError';
@@ -29,7 +29,7 @@ async function handleResponse<T>(response: Response): Promise<T> {
     throw new ApiClientError(
       errorData.message || 'Request failed',
       response.status,
-      errorData
+      errorData,
     );
   }
 
@@ -38,7 +38,7 @@ async function handleResponse<T>(response: Response): Promise<T> {
 
 export async function fetchFromApi<T>(
   endpoint: string,
-  options: RequestOptions = {}
+  options: RequestOptions = {},
 ): Promise<T> {
   const { method = 'GET', headers = {}, body } = options;
 
