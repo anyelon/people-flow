@@ -13,20 +13,30 @@ test.describe('Landing Page', () => {
   });
 
   test('should display social proof section', async ({ page }) => {
-    await expect(page.locator('text=Trusted by 2,000+ companies worldwide')).toBeVisible();
+    await expect(
+      page.locator('text=Trusted by 2,000+ companies worldwide'),
+    ).toBeVisible();
   });
 
   test('should display pain points section', async ({ page }) => {
-    await expect(page.locator('text=The HR Challenges You Face Every Day')).toBeVisible();
+    await expect(
+      page.locator('text=The HR Challenges You Face Every Day'),
+    ).toBeVisible();
     await expect(page.locator('text=Scattered Employee Data')).toBeVisible();
   });
 
   test('should display solution overview section', async ({ page }) => {
-    await expect(page.locator('text=One Platform for All Your People Needs')).toBeVisible();
+    await expect(
+      page.locator('text=One Platform for All Your People Needs'),
+    ).toBeVisible();
   });
 
-  test('should display features section with 3 feature cards', async ({ page }) => {
-    await expect(page.locator('text=Everything You Need to Manage Your Team')).toBeVisible();
+  test('should display features section with 3 feature cards', async ({
+    page,
+  }) => {
+    await expect(
+      page.locator('text=Everything You Need to Manage Your Team'),
+    ).toBeVisible();
     await expect(page.locator('text=Employee Management')).toBeVisible();
     await expect(page.locator('text=Workflow Automation')).toBeVisible();
     await expect(page.locator('text=Analytics & Insights')).toBeVisible();
@@ -34,7 +44,9 @@ test.describe('Landing Page', () => {
 
   test('should display feature deep dives', async ({ page }) => {
     await expect(page.locator('text=Streamlined Onboarding')).toBeVisible();
-    await expect(page.locator('text=Effortless Time-Off Management')).toBeVisible();
+    await expect(
+      page.locator('text=Effortless Time-Off Management'),
+    ).toBeVisible();
     await expect(page.locator('text=Performance Management')).toBeVisible();
   });
 
@@ -51,12 +63,16 @@ test.describe('Landing Page', () => {
   });
 
   test('should display integrations section', async ({ page }) => {
-    await expect(page.locator('text=Integrations That Work Together')).toBeVisible();
+    await expect(
+      page.locator('text=Integrations That Work Together'),
+    ).toBeVisible();
     await expect(page.locator('text=Slack')).toBeVisible();
   });
 
   test('should display pricing section with 3 tiers', async ({ page }) => {
-    await expect(page.locator('text=Simple, Transparent Pricing')).toBeVisible();
+    await expect(
+      page.locator('text=Simple, Transparent Pricing'),
+    ).toBeVisible();
     await expect(page.locator('text=Starter')).toBeVisible();
     await expect(page.locator('text=Professional')).toBeVisible();
     await expect(page.locator('text=Enterprise')).toBeVisible();
@@ -68,7 +84,9 @@ test.describe('Landing Page', () => {
   });
 
   test('should display final CTA section', async ({ page }) => {
-    await expect(page.locator('text=Ready to Transform Your People Operations?')).toBeVisible();
+    await expect(
+      page.locator('text=Ready to Transform Your People Operations?'),
+    ).toBeVisible();
   });
 
   test('should display footer with company information', async ({ page }) => {
@@ -93,16 +111,8 @@ test.describe('Landing Page', () => {
     await page.waitForTimeout(300);
   });
 
-  test('should navigate to login page', async ({ page }) => {
-    await page.click('text=Login');
-    await expect(page).toHaveURL('/login');
-    await expect(page.locator('text=Welcome back')).toBeVisible();
-  });
-
-  test('should navigate to signup page from CTA', async ({ page }) => {
-    await page.locator('text=Get Started Free').first().click();
-    await expect(page).toHaveURL(/\/signup/);
-  });
+  // Note: Navigation to login/signup is tested in admin-e2e/auth-flow.spec.ts
+  // since those pages are on the admin app (port 3001), not web app (port 3000)
 
   test('should scroll to pricing section from navigation', async ({ page }) => {
     const pricingLink = page.locator('a[href="/#pricing"]').first();
@@ -110,7 +120,9 @@ test.describe('Landing Page', () => {
       await pricingLink.click();
       await page.waitForTimeout(500);
       // Verify pricing section is in viewport
-      await expect(page.locator('text=Simple, Transparent Pricing')).toBeInViewport();
+      await expect(
+        page.locator('text=Simple, Transparent Pricing'),
+      ).toBeInViewport();
     }
   });
 
@@ -118,7 +130,9 @@ test.describe('Landing Page', () => {
     await page.setViewportSize({ width: 375, height: 667 });
     await expect(page.locator('h1')).toBeVisible();
     // Mobile menu button should be visible
-    const mobileMenuButton = page.locator('header button[aria-label*="menu"], header button').filter({ hasText: /menu/i });
+    const mobileMenuButton = page
+      .locator('header button[aria-label*="menu"], header button')
+      .filter({ hasText: /menu/i });
     // Just check that the page renders without errors at mobile size
     await expect(page.locator('text=Modern People Management')).toBeVisible();
   });

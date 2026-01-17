@@ -176,8 +176,8 @@ Frontend simply imports them via `@my-workspace/validation`.
 
 - [x] T069 [P] [US1] Create sign-up page component in apps/web/src/app/(auth)/sign-up/page.tsx
 - [x] T070 [P] [US1] Create sign-up form component with React Hook Form + Zod schemas from @my-workspace/validation in apps/web/src/app/(auth)/sign-up/components/SignUpForm.tsx
-- [ ] T071 [P] [US1] Implement auth API client for sign-up in apps/web/src/lib/api-client/auth-client.ts
-- [ ] T072 [P] [US1] Write unit test for auth-client.signUp in apps/web/src/lib/api-client/auth-client.spec.ts
+- [x] T071 [P] [US1] Implement auth API client for sign-up in apps/web/src/lib/api-client/auth-client.ts
+- [x] T072 [P] [US1] Write unit test for auth-client.signUp in apps/web/src/lib/api-client/auth-client.spec.ts
 
 ### Component Tests (US1)
 
@@ -187,7 +187,7 @@ Frontend simply imports them via `@my-workspace/validation`.
 
 ### E2E Tests (US1)
 
-- [ ] T076 [US1] Create sign-up page model in apps/web-e2e/src/page-models/sign-up-page-model.ts
+- [x] T076 [US1] Create sign-up page model in apps/web-e2e/src/page-models/sign-up-page-model.ts
 - [x] T077 [US1] Write E2E test for successful sign-up flow in apps/web-e2e/src/auth/sign-up.spec.ts
 - [x] T078 [US1] Write E2E test for duplicate email error in apps/web-e2e/src/auth/sign-up.spec.ts
 
@@ -219,10 +219,10 @@ Frontend simply imports them via `@my-workspace/validation`.
 
 ### Frontend (US4)
 
-- [ ] T089 [P] [US4] Create auth layout for admin app in apps/admin/src/app/layout.tsx (Deferred - frontend integration pending)
-- [ ] T090 [P] [US4] Implement session validation client-side in apps/admin/src/lib/auth/session-validator.ts (Deferred - frontend integration pending)
-- [ ] T091 [P] [US4] Create protected route wrapper component in apps/admin/src/components/ProtectedRoute.tsx (Deferred - frontend integration pending)
-- [ ] T092 [P] [US4] Create admin dashboard page in apps/admin/src/app/dashboard/page.tsx (Deferred - frontend integration pending)
+- [x] T089 [P] [US4] Create auth layout for admin app in apps/admin/src/app/layout.tsx (Implemented via ProtectedLayout)
+- [x] T090 [P] [US4] Implement session validation client-side in apps/admin/src/lib/auth.ts (getCurrentUser, isAuthenticated)
+- [x] T091 [P] [US4] Create protected route wrapper component in apps/admin/src/app/components/protected-layout/index.tsx
+- [x] T092 [P] [US4] Create admin dashboard page in apps/admin/src/app/page.tsx (Dashboard at root path)
 
 ### Component Tests (US4)
 
@@ -232,7 +232,7 @@ Frontend simply imports them via `@my-workspace/validation`.
 
 ### E2E Tests (US4)
 
-- [ ] T096 [US4] Create admin dashboard page model in apps/admin-e2e/src/page-models/dashboard-page-model.ts (Deferred - dashboard page pending)
+- [x] T096 [US4] Create admin dashboard page model in apps/admin-e2e/src/page-models/dashboard-page-model.ts
 - [x] T097 [US4] Write E2E test for unauthenticated redirect to sign-in in apps/admin-e2e/src/us4-protected-routes.e2e-spec.ts
 - [x] T098 [US4] Write E2E test for admin role accessing dashboard in apps/admin-e2e/src/us4-protected-routes.e2e-spec.ts
 
