@@ -41,7 +41,7 @@ PeopleFlow is a comprehensive platform for managing human resources, recruitment
 │   │
 │   ├── web-e2e/                      # E2E tests for web app
 │   │
-│   ├── admin/                         # Admin dashboard (localhost:3002)
+│   ├── admin/                         # Admin dashboard (localhost:3001)
 │   │   ├── src/
 │   │   │   ├── app/                  # Dashboard, profile, admin modules
 │   │   │   ├── components/           # Admin-specific components
@@ -51,7 +51,7 @@ PeopleFlow is a comprehensive platform for managing human resources, recruitment
 │   │
 │   ├── admin-e2e/                    # E2E tests for admin app
 │   │
-│   ├── admin-api/                    # Fastify REST API (localhost:3001)
+│   ├── admin-api/                    # Fastify REST API (localhost:3002)
 │   │   ├── src/
 │   │   │   ├── domain/               # Domain value objects & entities
 │   │   │   ├── infrastructure/       # MongoDB repos, Firebase, logging
@@ -90,6 +90,7 @@ PeopleFlow is a comprehensive platform for managing human resources, recruitment
 ## Applications
 
 ### Web (Marketing Site)
+
 - **URL**: http://localhost:3000
 - **Features**:
   - Landing page with hero section
@@ -99,7 +100,8 @@ PeopleFlow is a comprehensive platform for managing human resources, recruitment
   - Links to admin authentication
 
 ### Admin (Dashboard)
-- **URL**: http://localhost:3002
+
+- **URL**: http://localhost:3001
 - **Features**:
   - Firebase Authentication (signup/login/logout)
   - Protected routes with session validation
@@ -123,8 +125,9 @@ PeopleFlow is a comprehensive platform for managing human resources, recruitment
     - Team Dashboard
 
 ### Admin API (Backend)
-- **URL**: http://localhost:3001
-- **API Documentation**: http://localhost:3001/docs
+
+- **URL**: http://localhost:3002
+- **API Documentation**: http://localhost:3002/docs
 - **Features**:
   - RESTful API built with Fastify
   - Firebase Admin SDK for session validation
@@ -180,10 +183,10 @@ npm run dev
 # Start web app only (localhost:3000)
 npm run dev:web
 
-# Start admin app only (localhost:3002)
+# Start admin app only (localhost:3001)
 npm run dev:admin
 
-# Start admin-api only (localhost:3001)
+# Start admin-api only (localhost:3002)
 npm run dev:api
 
 # Start all apps manually
@@ -261,13 +264,15 @@ The platform uses **Firebase Authentication** with session cookies shared across
 
 ### User Registration
 
-Navigate to http://localhost:3002/signup and create a new account with:
+Navigate to http://localhost:3001/signup and create a new account with:
+
 - **First Name**: Alphabetic characters, spaces, hyphens, apostrophes (1-50 chars) - validated with Zod
 - **Last Name**: Alphabetic characters, spaces, hyphens, apostrophes (1-50 chars) - validated with Zod
 - **Email**: Valid email address (normalized to lowercase) - validated with Zod
 - **Password**: Minimum 8 characters with uppercase, lowercase, number, and special character (FR-004) - validated with Zod
 
 Upon successful registration:
+
 - Account created in Firebase Authentication
 - User profile created in MongoDB with RBAC role (default: 'user')
 - Automatically signed in with session cookie
@@ -275,7 +280,7 @@ Upon successful registration:
 
 ### Sign In
 
-Navigate to http://localhost:3002/login with your registered credentials.
+Navigate to http://localhost:3001/login with your registered credentials.
 
 - Firebase validates authentication
 - Session cookie created and shared across applications
@@ -300,6 +305,7 @@ Click the sign-out button from any application (web or admin).
 ## Color Theme
 
 The application uses a vibrant orange and black color scheme:
+
 - **Primary**: Vibrant orange (HSL: 24, 95%, 53%)
 - **Accent**: Medium orange
 - **Background**: Dynamic (light/dark mode)
@@ -313,12 +319,7 @@ Colors are defined using CSS variables in `apps/*/src/app/global.css` and can be
 All validation schemas are centralized in `libs/validation` using Zod for TypeScript-first validation:
 
 ```typescript
-import {
-  emailSchema,
-  passwordSchema,
-  signUpFormSchema,
-  signInFormSchema
-} from '@my-workspace/validation';
+import { emailSchema, passwordSchema, signUpFormSchema, signInFormSchema } from '@my-workspace/validation';
 
 // Use schemas for validation
 const result = signUpFormSchema.safeParse(formData);
@@ -334,12 +335,7 @@ type SignUpInput = z.infer<typeof signUpFormSchema>;
 Reusable components are located in `libs/ui` and can be imported across apps:
 
 ```typescript
-import {
-  Button,
-  Card,
-  Input,
-  PeopleFlowLogo
-} from '@my-workspace/ui';
+import { Button, Card, Input, PeopleFlowLogo } from '@my-workspace/ui';
 ```
 
 ### Adding shadcn/ui Components
@@ -355,7 +351,7 @@ npx shadcn@latest add [component-name]
 
 The admin-api provides interactive API documentation powered by **Scalar**:
 
-- **URL**: http://localhost:3001/docs
+- **URL**: http://localhost:3002/docs
 - **Format**: OpenAPI 3.1 specification
 - **Features**:
   - Beautiful dark-mode UI
@@ -399,6 +395,7 @@ npx nx g @nx/react:lib <library-name>
 ## Project Features
 
 **Architecture:**
+
 - ✅ Monorepo architecture with Nx 22.3.3
 - ✅ Three applications: web (Next.js), admin (Next.js), admin-api (Fastify)
 - ✅ Shared validation library (Zod) - NON-NEGOTIABLE centralized validation
@@ -407,6 +404,7 @@ npx nx g @nx/react:lib <library-name>
 - ✅ Clean architecture layers (domain/infrastructure/routes)
 
 **Authentication & Authorization:**
+
 - ✅ Firebase Authentication with Admin SDK
 - ✅ Session cookies shared across applications
 - ✅ Role-Based Access Control (RBAC)
@@ -414,18 +412,21 @@ npx nx g @nx/react:lib <library-name>
 - ✅ MongoDB user profiles with RBAC configuration
 
 **API & Documentation:**
+
 - ✅ RESTful API with Fastify
 - ✅ OpenAPI 3.1 specification with Scalar UI
 - ✅ Auto-generated API docs from route schemas
 - ✅ Interactive API testing interface
 
 **Database & Infrastructure:**
+
 - ✅ MongoDB with native driver
 - ✅ Docker Compose for local development
 - ✅ Firebase Emulator Suite support
 - ✅ Structured logging (Console/GCP Cloud Logging)
 
 **Frontend:**
+
 - ✅ Next.js 16 with App Router
 - ✅ React 19
 - ✅ TypeScript strict mode
@@ -435,12 +436,14 @@ npx nx g @nx/react:lib <library-name>
 - ✅ Dark mode support
 
 **Testing:**
+
 - ✅ Jest for unit tests
 - ✅ Playwright for E2E tests
 - ✅ testcontainers for component tests
 - ✅ Test-Driven Development (TDD) workflow
 
 **Developer Experience:**
+
 - ✅ Single command startup (./start-dev.sh)
 - ✅ Environment variable templates
 - ✅ VSCode debug configurations
@@ -453,6 +456,7 @@ npx nx g @nx/react:lib <library-name>
 For detailed development guidelines, coding standards, and best practices, see [CLAUDE.md](./CLAUDE.md).
 
 Key principles:
+
 - Test-Driven Development (TDD)
 - TypeScript strict mode (no `any` types)
 - Functional programming patterns
