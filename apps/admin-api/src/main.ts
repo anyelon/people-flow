@@ -7,6 +7,8 @@ import { errorHandler } from './infrastructure/http/middlewares/error-handler';
 import { configureOpenAPI } from './infrastructure/http/openapi/openapi-spec';
 import { configureScalarUI } from './infrastructure/http/openapi/scalar-config';
 import { registerAuthRoutes } from './infrastructure/http/routes/auth.routes';
+import { registerUsersRoutes } from './infrastructure/http/routes/users.routes';
+import { registerRBACRoutes } from './infrastructure/http/routes/rbac.routes';
 import { initializeFirebaseAdmin } from './infrastructure/firebase/firebase-admin';
 
 const PORT = process.env.PORT ? parseInt(process.env.PORT, 10) : 3001;
@@ -55,9 +57,7 @@ async function main() {
       timeWindow: '15 minutes', // Per 15 minutes
       cache: 10000, // Cache size
       allowList: process.env.RATE_LIMIT_ALLOWLIST?.split(',') || [],
-      redis: process.env.REDIS_URL
-        ? { url: process.env.REDIS_URL }
-        : undefined,
+      redis: process.env.REDIS_URL ? { url: process.env.REDIS_URL } : undefined,
     });
 
     // Connect to MongoDB
@@ -73,9 +73,9 @@ async function main() {
     initializeFirebaseAdmin({
       projectId: process.env.FIREBASE_PROJECT_ID || 'demo-project',
       clientEmail:
-        process.env.FIREBASE_CLIENT_EMAIL || 'firebase-adminsdk@demo-project.iam.gserviceaccount.com',
-      privateKey:
-        process.env.FIREBASE_PRIVATE_KEY || 'fake-key-for-emulator',
+        process.env.FIREBASE_CLIENT_EMAIL ||
+        'firebase-adminsdk@demo-project.iam.gserviceaccount.com',
+      privateKey: process.env.FIREBASE_PRIVATE_KEY || 'fake-key-for-emulator',
       emulatorHost: process.env.FIREBASE_AUTH_EMULATOR_HOST,
     });
     fastify.log.info('Firebase Admin SDK initialized successfully');
@@ -91,6 +91,8 @@ async function main() {
 
     // Register routes
     await registerAuthRoutes(fastify);
+    await registerUsersRoutes(fastify);
+    await registerRBACRoutes(fastify);
 
     // Health check endpoint
     fastify.get('/health', async () => {

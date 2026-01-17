@@ -44,11 +44,12 @@ export interface UserProfileResponse {
   /**
    * User account status
    * active: Can sign in and use the system
-   * inactive: Cannot sign in
+   * suspended: Account temporarily disabled
+   * deleted: Account soft deleted
    *
    * @see Domain UserStatus enum
    */
-  status: 'active' | 'inactive';
+  status: 'active' | 'suspended' | 'deleted';
 
   /**
    * ISO 8601 timestamp of user creation

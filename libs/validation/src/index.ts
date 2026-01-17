@@ -11,3 +11,5 @@
  */
 
 export * from './lib/schemas/auth.schemas';
+export * from './lib/schemas/user.schemas';
+export * from './lib/schemas/rbac.schemas';

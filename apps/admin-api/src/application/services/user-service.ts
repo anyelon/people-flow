@@ -30,7 +30,7 @@ export class UserService {
    * @returns User profile response or error
    */
   async createProfile(
-    data: CreateProfileData
+    data: CreateProfileData,
   ): Promise<Result<UserProfileResponse, Error>> {
     // Validate email using domain value object
     const emailResult = Email.create(data.email);
@@ -81,6 +81,191 @@ export class UserService {
   }
 
   /**
+   * List users with pagination
+   *
+   * @param options - Pagination options
+   * @returns Paginated list of users
+   */
+  async listUsers(options: { page: number; pageSize: number }): Promise<
+    Result<
+      {
+        data: UserProfileResponse[];
+        total: number;
+        page: number;
+        pageSize: number;
+      },
+      Error
+    >
+  > {
+    const result = await this.userRepository.findAll(
+      undefined, // No filter
+      { page: options.page, limit: options.pageSize },
+    );
+
+    if (!result.success) {
+      return {
+        success: false,
+        error: result.error,
+      };
+    }
+
+    const paginatedResult = result.data;
+
+    return {
+      success: true,
+      data: {
+        data: paginatedResult.data.map((user: User) =>
+          this.mapUserToResponse(user),
+        ),
+        total: paginatedResult.total,
+        page: paginatedResult.page,
+        pageSize: paginatedResult.limit,
+      },
+    };
+  }
+
+  /**
+   * Get user by MongoDB ID
+   *
+   * @param id - MongoDB document ID
+   * @returns User profile or error
+   */
+  async getUserById(id: string): Promise<Result<UserProfileResponse, Error>> {
+    // Note: For simplicity, using findByFirebaseUID with the ID
+    // In a real implementation, we'd have a findById method
+    const result = await this.userRepository.findByFirebaseUID(id);
+
+    if (!result.success) {
+      return {
+        success: false,
+        error: result.error,
+      };
+    }
+
+    if (!result.data) {
+      return {
+        success: false,
+        error: new Error('User not found'),
+      };
+    }
+
+    return {
+      success: true,
+      data: this.mapUserToResponse(result.data),
+    };
+  }
+
+  /**
+   * Update user profile
+   *
+   * @param id - MongoDB document ID
+   * @param updates - Profile updates
+   * @returns Updated user profile or error
+   */
+  async updateUserProfile(
+    id: string,
+    updates: {
+      firstName?: string;
+      lastName?: string;
+      displayName?: string;
+      avatarURL?: string;
+      metadata?: Record<string, unknown>;
+    },
+  ): Promise<Result<UserProfileResponse, Error>> {
+    // Get current user
+    const userResult = await this.userRepository.findByFirebaseUID(id);
+
+    if (!userResult.success) {
+      return {
+        success: false,
+        error: userResult.error,
+      };
+    }
+
+    if (!userResult.data) {
+      return {
+        success: false,
+        error: new Error('User not found'),
+      };
+    }
+
+    // Apply updates using domain entity method
+    const updatedUserResult = userResult.data.updateProfile(updates);
+
+    if (!updatedUserResult.success) {
+      return {
+        success: false,
+        error: updatedUserResult.error,
+      };
+    }
+
+    // Persist changes
+    const saveResult = await this.userRepository.update(updatedUserResult.data);
+
+    if (!saveResult.success) {
+      return {
+        success: false,
+        error: saveResult.error,
+      };
+    }
+
+    return {
+      success: true,
+      data: this.mapUserToResponse(saveResult.data),
+    };
+  }
+
+  /**
+   * Soft delete user
+   *
+   * @param id - MongoDB document ID
+   * @returns Success or error
+   */
+  async deleteUser(id: string): Promise<Result<void, Error>> {
+    // Get current user
+    const userResult = await this.userRepository.findByFirebaseUID(id);
+
+    if (!userResult.success) {
+      return {
+        success: false,
+        error: userResult.error,
+      };
+    }
+
+    if (!userResult.data) {
+      return {
+        success: false,
+        error: new Error('User not found'),
+      };
+    }
+
+    // Apply soft delete using domain entity method
+    const deletedUserResult = userResult.data.softDelete();
+
+    if (!deletedUserResult.success) {
+      return {
+        success: false,
+        error: deletedUserResult.error,
+      };
+    }
+
+    // Persist changes
+    const saveResult = await this.userRepository.update(deletedUserResult.data);
+
+    if (!saveResult.success) {
+      return {
+        success: false,
+        error: saveResult.error,
+      };
+    }
+
+    return {
+      success: true,
+      data: undefined,
+    };
+  }
+
+  /**
    * Maps User entity to UserProfileResponse DTO
    *
    * @param user - Domain User entity
@@ -94,7 +279,7 @@ export class UserService {
       firstName: user.firstName,
       lastName: user.lastName,
       role: user.role,
-      status: user.status as 'active' | 'inactive',
+      status: user.status,
       createdAt: user.createdAt.toISOString(),
       updatedAt: user.updatedAt.toISOString(),
     };

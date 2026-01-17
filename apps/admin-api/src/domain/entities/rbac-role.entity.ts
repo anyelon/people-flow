@@ -1,12 +1,15 @@
 import { Result } from '../types/result';
+import {
+  roleNameSchema,
+  roleDisplayNameSchema,
+  roleDescriptionSchema,
+  permissionSchema,
+  type Operation as ZodOperation,
+  type Permission as ZodPermission,
+} from '@my-workspace/validation';
 
-export type Operation = 'read' | 'write' | 'list' | 'delete';
-
-export interface Permission {
-  entity: string;
-  operations: Operation[];
-  conditions?: Record<string, unknown>;
-}
+export type Operation = ZodOperation;
+export type Permission = ZodPermission;
 
 export interface RBACRoleProps {
   roleName: string;
@@ -24,75 +27,42 @@ export class RBACRole {
     public readonly description: string,
     public readonly permissions: Permission[],
     public readonly createdAt: Date,
-    public readonly updatedAt: Date
+    public readonly updatedAt: Date,
   ) {}
 
   static create(props: RBACRoleProps): Result<RBACRole> {
-    // Validate roleName
-    if (!props.roleName || props.roleName.trim() === '') {
+    // Validate roleName using Zod schema
+    const roleNameResult = roleNameSchema.safeParse(props.roleName);
+    if (!roleNameResult.success) {
       return {
         success: false,
-        error: new Error('roleName is required and cannot be empty'),
+        error: new Error(roleNameResult.error.issues[0].message),
       };
     }
 
-    if (props.roleName.length < 3) {
+    // Validate displayName using Zod schema
+    const displayNameResult = roleDisplayNameSchema.safeParse(
+      props.displayName,
+    );
+    if (!displayNameResult.success) {
       return {
         success: false,
-        error: new Error('roleName must be at least 3 characters'),
+        error: new Error(displayNameResult.error.issues[0].message),
       };
     }
 
-    if (props.roleName.length > 50) {
+    // Validate description using Zod schema
+    const descriptionResult = roleDescriptionSchema.safeParse(
+      props.description || '',
+    );
+    if (!descriptionResult.success) {
       return {
         success: false,
-        error: new Error('roleName must not exceed 50 characters'),
+        error: new Error(descriptionResult.error.issues[0].message),
       };
     }
 
-    // Validate roleName format: lowercase alphanumeric + underscore only
-    const roleNameRegex = /^[a-z0-9_]+$/;
-    if (!roleNameRegex.test(props.roleName)) {
-      return {
-        success: false,
-        error: new Error(
-          'roleName must be lowercase and contain only alphanumeric characters and underscores'
-        ),
-      };
-    }
-
-    // Validate displayName
-    if (!props.displayName || props.displayName.trim() === '') {
-      return {
-        success: false,
-        error: new Error('displayName is required and cannot be empty'),
-      };
-    }
-
-    if (props.displayName.length < 3) {
-      return {
-        success: false,
-        error: new Error('displayName must be at least 3 characters'),
-      };
-    }
-
-    if (props.displayName.length > 100) {
-      return {
-        success: false,
-        error: new Error('displayName must not exceed 100 characters'),
-      };
-    }
-
-    // Validate description
-    const description = props.description || '';
-    if (description.length > 500) {
-      return {
-        success: false,
-        error: new Error('description must not exceed 500 characters'),
-      };
-    }
-
-    // Validate permissions
+    // Validate permissions using Zod schema
     const validationResult = this.validatePermissions(props.permissions);
     if (!validationResult.success) {
       return validationResult;
@@ -103,54 +73,24 @@ export class RBACRole {
     return {
       success: true,
       data: new RBACRole(
-        props.roleName,
-        props.displayName,
-        description,
+        roleNameResult.data,
+        displayNameResult.data,
+        descriptionResult.data,
         props.permissions,
         props.createdAt || now,
-        props.updatedAt || now
+        props.updatedAt || now,
       ),
     };
   }
 
-  private static validatePermissions(
-    permissions: Permission[]
-  ): Result<null> {
-    const validOperations: Operation[] = ['read', 'write', 'list', 'delete'];
-
+  private static validatePermissions(permissions: Permission[]): Result<null> {
     for (const permission of permissions) {
-      // Validate entity
-      if (!permission.entity || permission.entity.trim() === '') {
+      const permissionResult = permissionSchema.safeParse(permission);
+      if (!permissionResult.success) {
         return {
           success: false,
-          error: new Error('Permission entity is required and cannot be empty'),
+          error: new Error(permissionResult.error.issues[0].message),
         };
-      }
-
-      // Validate operations
-      if (
-        !permission.operations ||
-        !Array.isArray(permission.operations) ||
-        permission.operations.length === 0
-      ) {
-        return {
-          success: false,
-          error: new Error(
-            'Permission operations are required and must be a non-empty array'
-          ),
-        };
-      }
-
-      // Validate each operation
-      for (const operation of permission.operations) {
-        if (!validOperations.includes(operation)) {
-          return {
-            success: false,
-            error: new Error(
-              `Invalid operation '${operation}'. Must be one of: ${validOperations.join(', ')}`
-            ),
-          };
-        }
       }
     }
 
@@ -170,7 +110,10 @@ export class RBACRole {
     // Validate new permissions
     const validationResult = RBACRole.validatePermissions(newPermissions);
     if (!validationResult.success) {
-      return validationResult as Result<RBACRole>;
+      return {
+        success: false,
+        error: validationResult.error,
+      };
     }
 
     return {
@@ -181,31 +124,18 @@ export class RBACRole {
         this.description,
         newPermissions,
         this.createdAt,
-        new Date()
+        new Date(),
       ),
     };
   }
 
   updateDisplayName(newDisplayName: string): Result<RBACRole> {
-    // Validate displayName
-    if (!newDisplayName || newDisplayName.trim() === '') {
+    // Validate displayName using Zod schema
+    const displayNameResult = roleDisplayNameSchema.safeParse(newDisplayName);
+    if (!displayNameResult.success) {
       return {
         success: false,
-        error: new Error('displayName is required and cannot be empty'),
-      };
-    }
-
-    if (newDisplayName.length < 3) {
-      return {
-        success: false,
-        error: new Error('displayName must be at least 3 characters'),
-      };
-    }
-
-    if (newDisplayName.length > 100) {
-      return {
-        success: false,
-        error: new Error('displayName must not exceed 100 characters'),
+        error: new Error(displayNameResult.error.issues[0].message),
       };
     }
 
@@ -213,20 +143,22 @@ export class RBACRole {
       success: true,
       data: new RBACRole(
         this.roleName,
-        newDisplayName,
+        displayNameResult.data,
         this.description,
         this.permissions,
         this.createdAt,
-        new Date()
+        new Date(),
       ),
     };
   }
 
   updateDescription(newDescription: string): Result<RBACRole> {
-    if (newDescription.length > 500) {
+    // Validate description using Zod schema
+    const descriptionResult = roleDescriptionSchema.safeParse(newDescription);
+    if (!descriptionResult.success) {
       return {
         success: false,
-        error: new Error('description must not exceed 500 characters'),
+        error: new Error(descriptionResult.error.issues[0].message),
       };
     }
 
@@ -235,10 +167,10 @@ export class RBACRole {
       data: new RBACRole(
         this.roleName,
         this.displayName,
-        newDescription,
+        descriptionResult.data,
         this.permissions,
         this.createdAt,
-        new Date()
+        new Date(),
       ),
     };
   }

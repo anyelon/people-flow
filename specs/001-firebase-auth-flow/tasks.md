@@ -92,9 +92,9 @@
   - Password: Min 8 chars, uppercase, lowercase, number, special character (FR-004)
   - FirstName/LastName: 1-50 chars, alphabetic + spaces/hyphens/apostrophes, `.trim()` transform (FR-003)
 - [x] T029 [P] Write unit tests for auth schemas in libs/validation/src/lib/schemas/auth.schemas.spec.ts
-- [ ] T030 [P] Create Zod user entity schemas in libs/validation/src/lib/schemas/user.schemas.ts
-- [ ] T031 [P] Write unit tests for user schemas in libs/validation/src/lib/schemas/user.schemas.spec.ts
-- [ ] T032 [P] Create Zod RBAC schemas in libs/validation/src/lib/schemas/rbac.schemas.ts
+- [x] T030 [P] Create Zod user entity schemas in libs/validation/src/lib/schemas/user.schemas.ts
+- [x] T031 [P] Write unit tests for user schemas in libs/validation/src/lib/schemas/user.schemas.spec.ts
+- [x] T032 [P] Create Zod RBAC schemas in libs/validation/src/lib/schemas/rbac.schemas.ts
 - [x] T033 [P] Export all schemas from libs/validation/src/index.ts
 
 ### Domain Layer Foundations
@@ -250,21 +250,21 @@ Frontend simply imports them via `@my-workspace/validation`.
 
 ### Infrastructure Layer (US5)
 
-- [ ] T099 [P] [US5] Apply auth-middleware to all protected routes in apps/admin-api/src/infrastructure/http/routes/users.routes.ts
-- [ ] T100 [P] [US5] Apply rbac-middleware to role-restricted routes in apps/admin-api/src/infrastructure/http/routes/users.routes.ts
-- [ ] T101 [P] [US5] Apply auth-middleware to rbac routes in apps/admin-api/src/infrastructure/http/routes/rbac.routes.ts
-- [ ] T102 [P] [US5] Add OpenAPI security definitions to protected endpoints in apps/admin-api/src/infrastructure/http/openapi/openapi-spec.ts
+- [x] T099 [P] [US5] Apply auth-middleware to all protected routes in apps/admin-api/src/infrastructure/http/routes/users.routes.ts
+- [x] T100 [P] [US5] Apply rbac-middleware to role-restricted routes in apps/admin-api/src/infrastructure/http/routes/users.routes.ts
+- [x] T101 [P] [US5] Apply auth-middleware to rbac routes in apps/admin-api/src/infrastructure/http/routes/rbac.routes.ts
+- [x] T102 [P] [US5] Add OpenAPI security definitions to protected endpoints in apps/admin-api/src/infrastructure/http/openapi/openapi-spec.ts
 
 ### Logging (US5)
 
-- [ ] T103 [US5] Implement logging for unauthorized access attempts in apps/admin-api/src/infrastructure/http/middlewares/auth-middleware.ts
-- [ ] T104 [US5] Implement logging for RBAC permission denied in apps/admin-api/src/infrastructure/http/middlewares/rbac-middleware.ts
+- [x] T103 [US5] Implement logging for unauthorized access attempts in apps/admin-api/src/infrastructure/http/middlewares/auth-middleware.ts
+- [x] T104 [US5] Implement logging for RBAC permission denied in apps/admin-api/src/infrastructure/http/middlewares/rbac-middleware.ts
 
 ### Component Tests (US5)
 
-- [ ] T105 [P] [US5] Write component test for POST /api/users without auth (401) in apps/admin-api-component-tests/src/tests/users.component.spec.ts
-- [ ] T106 [P] [US5] Write component test for DELETE /api/users with user role (403) in apps/admin-api-component-tests/src/tests/users.component.spec.ts
-- [ ] T107 [P] [US5] Write component test for DELETE /api/users with admin role (200) in apps/admin-api-component-tests/src/tests/users.component.spec.ts
+- [x] T105 [P] [US5] Write component test for POST /api/users without auth (401) in apps/admin-api-component-tests/src/tests/users.component.spec.ts
+- [x] T106 [P] [US5] Write component test for DELETE /api/users with user role (403) in apps/admin-api-component-tests/src/tests/users.component.spec.ts
+- [x] T107 [P] [US5] Write component test for DELETE /api/users with admin role (200) in apps/admin-api-component-tests/src/tests/users.component.spec.ts
 
 **Checkpoint**: All API endpoints protected with authentication and RBAC
 

@@ -96,7 +96,7 @@ describe('RBACRole Entity', () => {
       // Assert
       expect(result.success).toBe(false);
       if (!result.success) {
-        expect(result.error.message).toContain('roleName');
+        expect(result.error.message).toContain('Role name');
       }
     });
 
@@ -111,7 +111,7 @@ describe('RBACRole Entity', () => {
       // Assert
       expect(result.success).toBe(false);
       if (!result.success) {
-        expect(result.error.message).toContain('roleName');
+        expect(result.error.message).toContain('Role name');
         expect(result.error.message).toContain('3');
       }
     });
@@ -127,7 +127,7 @@ describe('RBACRole Entity', () => {
       // Assert
       expect(result.success).toBe(false);
       if (!result.success) {
-        expect(result.error.message).toContain('roleName');
+        expect(result.error.message).toContain('Role name');
         expect(result.error.message).toContain('50');
       }
     });
@@ -143,7 +143,7 @@ describe('RBACRole Entity', () => {
       // Assert
       expect(result.success).toBe(false);
       if (!result.success) {
-        expect(result.error.message).toContain('roleName');
+        expect(result.error.message).toContain('Role name');
         expect(result.error.message).toContain('lowercase');
       }
     });
@@ -159,7 +159,7 @@ describe('RBACRole Entity', () => {
       // Assert
       expect(result.success).toBe(false);
       if (!result.success) {
-        expect(result.error.message).toContain('roleName');
+        expect(result.error.message).toContain('Role name');
         expect(result.error.message).toContain('alphanumeric');
       }
     });
@@ -187,7 +187,7 @@ describe('RBACRole Entity', () => {
       // Assert
       expect(result.success).toBe(false);
       if (!result.success) {
-        expect(result.error.message).toContain('displayName');
+        expect(result.error.message).toContain('Display name');
       }
     });
 
@@ -202,7 +202,7 @@ describe('RBACRole Entity', () => {
       // Assert
       expect(result.success).toBe(false);
       if (!result.success) {
-        expect(result.error.message).toContain('displayName');
+        expect(result.error.message).toContain('Display name');
         expect(result.error.message).toContain('3');
       }
     });
@@ -218,7 +218,7 @@ describe('RBACRole Entity', () => {
       // Assert
       expect(result.success).toBe(false);
       if (!result.success) {
-        expect(result.error.message).toContain('displayName');
+        expect(result.error.message).toContain('Display name');
         expect(result.error.message).toContain('100');
       }
     });
@@ -235,7 +235,7 @@ describe('RBACRole Entity', () => {
       // Assert
       expect(result.success).toBe(false);
       if (!result.success) {
-        expect(result.error.message).toContain('description');
+        expect(result.error.message).toContain('Description');
         expect(result.error.message).toContain('500');
       }
     });
@@ -266,7 +266,7 @@ describe('RBACRole Entity', () => {
       // Assert
       expect(result.success).toBe(false);
       if (!result.success) {
-        expect(result.error.message).toContain('operations');
+        expect(result.error.message).toContain('operation');
       }
     });
 
@@ -283,8 +283,7 @@ describe('RBACRole Entity', () => {
       // Assert
       expect(result.success).toBe(false);
       if (!result.success) {
-        expect(result.error.message).toContain('operation');
-        expect(result.error.message).toContain('invalid');
+        expect(result.error.message).toContain('Invalid');
       }
     });
   });
@@ -371,7 +370,7 @@ describe('RBACRole Entity', () => {
       if (result.success) {
         expect(result.data.permissions).toEqual(newPermissions);
         expect(result.data.updatedAt.getTime()).toBeGreaterThanOrEqual(
-          roleResult.data.createdAt.getTime()
+          roleResult.data.createdAt.getTime(),
         );
       }
     });
@@ -442,7 +441,7 @@ describe('RBACRole Entity', () => {
       // Assert
       expect(result.success).toBe(false);
       if (!result.success) {
-        expect(result.error.message).toContain('displayName');
+        expect(result.error.message).toContain('Display name');
       }
     });
   });
@@ -488,7 +487,7 @@ describe('RBACRole Entity', () => {
       // Assert
       expect(result.success).toBe(false);
       if (!result.success) {
-        expect(result.error.message).toContain('description');
+        expect(result.error.message).toContain('Description');
       }
     });
   });

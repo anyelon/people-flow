@@ -15,7 +15,7 @@ import { User } from '../../domain/entities/user.entity';
 export class AuthService {
   constructor(
     private readonly firebaseAuth: Auth,
-    private readonly userRepository: UserRepository
+    private readonly userRepository: UserRepository,
   ) {}
 
   /**
@@ -29,7 +29,7 @@ export class AuthService {
    * @returns User profile response or error
    */
   async signUp(
-    request: SignUpRequest
+    request: SignUpRequest,
   ): Promise<Result<UserProfileResponse, Error>> {
     // Validate email using domain value object
     const emailResult = Email.create(request.email);
@@ -117,7 +117,7 @@ export class AuthService {
       firstName: user.firstName,
       lastName: user.lastName,
       role: user.role,
-      status: user.status as 'active' | 'inactive',
+      status: user.status,
       createdAt: user.createdAt.toISOString(),
       updatedAt: user.updatedAt.toISOString(),
     };

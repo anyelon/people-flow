@@ -3,7 +3,7 @@
  * Provides consistent permission data for RBAC testing
  */
 
-import { Permission, Operation } from '../../../admin-api/src/domain/entities/rbac-role.entity';
+import { Permission, Operation } from '@my-workspace/validation';
 
 /**
  * Users entity permissions
@@ -177,7 +177,7 @@ export const NO_PERMISSIONS: Permission[] = [];
 export function createPermission(
   entity: string,
   operations: Operation[],
-  conditions?: Record<string, unknown>
+  conditions?: Record<string, unknown>,
 ): Permission {
   return {
     entity,

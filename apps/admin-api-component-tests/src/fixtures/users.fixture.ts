@@ -154,6 +154,25 @@ export const MINIMAL_USER: UserFixture = {
 };
 
 /**
+ * Simplified user references for component tests
+ * These contain just the essential fields needed for authentication tests
+ */
+export const adminUser = {
+  email: 'admin@test.com',
+  role: 'admin',
+};
+
+export const regularUser = {
+  email: 'regular@test.com',
+  role: 'user',
+};
+
+export const guestUser = {
+  email: 'guest@test.com',
+  role: 'guest',
+};
+
+/**
  * Collection of all user fixtures
  */
 export const ALL_USER_FIXTURES: UserFixture[] = [
@@ -182,7 +201,7 @@ export const ACTIVE_USER_FIXTURES: UserFixture[] = [
  * Useful for generating dynamic test data
  */
 export function createUserFixture(
-  overrides: Partial<UserFixture> = {}
+  overrides: Partial<UserFixture> = {},
 ): UserFixture {
   const timestamp = new Date();
   const random = Math.random().toString(36).substring(2, 8);
@@ -206,7 +225,7 @@ export function createUserFixture(
  */
 export function createUserFixtures(
   count: number,
-  overrides: Partial<UserFixture> = {}
+  overrides: Partial<UserFixture> = {},
 ): UserFixture[] {
   return Array.from({ length: count }, () => createUserFixture(overrides));
 }

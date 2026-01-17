@@ -266,4 +266,221 @@ describe('UserService', () => {
       }
     });
   });
+
+  describe('listUsers', () => {
+    it('should return paginated list of users', async () => {
+      const emailResult = Email.create('test@example.com');
+      if (!emailResult.success) {
+        throw new Error('Test setup failed');
+      }
+
+      const userResult = User.create({
+        firebaseUID: 'uid-1',
+        email: emailResult.data,
+        firstName: 'John',
+        lastName: 'Doe',
+        role: 'user',
+      });
+
+      if (!userResult.success) {
+        throw new Error('Test setup failed');
+      }
+
+      mockUserRepository.findAll.mockResolvedValue({
+        success: true,
+        data: {
+          data: [userResult.data],
+          total: 1,
+          page: 1,
+          limit: 20,
+          totalPages: 1,
+        },
+      });
+
+      const result = await userService.listUsers({ page: 1, pageSize: 20 });
+
+      expect(result.success).toBe(true);
+      if (result.success) {
+        expect(result.data.data).toHaveLength(1);
+        expect(result.data.page).toBe(1);
+        expect(result.data.pageSize).toBe(20);
+      }
+    });
+
+    it('should return error when repository fails', async () => {
+      mockUserRepository.findAll.mockResolvedValue({
+        success: false,
+        error: new Error('Database error'),
+      });
+
+      const result = await userService.listUsers({ page: 1, pageSize: 20 });
+
+      expect(result.success).toBe(false);
+      if (!result.success) {
+        expect(result.error.message).toBe('Database error');
+      }
+    });
+  });
+
+  describe('getUserById', () => {
+    it('should return user by ID', async () => {
+      const emailResult = Email.create('test@example.com');
+      if (!emailResult.success) {
+        throw new Error('Test setup failed');
+      }
+
+      const userResult = User.create({
+        firebaseUID: 'uid-1',
+        email: emailResult.data,
+        firstName: 'John',
+        lastName: 'Doe',
+        role: 'user',
+      });
+
+      if (!userResult.success) {
+        throw new Error('Test setup failed');
+      }
+
+      mockUserRepository.findByFirebaseUID.mockResolvedValue({
+        success: true,
+        data: userResult.data,
+      });
+
+      const result = await userService.getUserById('user-id-123');
+
+      expect(result.success).toBe(true);
+      if (result.success) {
+        expect(result.data.firstName).toBe('John');
+      }
+    });
+
+    it('should return error when user not found', async () => {
+      mockUserRepository.findByFirebaseUID.mockResolvedValue({
+        success: true,
+        data: null,
+      });
+
+      const result = await userService.getUserById('nonexistent-id');
+
+      expect(result.success).toBe(false);
+      if (!result.success) {
+        expect(result.error.message).toContain('not found');
+      }
+    });
+  });
+
+  describe('updateUserProfile', () => {
+    it('should update user profile successfully', async () => {
+      const emailResult = Email.create('test@example.com');
+      if (!emailResult.success) {
+        throw new Error('Test setup failed');
+      }
+
+      const userResult = User.create({
+        firebaseUID: 'uid-1',
+        email: emailResult.data,
+        firstName: 'John',
+        lastName: 'Doe',
+        role: 'user',
+      });
+
+      if (!userResult.success) {
+        throw new Error('Test setup failed');
+      }
+
+      mockUserRepository.findByFirebaseUID.mockResolvedValue({
+        success: true,
+        data: userResult.data,
+      });
+
+      const updatedUser = userResult.data.updateProfile({ firstName: 'Jane' });
+      if (!updatedUser.success) {
+        throw new Error('Test setup failed');
+      }
+
+      mockUserRepository.update.mockResolvedValue({
+        success: true,
+        data: updatedUser.data,
+      });
+
+      const result = await userService.updateUserProfile('user-id-123', {
+        firstName: 'Jane',
+      });
+
+      expect(result.success).toBe(true);
+      if (result.success) {
+        expect(result.data.firstName).toBe('Jane');
+      }
+    });
+
+    it('should return error when user not found', async () => {
+      mockUserRepository.findByFirebaseUID.mockResolvedValue({
+        success: true,
+        data: null,
+      });
+
+      const result = await userService.updateUserProfile('nonexistent-id', {
+        firstName: 'Jane',
+      });
+
+      expect(result.success).toBe(false);
+      if (!result.success) {
+        expect(result.error.message).toContain('not found');
+      }
+    });
+  });
+
+  describe('deleteUser', () => {
+    it('should soft delete user successfully', async () => {
+      const emailResult = Email.create('test@example.com');
+      if (!emailResult.success) {
+        throw new Error('Test setup failed');
+      }
+
+      const userResult = User.create({
+        firebaseUID: 'uid-1',
+        email: emailResult.data,
+        firstName: 'John',
+        lastName: 'Doe',
+        role: 'user',
+      });
+
+      if (!userResult.success) {
+        throw new Error('Test setup failed');
+      }
+
+      mockUserRepository.findByFirebaseUID.mockResolvedValue({
+        success: true,
+        data: userResult.data,
+      });
+
+      const deletedUser = userResult.data.softDelete();
+      if (!deletedUser.success) {
+        throw new Error('Test setup failed');
+      }
+
+      mockUserRepository.update.mockResolvedValue({
+        success: true,
+        data: deletedUser.data,
+      });
+
+      const result = await userService.deleteUser('user-id-123');
+
+      expect(result.success).toBe(true);
+    });
+
+    it('should return error when user not found', async () => {
+      mockUserRepository.findByFirebaseUID.mockResolvedValue({
+        success: true,
+        data: null,
+      });
+
+      const result = await userService.deleteUser('nonexistent-id');
+
+      expect(result.success).toBe(false);
+      if (!result.success) {
+        expect(result.error.message).toContain('not found');
+      }
+    });
+  });
 });

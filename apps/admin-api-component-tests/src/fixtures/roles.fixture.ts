@@ -3,7 +3,7 @@
  * Provides consistent role data for RBAC testing
  */
 
-import { Permission } from '../../../admin-api/src/domain/entities/rbac-role.entity';
+import { Permission } from '@my-workspace/validation';
 import {
   ADMIN_PERMISSIONS,
   USER_PERMISSIONS,
@@ -150,6 +150,13 @@ export const EMPTY_ROLE: RoleFixture = {
 };
 
 /**
+ * Simplified role exports for component tests
+ */
+export const adminRole = ADMIN_ROLE;
+export const userRole = USER_ROLE;
+export const guestRole = GUEST_ROLE;
+
+/**
  * Collection of all role fixtures
  */
 export const ALL_ROLE_FIXTURES: RoleFixture[] = [
@@ -176,7 +183,7 @@ export const DEFAULT_ROLE_FIXTURES: RoleFixture[] = [
  * Useful for generating dynamic test data
  */
 export function createRoleFixture(
-  overrides: Partial<RoleFixture> = {}
+  overrides: Partial<RoleFixture> = {},
 ): RoleFixture {
   const timestamp = new Date();
   const random = Math.random().toString(36).substring(2, 8);
@@ -197,7 +204,7 @@ export function createRoleFixture(
  */
 export function createRoleFixtures(
   count: number,
-  overrides: Partial<RoleFixture> = {}
+  overrides: Partial<RoleFixture> = {},
 ): RoleFixture[] {
   return Array.from({ length: count }, () => createRoleFixture(overrides));
 }

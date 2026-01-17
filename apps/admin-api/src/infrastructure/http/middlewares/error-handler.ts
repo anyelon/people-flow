@@ -4,7 +4,10 @@ import { FastifyError, FastifyReply, FastifyRequest } from 'fastify';
  * Custom error types for application-specific errors
  */
 export class ValidationError extends Error {
-  constructor(message: string, public readonly fields?: Record<string, string>) {
+  constructor(
+    message: string,
+    public readonly fields?: Record<string, string>,
+  ) {
     super(message);
     this.name = 'ValidationError';
   }
@@ -41,7 +44,7 @@ export class ConflictError extends Error {
 /**
  * Error response structure
  */
-interface ErrorResponse {
+export interface ErrorResponse {
   error: {
     message: string;
     code: string;
@@ -54,6 +57,43 @@ interface ErrorResponse {
 }
 
 /**
+ * Error code constants
+ */
+export const ErrorCode = {
+  VALIDATION_ERROR: 'VALIDATION_ERROR',
+  UNAUTHORIZED: 'UNAUTHORIZED',
+  FORBIDDEN: 'FORBIDDEN',
+  NOT_FOUND: 'NOT_FOUND',
+  CONFLICT: 'CONFLICT',
+  NOT_IMPLEMENTED: 'NOT_IMPLEMENTED',
+  INTERNAL_SERVER_ERROR: 'INTERNAL_SERVER_ERROR',
+} as const;
+
+export type ErrorCodeType = (typeof ErrorCode)[keyof typeof ErrorCode];
+
+/**
+ * Helper to send consistent error responses from route handlers
+ */
+export function sendErrorResponse(
+  reply: FastifyReply,
+  request: FastifyRequest,
+  statusCode: number,
+  code: ErrorCodeType,
+  message: string,
+): FastifyReply {
+  return reply.code(statusCode).send({
+    error: {
+      message,
+      code,
+      statusCode,
+    },
+    timestamp: new Date().toISOString(),
+    path: request.url,
+    requestId: request.id,
+  });
+}
+
+/**
  * Global error handler for Fastify
  * Handles all errors and returns consistent error responses
  * Never exposes stack traces in production
@@ -61,7 +101,7 @@ interface ErrorResponse {
 export async function errorHandler(
   error: FastifyError | Error,
   request: FastifyRequest,
-  reply: FastifyReply
+  reply: FastifyReply,
 ): Promise<void> {
   const timestamp = new Date().toISOString();
   const path = request.url;
@@ -79,7 +119,7 @@ export async function errorHandler(
       path,
       method: request.method,
     },
-    'Error occurred'
+    'Error occurred',
   );
 
   // Determine status code and error response

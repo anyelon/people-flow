@@ -221,3 +221,92 @@ export async function createMongoDBTestContainer(
   await container.start();
   return container;
 }
+
+/**
+ * MongoDBHelper configuration
+ */
+export interface MongoDBHelperConfig {
+  uri: string;
+  database: string;
+}
+
+/**
+ * MongoDB helper for component tests
+ * Simpler interface that connects to an existing MongoDB instance
+ */
+export class MongoDBHelper {
+  private client: MongoClient | null = null;
+  private db: Db | null = null;
+  private config: MongoDBHelperConfig;
+
+  constructor(config: MongoDBHelperConfig) {
+    this.config = config;
+  }
+
+  /**
+   * Connect to MongoDB
+   */
+  async connect(): Promise<void> {
+    console.log(`[MongoDBHelper] Connecting to ${this.config.uri}...`);
+
+    this.client = await retryWithBackoff(
+      async () => {
+        const client = new MongoClient(this.config.uri);
+        await client.connect();
+        await client.db('admin').command({ ping: 1 });
+        return client;
+      },
+      10,
+      2000,
+    );
+
+    this.db = this.client.db(this.config.database);
+    console.log('[MongoDBHelper] Connected successfully');
+  }
+
+  /**
+   * Disconnect from MongoDB
+   */
+  async disconnect(): Promise<void> {
+    if (this.client) {
+      await this.client.close();
+      this.client = null;
+    }
+    this.db = null;
+  }
+
+  /**
+   * Get database instance
+   */
+  getDb(): Db {
+    if (!this.db) {
+      throw new Error('MongoDB not connected');
+    }
+    return this.db;
+  }
+
+  /**
+   * Get connection URI
+   */
+  getUri(): string {
+    return this.config.uri;
+  }
+
+  /**
+   * Get database name
+   */
+  getDatabaseName(): string {
+    return this.config.database;
+  }
+}
+
+/**
+ * Create and connect a MongoDB helper
+ */
+export async function createMongoDBHelper(
+  config: MongoDBHelperConfig,
+): Promise<MongoDBHelper> {
+  const helper = new MongoDBHelper(config);
+  await helper.connect();
+  return helper;
+}
