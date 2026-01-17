@@ -21,8 +21,8 @@ import { Logging } from '@google-cloud/logging';
 
 describe('GCPLogger', () => {
   let gcpLogger: GCPLogger;
-  let mockLoggingInstance: any;
-  let mockLogInstance: any;
+  let mockLoggingInstance: InstanceType<typeof Logging>;
+  let mockLogInstance: ReturnType<InstanceType<typeof Logging>['log']>;
   let mockWrite: jest.Mock;
   let mockEntry: jest.Mock;
 
@@ -56,7 +56,7 @@ describe('GCPLogger', () => {
           message: 'Debug message',
           key: 'value',
           timestamp: expect.any(String),
-        })
+        }),
       );
       expect(mockWrite).toHaveBeenCalled();
     });
@@ -75,7 +75,7 @@ describe('GCPLogger', () => {
         expect.objectContaining({
           message: 'Info message',
           userId: 'user123',
-        })
+        }),
       );
       expect(mockWrite).toHaveBeenCalled();
     });
@@ -94,7 +94,7 @@ describe('GCPLogger', () => {
         expect.objectContaining({
           message: 'Warning message',
           requestId: 'req123',
-        })
+        }),
       );
       expect(mockWrite).toHaveBeenCalled();
     });
@@ -120,7 +120,7 @@ describe('GCPLogger', () => {
             message: 'Test error',
             stack: expect.any(String),
           }),
-        })
+        }),
       );
       expect(mockWrite).toHaveBeenCalled();
     });
@@ -136,7 +136,7 @@ describe('GCPLogger', () => {
         }),
         expect.objectContaining({
           message: 'Error without exception',
-        })
+        }),
       );
       expect(mockWrite).toHaveBeenCalled();
     });
@@ -169,7 +169,7 @@ describe('GCPLogger', () => {
           userAgent: 'Mozilla/5.0',
           duration: 150,
           customField: 'customValue',
-        })
+        }),
       );
       expect(mockWrite).toHaveBeenCalled();
     });

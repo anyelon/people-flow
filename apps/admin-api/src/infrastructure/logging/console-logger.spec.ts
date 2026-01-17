@@ -1,5 +1,4 @@
 import { ConsoleLogger } from './console-logger';
-import { LogSeverity } from './logger.interface';
 
 describe('ConsoleLogger', () => {
   let consoleLogger: ConsoleLogger;
@@ -24,11 +23,11 @@ describe('ConsoleLogger', () => {
       // Assert
       expect(consoleLogSpy).toHaveBeenCalledWith(
         expect.stringContaining('[DEBUG]'),
-        expect.objectContaining({ key: 'value' })
+        expect.objectContaining({ key: 'value' }),
       );
       expect(consoleLogSpy).toHaveBeenCalledWith(
         expect.stringContaining('Debug message'),
-        expect.any(Object)
+        expect.any(Object),
       );
     });
   });
@@ -41,11 +40,11 @@ describe('ConsoleLogger', () => {
       // Assert
       expect(consoleLogSpy).toHaveBeenCalledWith(
         expect.stringContaining('[INFO]'),
-        undefined
+        undefined,
       );
       expect(consoleLogSpy).toHaveBeenCalledWith(
         expect.stringContaining('Info message'),
-        undefined
+        undefined,
       );
     });
   });
@@ -58,11 +57,11 @@ describe('ConsoleLogger', () => {
       // Assert
       expect(consoleLogSpy).toHaveBeenCalledWith(
         expect.stringContaining('[WARNING]'),
-        undefined
+        undefined,
       );
       expect(consoleLogSpy).toHaveBeenCalledWith(
         expect.stringContaining('Warning message'),
-        undefined
+        undefined,
       );
     });
   });
@@ -84,11 +83,11 @@ describe('ConsoleLogger', () => {
             message: 'Test error',
             stack: expect.any(String),
           }),
-        })
+        }),
       );
       expect(consoleErrorSpy).toHaveBeenCalledWith(
         expect.stringContaining('Error message'),
-        expect.any(Object)
+        expect.any(Object),
       );
     });
 
@@ -99,11 +98,11 @@ describe('ConsoleLogger', () => {
       // Assert
       expect(consoleErrorSpy).toHaveBeenCalledWith(
         expect.stringContaining('[ERROR]'),
-        undefined
+        undefined,
       );
       expect(consoleErrorSpy).toHaveBeenCalledWith(
         expect.stringContaining('Error without exception'),
-        undefined
+        undefined,
       );
     });
   });
@@ -124,11 +123,11 @@ describe('ConsoleLogger', () => {
         expect.objectContaining({
           userId: 'user456',
           requestId: 'req789',
-        })
+        }),
       );
       expect(consoleLogSpy).toHaveBeenCalledWith(
         expect.stringContaining('Structured debug'),
-        expect.any(Object)
+        expect.any(Object),
       );
     });
 
@@ -145,11 +144,11 @@ describe('ConsoleLogger', () => {
         expect.stringContaining('[INFO]'),
         expect.objectContaining({
           duration: 150,
-        })
+        }),
       );
       expect(consoleLogSpy).toHaveBeenCalledWith(
         expect.stringContaining('Structured info'),
-        expect.any(Object)
+        expect.any(Object),
       );
     });
 
@@ -174,11 +173,11 @@ describe('ConsoleLogger', () => {
             message: 'Structured error',
             stack: expect.any(String),
           }),
-        })
+        }),
       );
       expect(consoleErrorSpy).toHaveBeenCalledWith(
         expect.stringContaining('Structured error message'),
-        expect.any(Object)
+        expect.any(Object),
       );
     });
   });

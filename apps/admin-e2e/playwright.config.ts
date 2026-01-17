@@ -12,6 +12,10 @@ export default defineConfig({
   ...nxE2EPreset(__filename, { testDir: './src' }),
   /* Global timeout for each test */
   timeout: 30000,
+  /* Run tests serially to avoid Firebase emulator rate limits */
+  workers: 1,
+  /* Retry failed tests once */
+  retries: 1,
   /* Shared settings for all the projects below. See https://playwright.dev/docs/api/class-testoptions. */
   use: {
     baseURL,
@@ -34,6 +38,13 @@ export default defineConfig({
     {
       command: 'npx nx run @my-workspace/admin:dev',
       url: 'http://localhost:3001',
+      reuseExistingServer: true,
+      cwd: workspaceRoot,
+      timeout: 120000,
+    },
+    {
+      command: 'npx nx run @my-workspace/admin-api:serve',
+      url: 'http://localhost:3002/health',
       reuseExistingServer: true,
       cwd: workspaceRoot,
       timeout: 120000,

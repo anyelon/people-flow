@@ -20,14 +20,19 @@ import {
   X,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { logout, getCurrentUser } from '@/lib/auth';
+import { logout } from '@/lib/auth';
+import type { User } from '@/lib/auth-types';
 import { useState } from 'react';
 import { Button, PeopleFlowLogo } from '@my-workspace/ui';
 
 const navItems = [
   { name: 'Dashboard', href: '/', icon: LayoutDashboard },
   { name: 'Admin Panel', href: '/admin-panel', icon: Settings },
-  { name: 'Application Tracking', href: '/application-tracking', icon: FileText },
+  {
+    name: 'Application Tracking',
+    href: '/application-tracking',
+    icon: FileText,
+  },
   { name: 'Candidate Pool', href: '/candidate-pool', icon: Database },
   { name: 'Enrollment', href: '/enrollment', icon: UserPlus },
   { name: 'Invoices', href: '/invoices', icon: FileText },
@@ -41,20 +46,30 @@ const navItems = [
   { name: 'Team Dashboard', href: '/team-dashboard', icon: TeamIcon },
 ];
 
+interface LeftNavProps {
+  user: User | null;
+}
+
 /**
  * Left navigation component
  * Displays main navigation menu and logout button
  */
-export function LeftNav() {
+export function LeftNav({ user }: LeftNavProps) {
   const pathname = usePathname();
   const router = useRouter();
-  const user = getCurrentUser();
   const [isMobileOpen, setIsMobileOpen] = useState(false);
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
 
-  const handleLogout = () => {
-    logout();
-    router.push('/login');
-    router.refresh();
+  const handleLogout = async () => {
+    setIsLoggingOut(true);
+    try {
+      await logout();
+      // Use window.location for hard redirect to ensure session is fully cleared
+      window.location.href = '/login';
+    } catch {
+      // Even on error, redirect to login
+      window.location.href = '/login';
+    }
   };
 
   const toggleMobile = () => {
@@ -70,7 +85,11 @@ export function LeftNav() {
         className="fixed top-4 left-4 z-50 lg:hidden"
         onClick={toggleMobile}
       >
-        {isMobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+        {isMobileOpen ? (
+          <X className="h-5 w-5" />
+        ) : (
+          <Menu className="h-5 w-5" />
+        )}
       </Button>
 
       {/* Overlay for mobile */}
@@ -85,7 +104,7 @@ export function LeftNav() {
       <aside
         className={cn(
           'fixed left-0 top-0 z-40 h-screen w-64 bg-card border-r flex flex-col transition-transform lg:translate-x-0',
-          isMobileOpen ? 'translate-x-0' : '-translate-x-full'
+          isMobileOpen ? 'translate-x-0' : '-translate-x-full',
         )}
       >
         {/* Header */}
@@ -114,7 +133,7 @@ export function LeftNav() {
                     'flex items-center gap-3 px-3 py-2 rounded-md text-sm font-medium transition-colors',
                     isActive
                       ? 'bg-primary text-primary-foreground'
-                      : 'text-foreground hover:bg-muted'
+                      : 'text-foreground hover:bg-muted',
                   )}
                 >
                   <Icon className="h-5 w-5" />
@@ -129,10 +148,11 @@ export function LeftNav() {
         <div className="p-4 border-t">
           <button
             onClick={handleLogout}
-            className="flex items-center gap-3 px-3 py-2 rounded-md text-sm font-medium text-destructive hover:bg-destructive/10 w-full transition-colors"
+            disabled={isLoggingOut}
+            className="flex items-center gap-3 px-3 py-2 rounded-md text-sm font-medium text-destructive hover:bg-destructive/10 w-full transition-colors disabled:opacity-50"
           >
             <LogOut className="h-5 w-5" />
-            Logout
+            {isLoggingOut ? 'Logging out...' : 'Logout'}
           </button>
         </div>
       </aside>

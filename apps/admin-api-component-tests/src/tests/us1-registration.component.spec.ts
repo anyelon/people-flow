@@ -16,6 +16,9 @@ process.env.FIREBASE_AUTH_EMULATOR_HOST = 'localhost:9099';
 process.env.FIRESTORE_EMULATOR_HOST = 'localhost:8080';
 process.env.FIREBASE_PROJECT_ID = 'test-project';
 process.env.GCLOUD_PROJECT = 'test-project';
+// Firebase API key is required for REST API calls (used for emulator sign-up)
+// For the emulator, any non-empty value works
+process.env.FIREBASE_API_KEY = 'fake-api-key-for-testing';
 
 import { MongoDBTestContainer } from '../helpers/mongodb-helper';
 import { TestServer } from '../helpers/test-server';

@@ -1,8 +1,14 @@
 import { test, expect } from '@playwright/test';
 
-test('has title', async ({ page }) => {
+test('redirects to login and shows welcome message', async ({ page }) => {
+  // Navigate to root - should redirect to login for unauthenticated users
   await page.goto('/');
 
-  // Expect h1 to contain a substring.
-  expect(await page.locator('h1').innerText()).toContain('Welcome');
+  // Expect to be redirected to login page
+  await expect(page).toHaveURL(/\/login/);
+
+  // Expect login page heading
+  await expect(
+    page.getByRole('heading', { name: /welcome back/i }),
+  ).toBeVisible();
 });

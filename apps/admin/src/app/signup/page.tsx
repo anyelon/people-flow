@@ -18,7 +18,7 @@ import { signup } from '@/lib/auth';
 
 /**
  * Signup page
- * Allows new users to create an account
+ * Allows new users to create an account via Firebase
  */
 export default function SignupPage() {
   const router = useRouter();
@@ -39,11 +39,11 @@ export default function SignupPage() {
     });
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
 
-    // Check password confirmation (not part of Zod schema)
+    // Check password confirmation
     if (formData.password !== formData.confirmPassword) {
       setError('Passwords do not match');
       return;
@@ -51,19 +51,29 @@ export default function SignupPage() {
 
     setIsLoading(true);
 
-    // Zod validation happens in auth.ts (FR-004: 8 chars + complexity)
-    const result = signup({
-      firstName: formData.firstName,
-      lastName: formData.lastName,
-      email: formData.email,
-      password: formData.password,
-    });
+    try {
+      const result = await signup({
+        firstName: formData.firstName,
+        lastName: formData.lastName,
+        email: formData.email,
+        password: formData.password,
+      });
 
-    if (result.success) {
-      router.push('/');
-      router.refresh();
-    } else {
-      setError(result.error || 'Signup failed');
+      if (result.success) {
+        // Show warning if auto-signin failed but account was created
+        if (result.error) {
+          console.warn('Signup warning:', result.error);
+        }
+        router.push('/');
+        router.refresh();
+      } else {
+        setError(result.error || 'Signup failed');
+        setIsLoading(false);
+      }
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : 'An unexpected error occurred',
+      );
       setIsLoading(false);
     }
   };
@@ -75,7 +85,9 @@ export default function SignupPage() {
 
       <Card className="w-full max-w-md">
         <CardHeader className="space-y-1">
-          <CardTitle className="text-2xl font-bold">Create an account</CardTitle>
+          <CardTitle className="text-2xl font-bold">
+            Create an account
+          </CardTitle>
           <CardDescription>
             Enter your information to get started
           </CardDescription>

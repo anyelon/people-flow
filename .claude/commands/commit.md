@@ -71,7 +71,7 @@ git diff --cached
 | `.github/workflows/**`    | `chore`     | CI/CD changes             |
 | `*.config.*`              | `chore`     | Configuration             |
 | `package.json`            | `chore`     | Dependencies              |
-| `pnpm-lock.yaml`          | `chore`     | Lockfile                  |
+| `package-lock.json`       | `chore`     | Lockfile                  |
 | New files in `src/`       | `feat`      | New feature/component     |
 | `src/**/*.css.ts`         | `feat`      | Styling (usually feature) |
 | Bug fix keywords in diff  | `fix`       | Bug fixes                 |
@@ -367,7 +367,7 @@ docs: update testing guides with Playwright patterns
 
 ```
 package.json
-pnpm-lock.yaml
+package-lock.yaml
 ```
 
 **Diff shows:** Updated Next.js dependency
@@ -378,7 +378,7 @@ pnpm-lock.yaml
 chore: update Next.js to 15.5.4
 
 - Update Next.js from 15.5.0 to 15.5.4
-- Update pnpm lockfile
+- Update npm lockfile package-lock.yaml
 ```
 
 ### Example 7: Mixed Changes

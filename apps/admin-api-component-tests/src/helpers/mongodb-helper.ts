@@ -21,7 +21,7 @@ export class MongoDBTestContainer {
   private readonly host: string;
   private readonly port: number;
 
-  constructor(databaseName?: string, host = 'localhost', port = 27018) {
+  constructor(databaseName?: string, host = 'localhost', port = 27017) {
     this.databaseName =
       databaseName || generateTestDatabaseName('test_admin_api');
     this.host = host;

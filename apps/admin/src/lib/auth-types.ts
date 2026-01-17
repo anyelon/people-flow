@@ -1,14 +1,20 @@
 /**
  * Authentication types
+ *
+ * Types for user authentication in admin app.
+ * Aligned with admin-api UserProfile response.
  */
 
 export interface User {
   id: string;
+  firebaseUid: string;
   email: string;
   firstName: string;
   lastName: string;
-  role: 'admin' | 'user' | 'recruiter';
-  createdAt: string;
+  role: string;
+  status: string;
+  createdAt?: string;
+  updatedAt?: string;
 }
 
 export interface AuthCredentials {

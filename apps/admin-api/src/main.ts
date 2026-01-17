@@ -1,5 +1,6 @@
 import Fastify from 'fastify';
 import cors from '@fastify/cors';
+import cookie from '@fastify/cookie';
 import helmet from '@fastify/helmet';
 import rateLimit from '@fastify/rate-limit';
 import { connectToMongoDB } from './infrastructure/database/mongodb-connection';
@@ -11,7 +12,7 @@ import { registerUsersRoutes } from './infrastructure/http/routes/users.routes';
 import { registerRBACRoutes } from './infrastructure/http/routes/rbac.routes';
 import { initializeFirebaseAdmin } from './infrastructure/firebase/firebase-admin';
 
-const PORT = process.env.PORT ? parseInt(process.env.PORT, 10) : 3001;
+const PORT = process.env.PORT ? parseInt(process.env.PORT, 10) : 3002;
 const HOST = process.env.HOST || '0.0.0.0';
 const MONGODB_URI = process.env.MONGODB_URI || 'mongodb://localhost:27017';
 const MONGODB_DATABASE = process.env.MONGODB_DATABASE || 'peopleflow';
@@ -20,7 +21,7 @@ const MONGODB_DATABASE = process.env.MONGODB_DATABASE || 'peopleflow';
  * Main application entry point
  * Configures Fastify server with plugins and starts listening
  */
-async function main() {
+async function main(): Promise<void> {
   const fastify = Fastify({
     logger: {
       level: process.env.LOG_LEVEL || 'info',
@@ -51,11 +52,21 @@ async function main() {
       allowedHeaders: ['Content-Type', 'Authorization'],
     });
 
-    // Rate limiting
+    // Cookie support for session management
+    await fastify.register(cookie, {
+      secret:
+        process.env.COOKIE_SECRET ||
+        'development-cookie-secret-change-in-production',
+      hook: 'onRequest',
+      parseOptions: {},
+    });
+
+    // Rate limiting - disabled in development for testing
+    const isDevelopment = process.env.NODE_ENV !== 'production';
     await fastify.register(rateLimit, {
-      max: 100, // Maximum 100 requests
-      timeWindow: '15 minutes', // Per 15 minutes
-      cache: 10000, // Cache size
+      max: isDevelopment ? 10000 : 100, // Higher limit in development
+      timeWindow: '15 minutes',
+      cache: 10000,
       allowList: process.env.RATE_LIMIT_ALLOWLIST?.split(',') || [],
       redis: process.env.REDIS_URL ? { url: process.env.REDIS_URL } : undefined,
     });

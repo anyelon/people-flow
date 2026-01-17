@@ -1,4 +1,4 @@
-import { User, UserStatus } from './user.entity';
+import { User } from './user.entity';
 import { Email } from '../value-objects/email.vo';
 
 describe('User Entity', () => {
@@ -104,7 +104,9 @@ describe('User Entity', () => {
       // Assert
       expect(result.success).toBe(true);
       if (result.success) {
-        expect(result.data.metadata).toEqual({ preferences: { theme: 'dark' } });
+        expect(result.data.metadata).toEqual({
+          preferences: { theme: 'dark' },
+        });
       }
     });
 
@@ -278,7 +280,7 @@ describe('User Entity', () => {
         expect(result.data.firstName).toBe('Johnny');
         expect(result.data.displayName).toBe('Johnny Doe');
         expect(result.data.updatedAt.getTime()).toBeGreaterThanOrEqual(
-          userResult.data.createdAt.getTime()
+          userResult.data.createdAt.getTime(),
         );
       }
     });
@@ -372,7 +374,7 @@ describe('User Entity', () => {
       expect(result.success).toBe(true);
       if (result.success) {
         expect(result.data.avatarURL).toBe(
-          'https://example.com/new-avatar.jpg'
+          'https://example.com/new-avatar.jpg',
         );
       }
     });
@@ -470,7 +472,7 @@ describe('User Entity', () => {
       if (result.success) {
         expect(result.data.role).toBe('admin');
         expect(result.data.updatedAt.getTime()).toBeGreaterThanOrEqual(
-          userResult.data.createdAt.getTime()
+          userResult.data.createdAt.getTime(),
         );
       }
     });

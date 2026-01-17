@@ -4,15 +4,13 @@ import { UnauthorizedError } from './error-handler';
 
 /**
  * Extended FastifyRequest with authenticated user information
+ *
+ * Note: The `cookies` property is provided by @fastify/cookie plugin.
  */
 export interface AuthenticatedRequest extends FastifyRequest {
   user?: {
     firebaseUID: string;
     email?: string;
-  };
-  cookies?: {
-    session?: string;
-    [key: string]: string | undefined;
   };
 }
 

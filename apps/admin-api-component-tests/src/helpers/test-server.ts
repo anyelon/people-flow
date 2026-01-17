@@ -5,6 +5,7 @@
 
 import Fastify, { FastifyInstance, InjectOptions } from 'fastify';
 import cors from '@fastify/cors';
+import cookie from '@fastify/cookie';
 import helmet from '@fastify/helmet';
 // eslint-disable-next-line @nx/enforce-module-boundaries
 import {
@@ -75,6 +76,13 @@ export class TestServer {
       credentials: true,
       methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
       allowedHeaders: ['Content-Type', 'Authorization'],
+    });
+
+    // Cookie support for session management (required for auth routes)
+    await this.fastify.register(cookie, {
+      secret: 'test-cookie-secret-for-component-tests',
+      hook: 'onRequest',
+      parseOptions: {},
     });
 
     // Connect to MongoDB

@@ -32,7 +32,8 @@ const DEFAULT_ROLES: RBACRoleDocument[] = [
   {
     roleName: 'admin',
     displayName: 'Administrator',
-    description: 'Full system access, can modify all entities and manage permissions',
+    description:
+      'Full system access, can modify all entities and manage permissions',
     permissions: [
       { entity: 'users', operations: ['read', 'write', 'list', 'delete'] },
       { entity: 'profiles', operations: ['read', 'write', 'list', 'delete'] },
@@ -80,7 +81,7 @@ const DEFAULT_ROLES: RBACRoleDocument[] = [
  */
 async function seedRBACRoles(
   mongoUri: string,
-  databaseName: string
+  databaseName: string,
 ): Promise<void> {
   const client = new MongoClient(mongoUri);
 
@@ -98,12 +99,12 @@ async function seedRBACRoles(
       .toArray();
 
     const existingRoleNames = new Set(
-      existingRoles.map((role) => role.roleName)
+      existingRoles.map((role) => role.roleName),
     );
 
     // Filter out roles that already exist
     const rolesToInsert = DEFAULT_ROLES.filter(
-      (role) => !existingRoleNames.has(role.roleName)
+      (role) => !existingRoleNames.has(role.roleName),
     );
 
     if (rolesToInsert.length === 0) {
@@ -137,7 +138,7 @@ async function seedRBACRoles(
 /**
  * Main entry point
  */
-async function main() {
+async function main(): Promise<void> {
   const mongoUri = process.env.MONGODB_URI || 'mongodb://localhost:27017';
   const databaseName = process.env.MONGODB_DATABASE || 'peopleflow';
 

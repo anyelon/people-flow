@@ -24,6 +24,17 @@
 - Eliminates duplication between frontend validators and backend value objects
 - Integrates with React Hook Form for form validation
 
+**Updated (2026-01-17)**: Admin app integration architecture:
+
+- **Architecture Decision**: Both web app AND admin app have their own auth pages that call admin-api via REST APIs
+- **Session Sharing**: Firebase session cookies (`domain: 'localhost'` in dev) enable seamless navigation between apps
+- **Auth Flow**: Users can sign-up/sign-in from either app; session is shared automatically
+- **Development Mode**: Admin app runs standalone (`nx dev admin` on port 4200); in production, admin-api serves admin static files on port 3001
+- **FR-022/FR-040 Compliance**: Admin app MUST NOT contain backend logic; all auth operations delegate to admin-api via REST
+- **Current State**: Phase 4 tasks (T089-T092) created mock localStorage auth as placeholder; Phase 4.5 adds proper admin-api integration
+
+**⚠️ Known Issue (D1)**: Phase 2 has duplicate task IDs (T013-T018) that conflict with Phase 1. These completed tasks should be renumbered in a future cleanup. New tasks use unique IDs to avoid further conflicts.
+
 ## Format: `[ID] [P?] [Story] Description`
 
 - **[P]**: Can run in parallel (different files, no dependencies)
@@ -217,10 +228,12 @@ Frontend simply imports them via `@my-workspace/validation`.
 - [x] T087 [US4] Complete auth-middleware implementation (validate session cookie) in apps/admin-api/src/infrastructure/http/middlewares/auth-middleware.ts
 - [x] T088 [US4] Complete rbac-middleware implementation (check permissions) in apps/admin-api/src/infrastructure/http/middlewares/rbac-middleware.ts
 
-### Frontend (US4)
+### Frontend (US4) - Placeholder Implementation
+
+**⚠️ NOTE**: Tasks T089-T092 created a **temporary mock implementation** using localStorage. This was done to establish the protected route structure. **Phase 4.5 replaces this with proper Firebase session cookie integration via admin-api REST calls** (required by FR-022, FR-040).
 
 - [x] T089 [P] [US4] Create auth layout for admin app in apps/admin/src/app/layout.tsx (Implemented via ProtectedLayout)
-- [x] T090 [P] [US4] Implement session validation client-side in apps/admin/src/lib/auth.ts (getCurrentUser, isAuthenticated)
+- [x] T090 [P] [US4] Create placeholder session validation in apps/admin/src/lib/auth.ts (**TEMPORARY**: uses localStorage mock, to be replaced in Phase 4.5)
 - [x] T091 [P] [US4] Create protected route wrapper component in apps/admin/src/app/components/protected-layout/index.tsx
 - [x] T092 [P] [US4] Create admin dashboard page in apps/admin/src/app/page.tsx (Dashboard at root path)
 
@@ -236,7 +249,103 @@ Frontend simply imports them via `@my-workspace/validation`.
 - [x] T097 [US4] Write E2E test for unauthenticated redirect to sign-in in apps/admin-e2e/src/us4-protected-routes.e2e-spec.ts
 - [x] T098 [US4] Write E2E test for admin role accessing dashboard in apps/admin-e2e/src/us4-protected-routes.e2e-spec.ts
 
-**Checkpoint**: Admin pages protected with authentication and RBAC
+**Checkpoint**: Admin pages protected with authentication and RBAC (placeholder implementation)
+
+---
+
+## Phase 4.5: Admin App Firebase Integration (Priority: P1) 🔥 CRITICAL
+
+**Goal**: Replace mock localStorage auth in admin app with proper Firebase session cookie integration via admin-api REST calls
+
+**Why This Phase**: Analysis revealed that Phase 4 created a placeholder mock auth that violates FR-022 (REST API communication) and FR-040 (no backend logic in frontend). This phase fixes the integration gap.
+
+**Prerequisites**: Phase 4 complete (protected route structure exists), Phase 6 T108-T114 complete (sign-in endpoint exists)
+
+**Architecture**:
+
+- Admin app calls admin-api for all auth operations (sign-up, sign-in, sign-out, session validation)
+- Firebase session cookies are stored by browser and sent automatically with requests
+- Session validation checks cookie against admin-api `/api/auth/session` endpoint
+- Shared session enables users authenticated on web app to access admin app seamlessly
+
+### Admin App API Client (Required by FR-022)
+
+- [ ] T079A [P] [US4] Create base API client for admin app in apps/admin/src/lib/api-client/base-client.ts
+  - Configure base URL to admin-api (http://localhost:3001 in dev)
+  - Include credentials: 'include' for cookie handling
+  - Handle common error responses (401, 403, 500)
+
+- [ ] T079B [P] [US4] Write unit tests for base-client in apps/admin/src/lib/api-client/base-client.spec.ts
+
+- [ ] T079C [P] [US4] Create auth API client for admin app in apps/admin/src/lib/api-client/auth-client.ts
+  - signUp(email, password, firstName, lastName): POST /api/auth/sign-up
+  - signIn(email, password): POST /api/auth/sign-in
+  - signOut(): POST /api/auth/sign-out
+  - getSession(): GET /api/auth/session (validate current session)
+
+- [ ] T079D [P] [US4] Write unit tests for auth-client in apps/admin/src/lib/api-client/auth-client.spec.ts
+
+### Admin App Auth Pages (Required by FR-001, FR-007)
+
+- [ ] T079E [P] [US4] Create sign-in page for admin app in apps/admin/src/app/(auth)/sign-in/page.tsx
+  - Client component with 'use client' directive
+  - Uses React Hook Form + Zod schemas from @my-workspace/validation
+  - Calls auth-client.signIn() on submit
+  - Redirects to dashboard on success
+  - Shows error messages on failure
+
+- [ ] T079F [P] [US4] Create SignInForm component in apps/admin/src/app/(auth)/sign-in/components/SignInForm.tsx
+
+- [ ] T079G [P] [US4] Create sign-up page for admin app in apps/admin/src/app/(auth)/sign-up/page.tsx
+  - Client component with 'use client' directive
+  - Uses React Hook Form + Zod schemas from @my-workspace/validation
+  - Calls auth-client.signUp() on submit
+  - Redirects to dashboard on success
+
+- [ ] T079H [P] [US4] Create SignUpForm component in apps/admin/src/app/(auth)/sign-up/components/SignUpForm.tsx
+
+- [ ] T079I [P] [US4] Create auth layout in apps/admin/src/app/(auth)/layout.tsx
+  - Redirects authenticated users to dashboard
+  - Provides consistent auth page styling
+
+### Replace Mock Auth with Firebase Integration (Required by FR-040)
+
+- [ ] T079J [US4] Replace mock auth functions in apps/admin/src/lib/auth.ts with admin-api calls
+  - Remove localStorage-based mock implementation
+  - getCurrentUser(): Call auth-client.getSession() and cache result
+  - isAuthenticated(): Check session validity via admin-api
+  - login(): Delegate to auth-client.signIn()
+  - logout(): Delegate to auth-client.signOut()
+
+- [ ] T079K [US4] Update ProtectedLayout to use Firebase session validation
+  - Call getSession() on mount to validate session
+  - Redirect to /sign-in if session invalid (401)
+  - Show loading state while validating
+
+### Session Validation Endpoint (Admin-API)
+
+- [ ] T079L [US4] Implement GET /api/auth/session route in apps/admin-api/src/infrastructure/http/routes/auth.routes.ts
+  - Validates Firebase session cookie from request
+  - Returns user profile if session valid
+  - Returns 401 if session invalid or missing
+
+- [ ] T079M [US4] Add OpenAPI schema for GET /api/auth/session
+
+- [ ] T079N [US4] Write component test for GET /api/auth/session in apps/admin-api-component-tests/src/tests/auth.component.spec.ts
+
+### E2E Tests (Admin App Auth)
+
+- [ ] T079O [US4] Create sign-in page model for admin app in apps/admin-e2e/src/page-models/sign-in-page-model.ts
+
+- [ ] T079P [US4] Create sign-up page model for admin app in apps/admin-e2e/src/page-models/sign-up-page-model.ts
+
+- [ ] T079Q [US4] Write E2E test for admin app sign-in flow in apps/admin-e2e/src/auth/sign-in.spec.ts
+
+- [ ] T079R [US4] Write E2E test for admin app sign-up flow in apps/admin-e2e/src/auth/sign-up.spec.ts
+
+- [ ] T079S [US4] Write E2E test for session sharing (register on web, access admin) in apps/admin-e2e/src/auth/session-sharing.spec.ts
+
+**Checkpoint**: Admin app properly integrated with admin-api using Firebase session cookies - FR-022 and FR-040 compliance achieved
 
 ---
 
@@ -275,6 +384,8 @@ Frontend simply imports them via `@my-workspace/validation`.
 **Goal**: Allow existing users to sign in with email/password, create session cookie, and access platform
 
 **Independent Test**: Sign in with valid credentials, verify session cookie created, access protected resources
+
+**⚠️ DEPENDENCY**: Tasks T108-T114 (sign-in endpoint) are required prerequisites for Phase 4.5 (admin app integration). The sign-in endpoint must exist before admin app can authenticate users.
 
 ### Application Layer (US2)
 
@@ -498,14 +609,16 @@ Frontend simply imports them via `@my-workspace/validation`.
   - US1, US4, US5 (P1) can proceed in parallel after Foundational
   - US2, US6, US7 (P2) can proceed in parallel after Foundational
   - US3 (P3) can proceed after Foundational
+- **Phase 4.5 (Admin Firebase Integration)**: ⚠️ **CRITICAL DEPENDENCY** - Requires Phase 6 T108-T114 (sign-in endpoint) to be complete
 - **Polish (Phase 10)**: Depends on all desired user stories being complete
 
 ### User Story Dependencies
 
 - **User Story 1 (P1)**: Can start after Foundational (Phase 2) - No dependencies on other stories
 - **User Story 4 (P1)**: Can start after Foundational (Phase 2) - Parallel with US1, US5
+  - **Phase 4.5**: Depends on Phase 4 (structure) + Phase 6 T108-T114 (sign-in endpoint)
 - **User Story 5 (P1)**: Can start after Foundational (Phase 2) - Parallel with US1, US4
-- **User Story 2 (P2)**: Can start after Foundational (Phase 2) - Independent, benefits from US1 being complete
+- **User Story 2 (P2)**: Can start after Foundational (Phase 2) - **T108-T114 required for Phase 4.5**
 - **User Story 6 (P2)**: Can start after Foundational (Phase 2) - Benefits from US1, US2 being complete
 - **User Story 7 (P2)**: Can start after Foundational (Phase 2) - Independent
 - **User Story 3 (P3)**: Can start after Foundational (Phase 2) - Benefits from US1, US2 being complete
@@ -564,28 +677,34 @@ Task T073: Verify password validation error test
 
 ### MVP First (P1 User Stories Only)
 
-1. Complete Phase 1: Setup (~10 tasks, ~1 day)
-2. Complete Phase 2: Foundational (~38 tasks, ~3-4 days) - CRITICAL
-3. Complete Phase 3: User Story 1 (Registration) (~28 tasks, ~2-3 days)
-4. Complete Phase 4: User Story 4 (Admin Page Protection) (~18 tasks, ~1-2 days)
-5. Complete Phase 5: User Story 5 (API Protection) (~9 tasks, ~1 day)
-6. **STOP and VALIDATE**: Test all P1 stories independently
-7. Deploy/demo MVP with authentication, registration, and access control
+1. Complete Phase 1: Setup (~18 tasks)
+2. Complete Phase 2: Foundational (~39 tasks) - CRITICAL
+3. Complete Phase 3: User Story 1 (Registration) (~28 tasks)
+4. Complete Phase 4: User Story 4 (Admin Page Protection) (~18 tasks) - placeholder auth
+5. Complete Phase 5: User Story 5 (API Protection) (~9 tasks)
+6. Complete Phase 6: T108-T114 only (Sign-in endpoint) (~7 tasks) - **REQUIRED for Phase 4.5**
+7. Complete Phase 4.5: Admin Firebase Integration (~19 tasks) - **CRITICAL for FR-022/FR-040 compliance**
+8. **STOP and VALIDATE**: Test all P1 stories independently
+9. Deploy/demo MVP with authentication, registration, and access control
 
-**MVP Scope**: ~103 tasks covering core authentication and security (P1 only)
+**MVP Scope**: ~126 tasks covering core authentication and security (P1 only, including Phase 4.5)
+
+**⚠️ Revised Execution Order**: Phase 4 creates placeholder structure, but Phase 4.5 (which requires Phase 6 sign-in endpoint) must complete for proper Firebase integration. This is a critical path that cannot be parallelized.
 
 ### Incremental Delivery
 
 1. Complete Setup + Foundational → Foundation ready
 2. Add User Story 1 (P1) → Test independently → Deploy/Demo (registration works!)
-3. Add User Story 4 (P1) → Test independently → Deploy/Demo (pages protected!)
+3. Add User Story 4 (P1) → Test independently → Deploy/Demo (pages protected with mock auth!)
 4. Add User Story 5 (P1) → Test independently → Deploy/Demo (APIs protected!)
-5. **MVP COMPLETE** → Full authentication system working
-6. Add User Story 2 (P2) → Test independently → Deploy/Demo (sign-in enhanced!)
-7. Add User Story 6 (P2) → Test independently → Deploy/Demo (profiles manageable!)
-8. Add User Story 7 (P2) → Test independently → Deploy/Demo (RBAC configurable!)
-9. Add User Story 3 (P3) → Test independently → Deploy/Demo (sign-out complete!)
-10. Polish phase → Final production-ready system
+5. Add Phase 6 T108-T114 (sign-in endpoint) → **REQUIRED for Phase 4.5**
+6. Add Phase 4.5 (Admin Firebase Integration) → Test independently → Deploy/Demo (admin properly integrated!)
+7. **MVP COMPLETE** → Full authentication system with Firebase session cookies working
+8. Add remaining User Story 2 tasks (P2) → Test independently → Deploy/Demo (sign-in enhanced!)
+9. Add User Story 6 (P2) → Test independently → Deploy/Demo (profiles manageable!)
+10. Add User Story 7 (P2) → Test independently → Deploy/Demo (RBAC configurable!)
+11. Add User Story 3 (P3) → Test independently → Deploy/Demo (sign-out complete!)
+12. Polish phase → Final production-ready system
 
 ### Parallel Team Strategy
 
@@ -613,16 +732,17 @@ With multiple developers after Foundational phase completes:
 
 ## Task Summary
 
-**Total Tasks**: 212 (updated 2026-01-15)
+**Total Tasks**: 231 (updated 2026-01-17)
 
 **By Phase**:
 
-- Phase 1 (Setup): 13 tasks (added .env.sample templates for web, admin, admin-api)
+- Phase 1 (Setup): 18 tasks (added .env.sample templates for web, admin, admin-api)
 - Phase 2 (Foundational): 39 tasks (added logging abstraction: console logger + GCP logger + interface)
 - Phase 3 (US1 - Registration): 28 tasks
-- Phase 4 (US4 - Admin Protection): 18 tasks
+- Phase 4 (US4 - Admin Protection): 18 tasks (placeholder implementation)
+- Phase 4.5 (Admin Firebase Integration): **19 tasks** (added 2026-01-17 - fixes C1-C4 gaps)
 - Phase 5 (US5 - API Protection): 9 tasks
-- Phase 6 (US2 - Sign In): 18 tasks
+- Phase 6 (US2 - Sign In): 18 tasks (prerequisite for Phase 4.5)
 - Phase 7 (US6 - Profile Management): 28 tasks
 - Phase 8 (US7 - RBAC Management): 30 tasks
 - Phase 9 (US3 - Sign Out): 13 tasks
@@ -630,14 +750,19 @@ With multiple developers after Foundational phase completes:
 
 **By Priority**:
 
-- P1 (MVP): Setup + Foundational + US1 + US4 + US5 = 107 tasks (~50%)
-- P2: US2 + US6 + US7 = 76 tasks (~36%)
+- P1 (MVP): Setup + Foundational + US1 + US4 + US4.5 + US5 = 126 tasks (~55%)
+- P2: US2 + US6 + US7 = 76 tasks (~33%)
 - P3: US3 = 13 tasks (~6%)
-- Polish: 16 tasks (~8%)
+- Polish: 16 tasks (~7%)
 
-**Parallel Opportunities**: 99 tasks marked [P] can run in parallel within their phase
+**Parallel Opportunities**: 118 tasks marked [P] can run in parallel within their phase
 
 **Independent Test Criteria**: Each user story phase ends with a checkpoint for independent validation
+
+**⚠️ Critical Path for Admin Integration**:
+
+1. Phase 6: T108-T114 (sign-in endpoint) - MUST complete first
+2. Phase 4.5: T079A-T079S (admin app integration) - depends on sign-in endpoint
 
 ---
 

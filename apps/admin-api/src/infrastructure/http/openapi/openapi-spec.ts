@@ -6,7 +6,7 @@ import fastifySwagger from '@fastify/swagger';
  * Auto-generates OpenAPI 3.1 spec from Fastify route schemas
  */
 export async function configureOpenAPI(
-  fastify: FastifyInstance
+  fastify: FastifyInstance,
 ): Promise<void> {
   await fastify.register(fastifySwagger, {
     openapi: {
@@ -27,7 +27,7 @@ export async function configureOpenAPI(
       },
       servers: [
         {
-          url: 'http://localhost:3001',
+          url: 'http://localhost:3002',
           description: 'Development server',
         },
         {
@@ -111,7 +111,10 @@ export async function configureOpenAPI(
               displayName: { type: 'string', minLength: 1, maxLength: 100 },
               avatarURL: { type: 'string', format: 'uri' },
               role: { type: 'string' },
-              status: { type: 'string', enum: ['active', 'suspended', 'deleted'] },
+              status: {
+                type: 'string',
+                enum: ['active', 'suspended', 'deleted'],
+              },
               metadata: { type: 'object' },
               createdAt: { type: 'string', format: 'date-time' },
               updatedAt: { type: 'string', format: 'date-time' },
