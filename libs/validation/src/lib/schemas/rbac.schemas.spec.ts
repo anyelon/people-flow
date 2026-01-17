@@ -15,7 +15,6 @@ import {
   roleDisplayNameSchema,
   roleDescriptionSchema,
   rbacRoleSchema,
-  type Operation,
   type Permission,
   type RBACRole,
 } from './rbac.schemas';
