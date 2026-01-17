@@ -1,4 +1,4 @@
-import { cn } from './cn';
+import { cn } from './cn.js';
 
 describe('utils/cn', () => {
   describe('when merging class names', () => {
@@ -45,7 +45,7 @@ describe('utils/cn', () => {
       const result = cn({
         'text-red-500': true,
         'font-bold': false,
-        'underline': true,
+        underline: true,
       });
 
       expect(result).toBe('text-red-500 underline');

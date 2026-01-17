@@ -1,4 +1,4 @@
-import type { ApiResponse, User } from './types';
+import type { ApiResponse, User } from './types.js';
 
 describe('shared/types', () => {
   describe('when using ApiResponse type', () => {
