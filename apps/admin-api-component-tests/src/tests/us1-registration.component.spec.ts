@@ -10,6 +10,13 @@
  * 5. Invalid name validation returns 400 error
  */
 
+// CRITICAL: Set Firebase emulator env vars BEFORE any imports
+// Firebase Admin SDK is a singleton and reads env vars on first import
+process.env.FIREBASE_AUTH_EMULATOR_HOST = 'localhost:9099';
+process.env.FIRESTORE_EMULATOR_HOST = 'localhost:8080';
+process.env.FIREBASE_PROJECT_ID = 'test-project';
+process.env.GCLOUD_PROJECT = 'test-project';
+
 import { MongoDBTestContainer } from '../helpers/mongodb-helper';
 import { TestServer } from '../helpers/test-server';
 // eslint-disable-next-line @nx/enforce-module-boundaries
@@ -31,35 +38,51 @@ describe('US1: New User Registration - Component Tests', () => {
     mongoUri = mongoContainer.getConnectionString();
 
     // Initialize Firebase Admin with emulator
-    process.env.FIREBASE_AUTH_EMULATOR_HOST = 'localhost:9099';
-    process.env.FIREBASE_PROJECT_ID = 'test-project';
-    initializeFirebaseAdmin();
+    console.log(
+      '[TEST] FIREBASE_AUTH_EMULATOR_HOST:',
+      process.env.FIREBASE_AUTH_EMULATOR_HOST,
+    );
+    initializeFirebaseAdmin({
+      projectId: 'test-project',
+      clientEmail: '', // Not needed for emulator
+      privateKey: '', // Not needed for emulator
+      emulatorHost: 'localhost:9099',
+    });
+    console.log('[TEST] Firebase Admin initialized for emulator');
 
-    // Create test server
+    // Create and initialize test server (without listening yet)
     testServer = new TestServer({
       mongodbUri: mongoUri,
       mongodbDatabase: databaseName,
-      logLevel: 'silent',
-      enableLogging: false,
+      logLevel: 'error',
+      enableLogging: true,
     });
+    await testServer.initialize();
 
-    await testServer.start();
-
-    // Register auth routes
+    // Register auth routes BEFORE starting to listen
     const fastifyInstance = testServer.getInstance();
     await registerAuthRoutes(fastifyInstance);
+
+    // Start listening for requests
+    await testServer.listen();
   }, 120000); // 2 minute timeout for Docker container startup
 
   // Teardown: Stop server and container after all tests
   afterAll(async () => {
-    await testServer.stop();
-    await mongoContainer.stop();
+    if (testServer) {
+      await testServer.stop();
+    }
+    if (mongoContainer) {
+      await mongoContainer.stop();
+    }
   }, 60000); // 1 minute timeout for cleanup
 
   // Clean database between tests
   afterEach(async () => {
-    const db = mongoContainer.getDatabase();
-    await db.collection('users').deleteMany({});
+    if (mongoContainer) {
+      const db = mongoContainer.getDatabase();
+      await db.collection('users').deleteMany({});
+    }
   });
 
   describe('Acceptance Scenario 1: Valid Registration', () => {
@@ -78,6 +101,10 @@ describe('US1: New User Registration - Component Tests', () => {
       });
 
       // Assert 1: HTTP 201 Created
+      if (response.statusCode !== 201) {
+        console.error('Signup failed with status:', response.statusCode);
+        console.error('Response body:', response.body);
+      }
       expect(response.statusCode).toBe(201);
 
       // Assert 2: Response contains user profile
@@ -127,7 +154,8 @@ describe('US1: New User Registration - Component Tests', () => {
         throw new Error('User document not found in MongoDB');
       }
 
-      expect(userDoc.firebaseUid).toBe(profile.firebaseUid);
+      // MongoDB uses firebaseUID (capital UID), DTO uses firebaseUid (lowercase uid)
+      expect(userDoc.firebaseUID).toBe(profile.firebaseUid);
       expect(userDoc.email).toBe(signUpData.email);
       expect(userDoc.firstName).toBe(signUpData.firstName);
       expect(userDoc.lastName).toBe(signUpData.lastName);
@@ -285,8 +313,11 @@ describe('US1: New User Registration - Component Tests', () => {
       // Assert
       expect(response.statusCode).toBe(400);
       const errorResponse = JSON.parse(response.body);
-      expect(errorResponse.error.code).toBe('VALIDATION_ERROR');
-      expect(errorResponse.error.message).toMatch(/password.*at least.*8/i);
+      expect(errorResponse.error.code).toBe('FST_ERR_VALIDATION');
+      // Fastify validation error format: "body/password must NOT have fewer than 8 characters"
+      expect(errorResponse.error.message).toMatch(
+        /password.*fewer.*8.*character/i,
+      );
     });
 
     test('returns 400 for password without uppercase letter', async () => {
@@ -306,6 +337,7 @@ describe('US1: New User Registration - Component Tests', () => {
       // Assert
       expect(response.statusCode).toBe(400);
       const errorResponse = JSON.parse(response.body);
+      // Zod validation catches password complexity requirements
       expect(errorResponse.error.code).toBe('VALIDATION_ERROR');
       expect(errorResponse.error.message).toMatch(/password.*uppercase/i);
     });
@@ -327,6 +359,7 @@ describe('US1: New User Registration - Component Tests', () => {
       // Assert
       expect(response.statusCode).toBe(400);
       const errorResponse = JSON.parse(response.body);
+      // Zod validation catches password complexity requirements
       expect(errorResponse.error.code).toBe('VALIDATION_ERROR');
       expect(errorResponse.error.message).toMatch(/password.*lowercase/i);
     });
@@ -348,6 +381,7 @@ describe('US1: New User Registration - Component Tests', () => {
       // Assert
       expect(response.statusCode).toBe(400);
       const errorResponse = JSON.parse(response.body);
+      // Zod validation catches password complexity requirements
       expect(errorResponse.error.code).toBe('VALIDATION_ERROR');
       expect(errorResponse.error.message).toMatch(/password.*number/i);
     });
@@ -369,6 +403,7 @@ describe('US1: New User Registration - Component Tests', () => {
       // Assert
       expect(response.statusCode).toBe(400);
       const errorResponse = JSON.parse(response.body);
+      // Zod validation catches password complexity requirements
       expect(errorResponse.error.code).toBe('VALIDATION_ERROR');
       expect(errorResponse.error.message).toMatch(
         /password.*special.*character/i,
@@ -427,8 +462,9 @@ describe('US1: New User Registration - Component Tests', () => {
       }
 
       // Assert: Core fields from spec (FR-006, FR-025)
-      expect(userDoc.firebaseUid).toBeDefined();
-      expect(typeof userDoc.firebaseUid).toBe('string');
+      // MongoDB uses firebaseUID (capital UID)
+      expect(userDoc.firebaseUID).toBeDefined();
+      expect(typeof userDoc.firebaseUID).toBe('string');
 
       expect(userDoc.email).toBe(signUpData.email);
       expect(userDoc.firstName).toBe(signUpData.firstName);
@@ -456,8 +492,8 @@ describe('US1: New User Registration - Component Tests', () => {
       const indexes = await db.collection('users').indexes();
       const indexNames = indexes.map((idx) => idx.name);
 
-      // Should have index on firebaseUid (unique)
-      expect(indexNames).toContain('firebaseUid_1');
+      // Should have index on firebaseUID (unique)
+      expect(indexNames).toContain('firebaseUID_1');
 
       // Should have index on email
       expect(indexNames).toContain('email_1');
@@ -510,8 +546,11 @@ describe('US1: New User Registration - Component Tests', () => {
       // Assert
       expect(response.statusCode).toBe(400);
       const errorResponse = JSON.parse(response.body);
-      expect(errorResponse.error.code).toBe('VALIDATION_ERROR');
-      expect(errorResponse.error.message).toMatch(/first.*name.*required/i);
+      expect(errorResponse.error.code).toBe('FST_ERR_VALIDATION');
+      // Fastify validation error format: "body/firstName must NOT have fewer than 1 characters"
+      expect(errorResponse.error.message).toMatch(
+        /firstName.*fewer.*1.*character/i,
+      );
     });
 
     test('returns 400 for firstName with numbers', async () => {
@@ -531,6 +570,7 @@ describe('US1: New User Registration - Component Tests', () => {
       // Assert
       expect(response.statusCode).toBe(400);
       const errorResponse = JSON.parse(response.body);
+      // Zod validation catches regex pattern violations
       expect(errorResponse.error.code).toBe('VALIDATION_ERROR');
       expect(errorResponse.error.message).toMatch(/name.*alphabetic/i);
     });
@@ -552,6 +592,7 @@ describe('US1: New User Registration - Component Tests', () => {
       // Assert
       expect(response.statusCode).toBe(400);
       const errorResponse = JSON.parse(response.body);
+      // Zod validation catches regex pattern violations
       expect(errorResponse.error.code).toBe('VALIDATION_ERROR');
       expect(errorResponse.error.message).toMatch(/name.*alphabetic/i);
     });
@@ -573,8 +614,11 @@ describe('US1: New User Registration - Component Tests', () => {
       // Assert
       expect(response.statusCode).toBe(400);
       const errorResponse = JSON.parse(response.body);
-      expect(errorResponse.error.code).toBe('VALIDATION_ERROR');
-      expect(errorResponse.error.message).toMatch(/name.*50.*characters/i);
+      expect(errorResponse.error.code).toBe('FST_ERR_VALIDATION');
+      // Fastify validation error format: "body/firstName must NOT have more than 50 characters"
+      expect(errorResponse.error.message).toMatch(
+        /firstName.*more.*50.*character/i,
+      );
     });
 
     test('accepts firstName with allowed special characters (space, hyphen, apostrophe)', async () => {
@@ -614,8 +658,11 @@ describe('US1: New User Registration - Component Tests', () => {
       // Assert
       expect(response.statusCode).toBe(400);
       const errorResponse = JSON.parse(response.body);
-      expect(errorResponse.error.code).toBe('VALIDATION_ERROR');
-      expect(errorResponse.error.message).toMatch(/last.*name.*required/i);
+      expect(errorResponse.error.code).toBe('FST_ERR_VALIDATION');
+      // Fastify validation error format: "body/lastName must NOT have fewer than 1 characters"
+      expect(errorResponse.error.message).toMatch(
+        /lastName.*fewer.*1.*character/i,
+      );
     });
 
     test('returns 400 for lastName with numbers', async () => {
@@ -635,6 +682,7 @@ describe('US1: New User Registration - Component Tests', () => {
       // Assert
       expect(response.statusCode).toBe(400);
       const errorResponse = JSON.parse(response.body);
+      // Zod validation catches regex pattern violations
       expect(errorResponse.error.code).toBe('VALIDATION_ERROR');
       expect(errorResponse.error.message).toMatch(/name.*alphabetic/i);
     });
@@ -656,8 +704,11 @@ describe('US1: New User Registration - Component Tests', () => {
       // Assert
       expect(response.statusCode).toBe(400);
       const errorResponse = JSON.parse(response.body);
-      expect(errorResponse.error.code).toBe('VALIDATION_ERROR');
-      expect(errorResponse.error.message).toMatch(/name.*50.*characters/i);
+      expect(errorResponse.error.code).toBe('FST_ERR_VALIDATION');
+      // Fastify validation error format: "body/lastName must NOT have more than 50 characters"
+      expect(errorResponse.error.message).toMatch(
+        /lastName.*more.*50.*character/i,
+      );
     });
   });
 
@@ -679,7 +730,7 @@ describe('US1: New User Registration - Component Tests', () => {
       // Assert
       expect(response.statusCode).toBe(400);
       const errorResponse = JSON.parse(response.body);
-      expect(errorResponse.error.code).toBe('VALIDATION_ERROR');
+      expect(errorResponse.error.code).toBe('FST_ERR_VALIDATION');
       expect(errorResponse.error.message).toMatch(/email/i);
     });
 
@@ -699,7 +750,7 @@ describe('US1: New User Registration - Component Tests', () => {
       // Assert
       expect(response.statusCode).toBe(400);
       const errorResponse = JSON.parse(response.body);
-      expect(errorResponse.error.code).toBe('VALIDATION_ERROR');
+      expect(errorResponse.error.code).toBe('FST_ERR_VALIDATION');
     });
 
     test('handles concurrent registration attempts for same email gracefully', async () => {

@@ -1,0 +1,26 @@
+services:
+  mongodb-test:
+    image: mongo:7.0
+    container_name: admin-api-test-mongodb
+    ports:
+      - '27018:27017' # Use different port to avoid conflicts
+    environment:
+      - MONGO_INITDB_DATABASE=test_db
+    healthcheck:
+      test: ['CMD', 'mongosh', '--eval', 'db.adminCommand("ping")']
+      interval: 5s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  firebase-emulator:
+    image: andreysenov/firebase-tools:latest
+    container_name: admin-api-test-firebase
+    ports:
+      - '4000:4000' # Firebase Emulator UI
+      - '9099:9099' # Firebase Auth Emulator
+      - '8080:8080' # Firestore Emulator
+    volumes:
+      - ./firebase.json:/home/node/firebase.json:ro
+    working_dir: /home/node
+    command: firebase emulators:start --project test-project --only auth,firestore

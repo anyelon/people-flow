@@ -33,9 +33,7 @@ describe('name of module under test or class within module', () => {
   describe('name of the function under test', () => {
     it('name of the test scenario', () => {
       // arrange
-
       // act
-
       // assert
     });
   });
@@ -84,16 +82,69 @@ src/
 
 **Philosophy**: Create tests that are journeys focusing on an e2e flow, rather than single requirements. Instead of multiple single-assertion tests, create journey tests with comprehensive assertions. Balance thoroughness with maintainability - avoid both over-fragmentation and monolithic tests.
 
-### Page Object Model
+### Page Object Model (MANDATORY)
 
-Use Page Object Model pattern for clean and maintainable tests. Define your models in `apps/{app-name}/src/__e2e__/{page}-page-model.ts`.
+**Page Object Model pattern is MANDATORY for all E2E tests.** This is non-negotiable. Direct page interactions in test files are not allowed.
+
+**Why mandatory:**
+
+- Improves maintainability when UI changes (update one place, not hundreds)
+- Makes tests more readable by abstracting locator details
+- Enables reuse of page interactions across multiple tests
+- Provides type safety and autocomplete for page elements
+- Creates a clear separation between test logic and page structure
+
+Define your page models in `apps/{app-name}-e2e/src/page-models/{page}-page-model.ts`.
+
+**Structure:**
 
 ```typescript
-// ❌ Bad: Direct page interactions in tests
-await page.getByTestId('submit-button').click();
+// apps/admin-e2e/src/page-models/login-page-model.ts
+import { Page, Locator } from '@playwright/test';
 
-// ✅ Good: Use Page Object Model
-await loginPage.submitButton.click();
+export class LoginPageModel {
+  readonly page: Page;
+  readonly emailInput: Locator;
+  readonly passwordInput: Locator;
+  readonly submitButton: Locator;
+  readonly errorMessage: Locator;
+
+  constructor(page: Page) {
+    this.page = page;
+    this.emailInput = page.getByTestId('input-email');
+    this.passwordInput = page.getByTestId('input-password');
+    this.submitButton = page.getByTestId('btn-submit');
+    this.errorMessage = page.getByTestId('error-message');
+  }
+
+  async goto() {
+    await this.page.goto('/login');
+  }
+
+  async login(email: string, password: string) {
+    await this.emailInput.fill(email);
+    await this.passwordInput.fill(password);
+    await this.submitButton.click();
+  }
+
+  async expectError(message: string) {
+    await expect(this.errorMessage).toContainText(message);
+  }
+}
+```
+
+**Usage in tests:**
+
+```typescript
+// ❌ Bad: Direct page interactions in tests (NOT ALLOWED)
+await page.getByTestId('input-email').fill('user@example.com');
+await page.getByTestId('input-password').fill('password123');
+await page.getByTestId('btn-submit').click();
+
+// ✅ Good: Use Page Object Model (MANDATORY)
+const loginPage = new LoginPageModel(page);
+await loginPage.goto();
+await loginPage.login('user@example.com', 'password123');
 ```
 
 ### Locator Strategy

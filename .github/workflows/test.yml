@@ -62,8 +62,28 @@ jobs:
       - name: Derive appropriate SHAs for base and head for 'nx affected' commands
         uses: nrwl/nx-set-shas@v4
 
+      - name: Start Docker services (MongoDB + Firebase Emulator)
+        run: |
+          cd apps/admin-api-component-tests
+          docker-compose -f docker-compose.test.yml up -d --wait
+        timeout-minutes: 5
+
+      - name: Verify Docker services are healthy
+        run: |
+          echo "Checking MongoDB..."
+          docker exec admin-api-test-mongodb mongosh --eval "db.adminCommand('ping')" --quiet
+          echo "Checking Firebase Emulator..."
+          curl -f http://localhost:9099/ || (echo "Firebase emulator not ready" && exit 1)
+        timeout-minutes: 2
+
       - name: Run component tests for affected projects
         run: npx nx affected -t test --parallel=1 --configuration=ci --projects=admin-api-component-tests
+
+      - name: Stop Docker services
+        if: always()
+        run: |
+          cd apps/admin-api-component-tests
+          docker-compose -f docker-compose.test.yml down -v
 
   e2e-tests:
     name: E2E Tests

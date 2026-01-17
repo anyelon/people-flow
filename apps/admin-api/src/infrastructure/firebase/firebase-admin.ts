@@ -15,10 +15,11 @@ export interface FirebaseAdminConfig {
  * Initializes Firebase Admin SDK
  * Uses emulator when emulatorHost is provided
  */
-export function initializeFirebaseAdmin(
-  config: FirebaseAdminConfig
-): Auth {
+export function initializeFirebaseAdmin(config: FirebaseAdminConfig): Auth {
   if (auth) {
+    console.log(
+      '[Firebase Admin] Already initialized, returning existing instance',
+    );
     return auth;
   }
 
@@ -26,6 +27,7 @@ export function initializeFirebaseAdmin(
 
   // Set emulator host BEFORE initializing app
   if (emulatorHost) {
+    console.log('[Firebase Admin] Initializing for EMULATOR:', emulatorHost);
     process.env.FIREBASE_AUTH_EMULATOR_HOST = emulatorHost;
 
     // For emulator, initialize with project ID only (no credentials needed)
@@ -33,6 +35,7 @@ export function initializeFirebaseAdmin(
       projectId,
     });
   } else {
+    console.log('[Firebase Admin] Initializing for PRODUCTION');
     // For production, use service account credentials
     app = initializeApp({
       credential: cert({
@@ -44,6 +47,7 @@ export function initializeFirebaseAdmin(
   }
 
   auth = getAuth(app);
+  console.log('[Firebase Admin] Initialization complete');
 
   return auth;
 }
@@ -55,7 +59,7 @@ export function initializeFirebaseAdmin(
 export function getFirebaseAuth(): Auth {
   if (!auth) {
     throw new Error(
-      'Firebase Admin not initialized. Call initializeFirebaseAdmin() first.'
+      'Firebase Admin not initialized. Call initializeFirebaseAdmin() first.',
     );
   }
   return auth;
@@ -71,7 +75,7 @@ export function getFirebaseAuth(): Auth {
  */
 export async function createSessionCookie(
   idToken: string,
-  expiresIn: number = 60 * 60 * 24 * 1000 // 24 hours in milliseconds
+  expiresIn: number = 60 * 60 * 24 * 1000, // 24 hours in milliseconds
 ): Promise<string> {
   const auth = getFirebaseAuth();
   return await auth.createSessionCookie(idToken, { expiresIn });
@@ -86,12 +90,12 @@ export async function createSessionCookie(
  */
 export async function verifySessionCookie(
   sessionCookie: string,
-  checkRevoked: boolean = true
+  checkRevoked = true,
 ): Promise<{ uid: string; email?: string }> {
   const auth = getFirebaseAuth();
   const decodedClaims = await auth.verifySessionCookie(
     sessionCookie,
-    checkRevoked
+    checkRevoked,
   );
   return {
     uid: decodedClaims.uid,

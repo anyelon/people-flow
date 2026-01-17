@@ -1,4 +1,7 @@
 import { test, expect } from '@playwright/test';
+import { SignUpPageModel } from './page-models/sign-up-page-model';
+import { DashboardPageModel } from './page-models/dashboard-page-model';
+import { ProfilePageModel } from './page-models/profile-page-model';
 
 /**
  * E2E tests for User Story 1 - New User Registration
@@ -9,6 +12,8 @@ import { test, expect } from '@playwright/test';
  * 3. Weak password gets real-time feedback
  * 4. Profile creation initializes all core fields correctly
  * 5. Invalid name validation provides real-time feedback
+ *
+ * Uses mandatory Page Object Model pattern for all page interactions.
  */
 
 test.describe('US1: New User Registration', () => {
@@ -35,48 +40,38 @@ test.describe('US1: New User Registration', () => {
       page,
     }) => {
       const testUser = generateTestUser();
+      const signUpPage = new SignUpPageModel(page, baseUrl);
+      const dashboardPage = new DashboardPageModel(page, baseUrl);
+      const profilePage = new ProfilePageModel(page, baseUrl);
 
       // Arrange: Navigate to sign-up page
-      await page.goto(`${baseUrl}/signup`);
-      await expect(
-        page.getByRole('heading', { name: /create an account/i }),
-      ).toBeVisible();
+      await signUpPage.goto();
 
-      // Act: Fill in valid registration form
-      await page.getByLabel(/first name/i).fill(testUser.firstName);
-      await page.getByLabel(/last name/i).fill(testUser.lastName);
-      await page.getByLabel('Email').fill(testUser.email);
-      await page
-        .getByLabel('Password', { exact: true })
-        .fill(testUser.password);
-      await page.getByLabel(/confirm password/i).fill(testUser.password);
-
-      // Submit form
-      await page.getByRole('button', { name: /create account/i }).click();
+      // Act: Fill in valid registration form and submit
+      await signUpPage.signUp({
+        firstName: testUser.firstName,
+        lastName: testUser.lastName,
+        email: testUser.email,
+        password: testUser.password,
+      });
 
       // Assert 1: Success message is displayed (optional - depends on implementation)
       // Note: May show briefly before redirect, or might skip directly to dashboard
 
       // Assert 2: Auto-signed in and redirected to dashboard
-      await expect(page).toHaveURL(`${baseUrl}/`, { timeout: 10000 });
-      await expect(
-        page.getByRole('heading', { name: /dashboard/i }),
-      ).toBeVisible();
+      await dashboardPage.expectOnDashboard();
 
       // Assert 3: User displayName appears in navigation (derived from firstName + lastName)
-      await expect(
-        page.getByText(`${testUser.firstName} ${testUser.lastName}`),
-      ).toBeVisible();
+      await dashboardPage.expectUserDisplayName(
+        `${testUser.firstName} ${testUser.lastName}`,
+      );
 
       // Assert 4: Session cookie was created (verify we can access protected routes)
-      await page.goto(`${baseUrl}/profile`);
-      await expect(page).toHaveURL(`${baseUrl}/profile`);
-      await expect(
-        page.getByRole('heading', { name: /user profile/i }),
-      ).toBeVisible();
+      await profilePage.goto();
+      await profilePage.expectOnProfilePage();
 
       // Assert 5: User email is displayed in profile
-      await expect(page.getByText(testUser.email)).toBeVisible();
+      await profilePage.expectEmail(testUser.email);
 
       // Verify MongoDB profile was created with all core fields via API
       // Note: This requires an authenticated API call - the session cookie should work
@@ -127,48 +122,42 @@ test.describe('US1: New User Registration', () => {
       context,
     }) => {
       const testUser = generateTestUser();
+      const signUpPage = new SignUpPageModel(page, baseUrl);
+      const dashboardPage = new DashboardPageModel(page, baseUrl);
 
       // Arrange: First, create an account
-      await page.goto(`${baseUrl}/signup`);
-      await page.getByLabel(/first name/i).fill(testUser.firstName);
-      await page.getByLabel(/last name/i).fill(testUser.lastName);
-      await page.getByLabel('Email').fill(testUser.email);
-      await page
-        .getByLabel('Password', { exact: true })
-        .fill(testUser.password);
-      await page.getByLabel(/confirm password/i).fill(testUser.password);
-      await page.getByRole('button', { name: /create account/i }).click();
+      await signUpPage.goto();
+      await signUpPage.signUp({
+        firstName: testUser.firstName,
+        lastName: testUser.lastName,
+        email: testUser.email,
+        password: testUser.password,
+      });
 
       // Wait for successful registration
-      await expect(page).toHaveURL(`${baseUrl}/`, { timeout: 10000 });
+      await dashboardPage.expectOnDashboard();
 
       // Logout
-      await page.getByRole('button', { name: /logout/i }).click();
+      await dashboardPage.signOut();
       await expect(page).toHaveURL(`${baseUrl}/login`, { timeout: 5000 });
 
       // Clear session
       await context.clearCookies();
 
       // Act: Try to register again with the same email
-      await page.goto(`${baseUrl}/signup`);
-      await page.getByLabel(/first name/i).fill('Different');
-      await page.getByLabel(/last name/i).fill('Name');
-      await page.getByLabel('Email').fill(testUser.email); // Same email
-      await page
-        .getByLabel('Password', { exact: true })
-        .fill('DifferentPass123!');
-      await page.getByLabel(/confirm password/i).fill('DifferentPass123!');
-      await page.getByRole('button', { name: /create account/i }).click();
-
-      // Assert 1: Error message indicates email already registered
-      await expect(page.getByText(/email.*already.*registered/i)).toBeVisible({
-        timeout: 5000,
+      await signUpPage.goto();
+      await signUpPage.signUp({
+        firstName: 'Different',
+        lastName: 'Name',
+        email: testUser.email, // Same email
+        password: 'DifferentPass123!',
       });
 
+      // Assert 1: Error message indicates email already registered
+      await signUpPage.expectDuplicateEmailError();
+
       // Assert 2: Should offer option to sign in instead
-      // Check if there's a link to login page
-      const signInLink = page.getByRole('link', { name: /sign in/i });
-      await expect(signInLink).toBeVisible();
+      await expect(signUpPage.signInLink).toBeVisible();
     });
   });
 
@@ -176,20 +165,20 @@ test.describe('US1: New User Registration', () => {
     test('provides real-time feedback for password not meeting requirements', async ({
       page,
     }) => {
+      const signUpPage = new SignUpPageModel(page, baseUrl);
+
       // Arrange
-      await page.goto(`${baseUrl}/signup`);
+      await signUpPage.goto();
 
       // Fill in other required fields
-      await page.getByLabel(/first name/i).fill('Test');
-      await page.getByLabel(/last name/i).fill('User');
-      await page.getByLabel('Email').fill('test@example.com');
+      await signUpPage.firstNameInput.fill('Test');
+      await signUpPage.lastNameInput.fill('User');
+      await signUpPage.emailInput.fill('test@example.com');
 
       // Test Case 1: Password too short (< 8 characters)
-      await page.getByLabel('Password', { exact: true }).fill('Short1!');
-      await page.getByLabel(/confirm password/i).fill('Short1!');
-
-      // Try to submit
-      await page.getByRole('button', { name: /create account/i }).click();
+      await signUpPage.passwordInput.fill('Short1!');
+      await signUpPage.confirmPasswordInput.fill('Short1!');
+      await signUpPage.submit();
 
       // Assert: Error feedback for minimum length
       await expect(
@@ -197,41 +186,41 @@ test.describe('US1: New User Registration', () => {
       ).toBeVisible();
 
       // Test Case 2: Password without uppercase letter
-      await page.getByLabel('Password', { exact: true }).clear();
-      await page.getByLabel('Password', { exact: true }).fill('lowercase123!');
-      await page.getByLabel(/confirm password/i).clear();
-      await page.getByLabel(/confirm password/i).fill('lowercase123!');
-      await page.getByRole('button', { name: /create account/i }).click();
+      await signUpPage.passwordInput.clear();
+      await signUpPage.passwordInput.fill('lowercase123!');
+      await signUpPage.confirmPasswordInput.clear();
+      await signUpPage.confirmPasswordInput.fill('lowercase123!');
+      await signUpPage.submit();
 
       // Assert: Error feedback for uppercase requirement
       await expect(page.getByText(/password.*uppercase/i)).toBeVisible();
 
       // Test Case 3: Password without lowercase letter
-      await page.getByLabel('Password', { exact: true }).clear();
-      await page.getByLabel('Password', { exact: true }).fill('UPPERCASE123!');
-      await page.getByLabel(/confirm password/i).clear();
-      await page.getByLabel(/confirm password/i).fill('UPPERCASE123!');
-      await page.getByRole('button', { name: /create account/i }).click();
+      await signUpPage.passwordInput.clear();
+      await signUpPage.passwordInput.fill('UPPERCASE123!');
+      await signUpPage.confirmPasswordInput.clear();
+      await signUpPage.confirmPasswordInput.fill('UPPERCASE123!');
+      await signUpPage.submit();
 
       // Assert: Error feedback for lowercase requirement
       await expect(page.getByText(/password.*lowercase/i)).toBeVisible();
 
       // Test Case 4: Password without number
-      await page.getByLabel('Password', { exact: true }).clear();
-      await page.getByLabel('Password', { exact: true }).fill('NoNumbers!');
-      await page.getByLabel(/confirm password/i).clear();
-      await page.getByLabel(/confirm password/i).fill('NoNumbers!');
-      await page.getByRole('button', { name: /create account/i }).click();
+      await signUpPage.passwordInput.clear();
+      await signUpPage.passwordInput.fill('NoNumbers!');
+      await signUpPage.confirmPasswordInput.clear();
+      await signUpPage.confirmPasswordInput.fill('NoNumbers!');
+      await signUpPage.submit();
 
       // Assert: Error feedback for number requirement
       await expect(page.getByText(/password.*number/i)).toBeVisible();
 
       // Test Case 5: Password without special character
-      await page.getByLabel('Password', { exact: true }).clear();
-      await page.getByLabel('Password', { exact: true }).fill('NoSpecial123');
-      await page.getByLabel(/confirm password/i).clear();
-      await page.getByLabel(/confirm password/i).fill('NoSpecial123');
-      await page.getByRole('button', { name: /create account/i }).click();
+      await signUpPage.passwordInput.clear();
+      await signUpPage.passwordInput.fill('NoSpecial123');
+      await signUpPage.confirmPasswordInput.clear();
+      await signUpPage.confirmPasswordInput.fill('NoSpecial123');
+      await signUpPage.submit();
 
       // Assert: Error feedback for special character requirement
       await expect(
@@ -249,20 +238,20 @@ test.describe('US1: New User Registration', () => {
       page,
     }) => {
       const testUser = generateTestUser();
+      const signUpPage = new SignUpPageModel(page, baseUrl);
+      const dashboardPage = new DashboardPageModel(page, baseUrl);
 
       // Arrange & Act: Complete registration
-      await page.goto(`${baseUrl}/signup`);
-      await page.getByLabel(/first name/i).fill(testUser.firstName);
-      await page.getByLabel(/last name/i).fill(testUser.lastName);
-      await page.getByLabel('Email').fill(testUser.email);
-      await page
-        .getByLabel('Password', { exact: true })
-        .fill(testUser.password);
-      await page.getByLabel(/confirm password/i).fill(testUser.password);
-      await page.getByRole('button', { name: /create account/i }).click();
+      await signUpPage.goto();
+      await signUpPage.signUp({
+        firstName: testUser.firstName,
+        lastName: testUser.lastName,
+        email: testUser.email,
+        password: testUser.password,
+      });
 
       // Wait for successful registration and auto-sign-in
-      await expect(page).toHaveURL(`${baseUrl}/`, { timeout: 10000 });
+      await dashboardPage.expectOnDashboard();
 
       // Get session cookie
       const cookies = await page.context().cookies();
@@ -337,75 +326,75 @@ test.describe('US1: New User Registration', () => {
     test('provides real-time feedback for invalid first name or last name', async ({
       page,
     }) => {
+      const signUpPage = new SignUpPageModel(page, baseUrl);
+
       // Arrange
-      await page.goto(`${baseUrl}/signup`);
-      await page.getByLabel('Email').fill('test@example.com');
-      await page.getByLabel('Password', { exact: true }).fill('ValidPass123!');
-      await page.getByLabel(/confirm password/i).fill('ValidPass123!');
+      await signUpPage.goto();
+      await signUpPage.emailInput.fill('test@example.com');
+      await signUpPage.passwordInput.fill('ValidPass123!');
+      await signUpPage.confirmPasswordInput.fill('ValidPass123!');
 
       // Test Case 1: Empty first name
-      await page.getByLabel(/first name/i).fill('');
-      await page.getByLabel(/last name/i).fill('ValidLast');
-      await page.getByRole('button', { name: /create account/i }).click();
+      await signUpPage.firstNameInput.fill('');
+      await signUpPage.lastNameInput.fill('ValidLast');
+      await signUpPage.submit();
 
       // Assert: Error feedback for required field
       // HTML5 validation or custom validation message
-      const firstNameInput = page.getByLabel(/first name/i);
-      const isRequired = await firstNameInput.evaluate(
+      const isRequired = await signUpPage.firstNameInput.evaluate(
         (el: HTMLInputElement) => el.required,
       );
       expect(isRequired).toBe(true);
 
       // Test Case 2: First name with numbers
-      await page.getByLabel(/first name/i).fill('Test123');
-      await page.getByLabel(/last name/i).fill('ValidLast');
-      await page.getByRole('button', { name: /create account/i }).click();
+      await signUpPage.firstNameInput.fill('Test123');
+      await signUpPage.lastNameInput.fill('ValidLast');
+      await signUpPage.submit();
 
       // Assert: Error feedback for invalid characters
-      await expect(page.getByText(/name.*only.*letters/i)).toBeVisible();
+      await signUpPage.expectNameValidationError();
 
       // Test Case 3: First name with special characters (except allowed: space, hyphen, apostrophe)
-      await page.getByLabel(/first name/i).clear();
-      await page.getByLabel(/first name/i).fill('Test@Name');
-      await page.getByRole('button', { name: /create account/i }).click();
+      await signUpPage.firstNameInput.clear();
+      await signUpPage.firstNameInput.fill('Test@Name');
+      await signUpPage.submit();
 
       // Assert: Error feedback for invalid special characters
-      await expect(page.getByText(/name.*only.*letters/i)).toBeVisible();
+      await signUpPage.expectNameValidationError();
 
       // Test Case 4: First name too long (> 50 characters)
-      await page.getByLabel(/first name/i).clear();
-      await page.getByLabel(/first name/i).fill('A'.repeat(51));
-      await page.getByRole('button', { name: /create account/i }).click();
+      await signUpPage.firstNameInput.clear();
+      await signUpPage.firstNameInput.fill('A'.repeat(51));
+      await signUpPage.submit();
 
       // Assert: Error feedback for maximum length
       await expect(page.getByText(/name.*maximum.*50/i)).toBeVisible();
 
       // Test Case 5: Valid first name with allowed characters (space, hyphen, apostrophe)
-      await page.getByLabel(/first name/i).clear();
-      await page.getByLabel(/first name/i).fill("Mary-Jane O'Connor");
-      await page.getByLabel(/last name/i).fill('Smith');
+      await signUpPage.firstNameInput.clear();
+      await signUpPage.firstNameInput.fill("Mary-Jane O'Connor");
+      await signUpPage.lastNameInput.fill('Smith');
 
       // No error should appear for this valid name
       // This is verified by successful form submission in full flow tests
 
       // Test Case 6: Empty last name
-      await page.getByLabel(/first name/i).fill('ValidFirst');
-      await page.getByLabel(/last name/i).fill('');
-      await page.getByRole('button', { name: /create account/i }).click();
+      await signUpPage.firstNameInput.fill('ValidFirst');
+      await signUpPage.lastNameInput.fill('');
+      await signUpPage.submit();
 
       // Assert: Error feedback for required field
-      const lastNameInput = page.getByLabel(/last name/i);
-      const lastNameRequired = await lastNameInput.evaluate(
+      const lastNameRequired = await signUpPage.lastNameInput.evaluate(
         (el: HTMLInputElement) => el.required,
       );
       expect(lastNameRequired).toBe(true);
 
       // Test Case 7: Last name with numbers
-      await page.getByLabel(/last name/i).fill('Smith123');
-      await page.getByRole('button', { name: /create account/i }).click();
+      await signUpPage.lastNameInput.fill('Smith123');
+      await signUpPage.submit();
 
       // Assert: Error feedback for invalid characters
-      await expect(page.getByText(/name.*only.*letters/i)).toBeVisible();
+      await signUpPage.expectNameValidationError();
 
       // Form should not submit until names are valid
       await expect(page).toHaveURL(`${baseUrl}/signup`);

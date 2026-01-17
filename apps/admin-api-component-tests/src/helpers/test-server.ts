@@ -6,7 +6,12 @@
 import Fastify, { FastifyInstance, InjectOptions } from 'fastify';
 import cors from '@fastify/cors';
 import helmet from '@fastify/helmet';
-import { connectToMongoDB } from '../../../admin-api/src/infrastructure/database/mongodb-connection';
+// eslint-disable-next-line @nx/enforce-module-boundaries
+import {
+  connectToMongoDB,
+  disconnectFromMongoDB,
+} from '../../../admin-api/src/infrastructure/database/mongodb-connection';
+// eslint-disable-next-line @nx/enforce-module-boundaries
 import { errorHandler } from '../../../admin-api/src/infrastructure/http/middlewares/error-handler';
 
 /**
@@ -36,9 +41,14 @@ export class TestServer {
   }
 
   /**
-   * Initialize and start the test server
+   * Initialize the Fastify instance (without starting to listen)
+   * Call this before registering routes, then call listen() to start
    */
-  async start(): Promise<void> {
+  async initialize(): Promise<void> {
+    if (this.fastify) {
+      throw new Error('Server already initialized');
+    }
+
     this.fastify = Fastify({
       logger: this.config.enableLogging
         ? {
@@ -92,9 +102,28 @@ export class TestServer {
         environment: 'test',
       };
     });
+  }
+
+  /**
+   * Start listening for requests
+   * Call this after registering all routes
+   */
+  async listen(): Promise<void> {
+    if (!this.fastify) {
+      throw new Error('Server not initialized. Call initialize() first.');
+    }
 
     // Start listening on random port (0 = random available port)
     await this.fastify.listen({ port: 0, host: '127.0.0.1' });
+  }
+
+  /**
+   * Initialize and start the test server in one call
+   * For backwards compatibility - prefer initialize() + listen() for more control
+   */
+  async start(): Promise<void> {
+    await this.initialize();
+    await this.listen();
   }
 
   /**
@@ -105,6 +134,8 @@ export class TestServer {
       await this.fastify.close();
       this.fastify = null;
     }
+    // Disconnect from MongoDB to ensure clean shutdown
+    await disconnectFromMongoDB();
   }
 
   /**
@@ -159,7 +190,7 @@ export class TestServer {
     options?: {
       body?: unknown;
       headers?: Record<string, string>;
-    }
+    },
   ) {
     if (!this.fastify) {
       throw new Error('Server not started');
@@ -182,7 +213,7 @@ export class TestServer {
     options?: {
       body?: unknown;
       headers?: Record<string, string>;
-    }
+    },
   ) {
     if (!this.fastify) {
       throw new Error('Server not started');
@@ -205,7 +236,7 @@ export class TestServer {
     options?: {
       body?: unknown;
       headers?: Record<string, string>;
-    }
+    },
   ) {
     if (!this.fastify) {
       throw new Error('Server not started');
@@ -241,7 +272,7 @@ export class TestServer {
  * Convenience function for single-line setup
  */
 export async function createTestServer(
-  config: TestServerConfig
+  config: TestServerConfig,
 ): Promise<TestServer> {
   const server = new TestServer(config);
   await server.start();

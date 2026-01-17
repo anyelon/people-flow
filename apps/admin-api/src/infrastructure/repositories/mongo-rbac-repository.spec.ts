@@ -1,0 +1,324 @@
+/**
+ * Unit tests for MongoRBACRepository
+ *
+ * Tests MongoDB implementation of RBAC repository.
+ * Following TDD - these tests should FAIL until implementation is complete.
+ */
+
+import { Db, Collection, ObjectId } from 'mongodb';
+import { MongoRBACRepository } from './mongo-rbac-repository';
+
+describe('MongoRBACRepository', () => {
+  let mockDb: jest.Mocked<Db>;
+  let mockCollection: jest.Mocked<Collection>;
+  let repository: MongoRBACRepository;
+
+  beforeEach(() => {
+    // Create mock collection
+    mockCollection = {
+      findOne: jest.fn(),
+      find: jest.fn(),
+      insertOne: jest.fn(),
+      updateOne: jest.fn(),
+      deleteOne: jest.fn(),
+      countDocuments: jest.fn(),
+    } as unknown as jest.Mocked<Collection>;
+
+    // Create mock db
+    mockDb = {
+      collection: jest.fn().mockReturnValue(mockCollection),
+    } as unknown as jest.Mocked<Db>;
+
+    // Create repository instance
+    repository = new MongoRBACRepository(mockDb);
+  });
+
+  describe('findByRoleName', () => {
+    test('returns role when found', async () => {
+      // Arrange: Mock MongoDB document
+      const mockDocument = {
+        _id: new ObjectId(),
+        roleName: 'admin',
+        displayName: 'Administrator',
+        description: 'Full system access',
+        permissions: [
+          {
+            entity: 'users',
+            operations: ['read', 'write', 'list', 'delete'],
+          },
+        ],
+        createdAt: new Date('2026-01-16T00:00:00Z'),
+        updatedAt: new Date('2026-01-16T00:00:00Z'),
+      };
+
+      mockCollection.findOne.mockResolvedValue(mockDocument);
+
+      // Act
+      const result = await repository.findByRoleName('admin');
+
+      // Assert
+      expect(result.success).toBe(true);
+      expect(result.data).toBeDefined();
+      expect(result.data?.roleName).toBe('admin');
+      expect(result.data?.displayName).toBe('Administrator');
+      expect(result.data?.permissions.length).toBe(1);
+      expect(mockCollection.findOne).toHaveBeenCalledWith({
+        roleName: 'admin',
+      });
+    });
+
+    test('returns null when role not found', async () => {
+      // Arrange: Mock no document found
+      mockCollection.findOne.mockResolvedValue(null);
+
+      // Act
+      const result = await repository.findByRoleName('nonexistent');
+
+      // Assert
+      expect(result.success).toBe(true);
+      expect(result.data).toBeNull();
+      expect(mockCollection.findOne).toHaveBeenCalledWith({
+        roleName: 'nonexistent',
+      });
+    });
+
+    test('returns error when MongoDB fails', async () => {
+      // Arrange: Mock MongoDB error
+      mockCollection.findOne.mockRejectedValue(new Error('Connection timeout'));
+
+      // Act
+      const result = await repository.findByRoleName('admin');
+
+      // Assert
+      expect(result.success).toBe(false);
+      expect(result.error).toBeDefined();
+      expect(result.error?.message).toMatch(/connection timeout/i);
+    });
+
+    test('maps MongoDB document to RBACRole entity correctly', async () => {
+      // Arrange: Mock MongoDB document with all fields
+      const mockDocument = {
+        _id: new ObjectId(),
+        roleName: 'user',
+        displayName: 'Regular User',
+        description: 'Standard access',
+        permissions: [
+          {
+            entity: 'profiles',
+            operations: ['read', 'write'],
+            conditions: { ownOnly: true },
+          },
+        ],
+        createdAt: new Date('2026-01-15T00:00:00Z'),
+        updatedAt: new Date('2026-01-16T00:00:00Z'),
+      };
+
+      mockCollection.findOne.mockResolvedValue(mockDocument);
+
+      // Act
+      const result = await repository.findByRoleName('user');
+
+      // Assert
+      expect(result.success).toBe(true);
+      expect(result.data?.roleName).toBe('user');
+      expect(result.data?.displayName).toBe('Regular User');
+      expect(result.data?.description).toBe('Standard access');
+      expect(result.data?.permissions[0].conditions).toEqual({
+        ownOnly: true,
+      });
+      expect(result.data?.createdAt).toEqual(mockDocument.createdAt);
+      expect(result.data?.updatedAt).toEqual(mockDocument.updatedAt);
+    });
+  });
+
+  describe('findAll', () => {
+    test('returns all roles', async () => {
+      // Arrange: Mock multiple roles
+      const mockDocuments = [
+        {
+          _id: new ObjectId(),
+          roleName: 'admin',
+          displayName: 'Administrator',
+          description: 'Full system access',
+          permissions: [],
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        },
+        {
+          _id: new ObjectId(),
+          roleName: 'user',
+          displayName: 'Regular User',
+          description: 'Standard access',
+          permissions: [],
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        },
+      ];
+
+      mockCollection.find.mockReturnValue({
+        toArray: jest.fn().mockResolvedValue(mockDocuments),
+      } as never);
+
+      // Act
+      const result = await repository.findAll();
+
+      // Assert
+      expect(result.success).toBe(true);
+      expect(result.data?.length).toBe(2);
+      expect(result.data?.[0].roleName).toBe('admin');
+      expect(result.data?.[1].roleName).toBe('user');
+    });
+
+    test('returns empty array when no roles exist', async () => {
+      // Arrange: Mock empty result
+      mockCollection.find.mockReturnValue({
+        toArray: jest.fn().mockResolvedValue([]),
+      } as never);
+
+      // Act
+      const result = await repository.findAll();
+
+      // Assert
+      expect(result.success).toBe(true);
+      expect(result.data).toEqual([]);
+    });
+
+    test('returns error when MongoDB fails', async () => {
+      // Arrange: Mock MongoDB error
+      mockCollection.find.mockReturnValue({
+        toArray: jest.fn().mockRejectedValue(new Error('Database error')),
+      } as never);
+
+      // Act
+      const result = await repository.findAll();
+
+      // Assert
+      expect(result.success).toBe(false);
+      expect(result.error).toBeDefined();
+    });
+  });
+
+  describe('exists', () => {
+    test('returns true when role exists', async () => {
+      // Arrange: Mock role exists
+      mockCollection.findOne.mockResolvedValue({
+        _id: new ObjectId(),
+        roleName: 'admin',
+      });
+
+      // Act
+      const result = await repository.exists('admin');
+
+      // Assert
+      expect(result.success).toBe(true);
+      expect(result.data).toBe(true);
+      expect(mockCollection.findOne).toHaveBeenCalledWith({
+        roleName: 'admin',
+      });
+    });
+
+    test('returns false when role does not exist', async () => {
+      // Arrange: Mock role not found
+      mockCollection.findOne.mockResolvedValue(null);
+
+      // Act
+      const result = await repository.exists('nonexistent');
+
+      // Assert
+      expect(result.success).toBe(true);
+      expect(result.data).toBe(false);
+    });
+
+    test('returns error when MongoDB fails', async () => {
+      // Arrange: Mock MongoDB error
+      mockCollection.findOne.mockRejectedValue(new Error('Connection error'));
+
+      // Act
+      const result = await repository.exists('admin');
+
+      // Assert
+      expect(result.success).toBe(false);
+      expect(result.error).toBeDefined();
+    });
+  });
+
+  describe('countUsersWithRole', () => {
+    test('returns user count for role', async () => {
+      // Arrange: Create new repository with properly mocked collections
+      const mockUsersCollection = {
+        countDocuments: jest.fn().mockResolvedValue(42),
+      } as unknown as jest.Mocked<Collection>;
+
+      const mockDb2 = {
+        collection: jest.fn().mockImplementation((name: string) => {
+          if (name === 'users') {
+            return mockUsersCollection;
+          }
+          return mockCollection;
+        }),
+      } as unknown as jest.Mocked<Db>;
+
+      const testRepository = new MongoRBACRepository(mockDb2);
+
+      // Act
+      const result = await testRepository.countUsersWithRole('admin');
+
+      // Assert
+      expect(result.success).toBe(true);
+      expect(result.data).toBe(42);
+      expect(mockUsersCollection.countDocuments).toHaveBeenCalledWith({
+        role: 'admin',
+      });
+    });
+
+    test('returns 0 when no users have the role', async () => {
+      // Arrange: Create new repository with count 0
+      const mockUsersCollection = {
+        countDocuments: jest.fn().mockResolvedValue(0),
+      } as unknown as jest.Mocked<Collection>;
+
+      const mockDb2 = {
+        collection: jest.fn().mockImplementation((name: string) => {
+          if (name === 'users') {
+            return mockUsersCollection;
+          }
+          return mockCollection;
+        }),
+      } as unknown as jest.Mocked<Db>;
+
+      const testRepository = new MongoRBACRepository(mockDb2);
+
+      // Act
+      const result = await testRepository.countUsersWithRole('guest');
+
+      // Assert
+      expect(result.success).toBe(true);
+      expect(result.data).toBe(0);
+    });
+
+    test('returns error when MongoDB fails', async () => {
+      // Arrange: Create new repository with error mock
+      const mockUsersCollection = {
+        countDocuments: jest.fn().mockRejectedValue(new Error('Query error')),
+      } as unknown as jest.Mocked<Collection>;
+
+      const mockDb2 = {
+        collection: jest.fn().mockImplementation((name: string) => {
+          if (name === 'users') {
+            return mockUsersCollection;
+          }
+          return mockCollection;
+        }),
+      } as unknown as jest.Mocked<Db>;
+
+      const testRepository = new MongoRBACRepository(mockDb2);
+
+      // Act
+      const result = await testRepository.countUsersWithRole('admin');
+
+      // Assert
+      expect(result.success).toBe(false);
+      expect(result.error).toBeDefined();
+    });
+  });
+});

@@ -205,36 +205,36 @@ Frontend simply imports them via `@my-workspace/validation`.
 
 ### Application Layer (US4)
 
-- [ ] T081 [P] [US4] Write unit test for RBACService.checkPermission in apps/admin-api/src/application/services/rbac-service.spec.ts
-- [ ] T082 [P] [US4] Implement RBACService.checkPermission in apps/admin-api/src/application/services/rbac-service.ts
-- [ ] T083 [P] [US4] Write unit test for RBACService.getUserPermissions in apps/admin-api/src/application/services/rbac-service.spec.ts
-- [ ] T084 [P] [US4] Implement RBACService.getUserPermissions in apps/admin-api/src/application/services/rbac-service.ts
+- [x] T081 [P] [US4] Write unit test for RBACService.checkPermission in apps/admin-api/src/application/services/rbac-service.spec.ts
+- [x] T082 [P] [US4] Implement RBACService.checkPermission in apps/admin-api/src/application/services/rbac-service.ts
+- [x] T083 [P] [US4] Write unit test for RBACService.getUserPermissions in apps/admin-api/src/application/services/rbac-service.spec.ts
+- [x] T084 [P] [US4] Implement RBACService.getUserPermissions in apps/admin-api/src/application/services/rbac-service.ts
 
 ### Infrastructure Layer (US4)
 
-- [ ] T085 [US4] Write unit test for RBACRepository.findRoleByName in apps/admin-api/src/infrastructure/database/rbac-repository.spec.ts
-- [ ] T086 [US4] Implement RBACRepository.findRoleByName in apps/admin-api/src/infrastructure/database/rbac-repository.ts
-- [ ] T087 [US4] Complete auth-middleware implementation (validate session cookie) in apps/admin-api/src/infrastructure/http/middlewares/auth-middleware.ts
-- [ ] T088 [US4] Complete rbac-middleware implementation (check permissions) in apps/admin-api/src/infrastructure/http/middlewares/rbac-middleware.ts
+- [x] T085 [US4] Write unit test for RBACRepository.findRoleByName in apps/admin-api/src/infrastructure/repositories/mongo-rbac-repository.spec.ts
+- [x] T086 [US4] Implement RBACRepository.findRoleByName in apps/admin-api/src/infrastructure/repositories/mongo-rbac-repository.ts
+- [x] T087 [US4] Complete auth-middleware implementation (validate session cookie) in apps/admin-api/src/infrastructure/http/middlewares/auth-middleware.ts
+- [x] T088 [US4] Complete rbac-middleware implementation (check permissions) in apps/admin-api/src/infrastructure/http/middlewares/rbac-middleware.ts
 
 ### Frontend (US4)
 
-- [ ] T089 [P] [US4] Create auth layout for admin app in apps/admin/src/app/layout.tsx
-- [ ] T090 [P] [US4] Implement session validation client-side in apps/admin/src/lib/auth/session-validator.ts
-- [ ] T091 [P] [US4] Create protected route wrapper component in apps/admin/src/components/ProtectedRoute.tsx
-- [ ] T092 [P] [US4] Create admin dashboard page in apps/admin/src/app/dashboard/page.tsx
+- [ ] T089 [P] [US4] Create auth layout for admin app in apps/admin/src/app/layout.tsx (Deferred - frontend integration pending)
+- [ ] T090 [P] [US4] Implement session validation client-side in apps/admin/src/lib/auth/session-validator.ts (Deferred - frontend integration pending)
+- [ ] T091 [P] [US4] Create protected route wrapper component in apps/admin/src/components/ProtectedRoute.tsx (Deferred - frontend integration pending)
+- [ ] T092 [P] [US4] Create admin dashboard page in apps/admin/src/app/dashboard/page.tsx (Deferred - frontend integration pending)
 
 ### Component Tests (US4)
 
-- [ ] T093 [US4] Write component test for unauthenticated access (401) in apps/admin-api-component-tests/src/tests/auth.component.spec.ts
-- [ ] T094 [US4] Write component test for unauthorized role access (403) in apps/admin-api-component-tests/src/tests/rbac.component.spec.ts
-- [ ] T095 [US4] Write component test for admin role access (200) in apps/admin-api-component-tests/src/tests/rbac.component.spec.ts
+- [x] T093 [US4] Write component test for unauthenticated access (401) in apps/admin-api-component-tests/src/tests/us4-protected-routes.component.spec.ts
+- [x] T094 [US4] Write component test for unauthorized role access (403) in apps/admin-api-component-tests/src/tests/us4-protected-routes.component.spec.ts
+- [x] T095 [US4] Write component test for admin role access (200) in apps/admin-api-component-tests/src/tests/us4-protected-routes.component.spec.ts
 
 ### E2E Tests (US4)
 
-- [ ] T096 [US4] Create admin dashboard page model in apps/admin-e2e/src/page-models/dashboard-page-model.ts
-- [ ] T097 [US4] Write E2E test for unauthenticated redirect to sign-in in apps/admin-e2e/src/auth/protected-routes.spec.ts
-- [ ] T098 [US4] Write E2E test for admin role accessing dashboard in apps/admin-e2e/src/auth/protected-routes.spec.ts
+- [ ] T096 [US4] Create admin dashboard page model in apps/admin-e2e/src/page-models/dashboard-page-model.ts (Deferred - dashboard page pending)
+- [x] T097 [US4] Write E2E test for unauthenticated redirect to sign-in in apps/admin-e2e/src/us4-protected-routes.e2e-spec.ts
+- [x] T098 [US4] Write E2E test for admin role accessing dashboard in apps/admin-e2e/src/us4-protected-routes.e2e-spec.ts
 
 **Checkpoint**: Admin pages protected with authentication and RBAC
 

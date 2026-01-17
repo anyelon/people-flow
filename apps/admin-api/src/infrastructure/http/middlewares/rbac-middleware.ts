@@ -1,7 +1,24 @@
 import { FastifyReply } from 'fastify';
 import { AuthenticatedRequest } from './auth-middleware';
-import { UnauthorizedError } from './error-handler';
+import { UnauthorizedError, ForbiddenError } from './error-handler';
 import { Operation } from '../../../domain/entities/rbac-role.entity';
+
+// Note: These will be injected via dependency injection in the route registration
+// For now, we'll use a module-level reference that gets set during app initialization
+let getUserRepository: (() => unknown) | null = null;
+let getRBACRepository: (() => unknown) | null = null;
+
+/**
+ * Set repository accessors for RBAC middleware
+ * Called during app initialization to inject dependencies
+ */
+export function setRBACDependencies(deps: {
+  getUserRepository: () => unknown;
+  getRBACRepository: () => unknown;
+}): void {
+  getUserRepository = deps.getUserRepository;
+  getRBACRepository = deps.getRBACRepository;
+}
 
 /**
  * RBAC middleware factory
@@ -17,76 +34,94 @@ import { Operation } from '../../../domain/entities/rbac-role.entity';
  * @returns Fastify preHandler function
  */
 export function rbacMiddleware(entity: string, operation: Operation) {
-  return async (
-    request: AuthenticatedRequest,
-    _reply: FastifyReply
-  ): Promise<void> => {
+  return async (request: AuthenticatedRequest): Promise<void> => {
     // Ensure user is authenticated
     if (!request.user) {
       throw new UnauthorizedError('User must be authenticated');
     }
 
-    // TODO: Implement actual RBAC check
-    // This is a skeleton implementation that will be completed in Phase 3-4
-    //
-    // Steps to implement:
-    // 1. Get user profile from MongoDB using request.user.firebaseUID
-    // 2. Get user's role from profile
-    // 3. Get role permissions from rbac_roles collection
-    // 4. Check if role has permission for (entity, operation)
-    // 5. If conditions exist, evaluate them (e.g., ownProfile: true)
-    // 6. Throw ForbiddenError if permission denied
-    //
-    // Example implementation:
-    /*
-    const userRepository = getUserRepository();
-    const rbacRepository = getRBACRepository();
-
-    const userResult = await userRepository.findByFirebaseUID(
-      request.user.firebaseUID
-    );
-
-    if (!userResult.success || !userResult.data) {
-      throw new ForbiddenError('User profile not found');
+    // Check if repositories are available
+    if (!getUserRepository || !getRBACRepository) {
+      request.log.error('RBAC repositories not initialized');
+      throw new ForbiddenError('Authorization service unavailable');
     }
 
-    const roleResult = await rbacRepository.findByRoleName(
-      userResult.data.role
-    );
+    try {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const userRepository = getUserRepository() as any;
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const rbacRepository = getRBACRepository() as any;
 
-    if (!roleResult.success || !roleResult.data) {
-      throw new ForbiddenError('Role not found');
-    }
+      // Get user profile from MongoDB
+      const userResult = await userRepository.findByFirebaseUID(
+        request.user.firebaseUID,
+      );
 
-    const hasPermission = roleResult.data.hasPermission(entity, operation);
+      if (!userResult.success || !userResult.data) {
+        request.log.warn(
+          { userId: request.user.firebaseUID },
+          'User profile not found for RBAC check',
+        );
+        throw new ForbiddenError('User profile not found');
+      }
 
-    if (!hasPermission) {
-      request.log.warn(
+      const userRole = userResult.data.role;
+
+      // Get role permissions from rbac_roles collection
+      const roleResult = await rbacRepository.findByRoleName(userRole);
+
+      if (!roleResult.success || !roleResult.data) {
+        request.log.warn(
+          { userId: request.user.firebaseUID, role: userRole },
+          'Role not found for RBAC check',
+        );
+        throw new ForbiddenError('Role configuration not found');
+      }
+
+      // Check if role has permission for (entity, operation)
+      const hasPermission = roleResult.data.hasPermission(entity, operation);
+
+      if (!hasPermission) {
+        request.log.warn(
+          {
+            userId: request.user.firebaseUID,
+            role: userRole,
+            entity,
+            operation,
+          },
+          'Permission denied',
+        );
+        throw new ForbiddenError(
+          `You do not have permission to ${operation} ${entity}`,
+        );
+      }
+
+      // Permission granted - log for audit
+      request.log.info(
         {
           userId: request.user.firebaseUID,
-          role: userResult.data.role,
+          role: userRole,
           entity,
           operation,
         },
-        'Permission denied'
+        'Permission granted',
       );
-      throw new ForbiddenError(
-        `You do not have permission to ${operation} ${entity}`
+    } catch (error) {
+      // Re-throw known errors
+      if (
+        error instanceof UnauthorizedError ||
+        error instanceof ForbiddenError
+      ) {
+        throw error;
+      }
+
+      // Log unexpected errors
+      request.log.error(
+        { error, requestId: request.id },
+        'RBAC middleware error',
       );
+      throw new ForbiddenError('Authorization check failed');
     }
-    */
-
-    // Temporary: Log RBAC check for development
-    request.log.info(
-      {
-        userId: request.user.firebaseUID,
-        entity,
-        operation,
-      },
-      'RBAC check (skeleton - not enforced yet)'
-    );
-
-    // Allow all authenticated users (temporary until repositories are implemented)
   };
 }
 
@@ -101,24 +136,62 @@ export function rbacMiddleware(entity: string, operation: Operation) {
  */
 export async function adminOnlyMiddleware(
   request: AuthenticatedRequest,
-  _reply: FastifyReply
 ): Promise<void> {
   if (!request.user) {
     throw new UnauthorizedError('User must be authenticated');
   }
 
-  // TODO: Implement actual admin check
-  // This is a skeleton that will be completed in Phase 3-4
-  //
-  // Steps:
-  // 1. Get user profile
-  // 2. Check if user.role === 'admin'
-  // 3. Throw ForbiddenError if not admin
+  // Check if repositories are available
+  if (!getUserRepository) {
+    request.log.error('User repository not initialized');
+    throw new ForbiddenError('Authorization service unavailable');
+  }
 
-  request.log.info(
-    { userId: request.user.firebaseUID },
-    'Admin check (skeleton - not enforced yet)'
-  );
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const userRepository = getUserRepository() as any;
 
-  // Temporary: Allow all authenticated users
+    // Get user profile
+    const userResult = await userRepository.findByFirebaseUID(
+      request.user.firebaseUID,
+    );
+
+    if (!userResult.success || !userResult.data) {
+      request.log.warn(
+        { userId: request.user.firebaseUID },
+        'User profile not found for admin check',
+      );
+      throw new ForbiddenError('User profile not found');
+    }
+
+    // Check if user has admin role
+    if (userResult.data.role !== 'admin') {
+      request.log.warn(
+        {
+          userId: request.user.firebaseUID,
+          role: userResult.data.role,
+        },
+        'Admin access denied',
+      );
+      throw new ForbiddenError('Admin access required');
+    }
+
+    // Admin check passed - log for audit
+    request.log.info(
+      { userId: request.user.firebaseUID },
+      'Admin access granted',
+    );
+  } catch (error) {
+    // Re-throw known errors
+    if (error instanceof UnauthorizedError || error instanceof ForbiddenError) {
+      throw error;
+    }
+
+    // Log unexpected errors
+    request.log.error(
+      { error, requestId: request.id },
+      'Admin check middleware error',
+    );
+    throw new ForbiddenError('Admin check failed');
+  }
 }

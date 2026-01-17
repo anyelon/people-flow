@@ -1,54 +1,66 @@
 /**
- * MongoDB helper for managing MongoDB testcontainers
- * Provides utilities for starting/stopping MongoDB containers and managing test databases
+ * MongoDB helper for managing MongoDB test connections
+ * Connects to MongoDB instance started via docker-compose
  */
 
 import { MongoClient, Db, Document, WithId } from 'mongodb';
-import { MongoDBContainer, StartedMongoDBContainer } from '@testcontainers/mongodb';
-import { generateTestDatabaseName, waitFor, retryWithBackoff } from './docker-helper';
+import {
+  generateTestDatabaseName,
+  waitFor,
+  retryWithBackoff,
+} from './docker-helper';
 
 /**
- * MongoDB test container manager
- * Handles lifecycle of MongoDB container for component tests
+ * MongoDB test connection manager
+ * Connects to MongoDB running in docker-compose
  */
 export class MongoDBTestContainer {
-  private container: StartedMongoDBContainer | null = null;
   private client: MongoClient | null = null;
   private db: Db | null = null;
   private databaseName: string;
+  private readonly host: string;
+  private readonly port: number;
 
-  constructor(databaseName?: string) {
-    this.databaseName = databaseName || generateTestDatabaseName('test_admin_api');
+  constructor(databaseName?: string, host = 'localhost', port = 27018) {
+    this.databaseName =
+      databaseName || generateTestDatabaseName('test_admin_api');
+    this.host = host;
+    this.port = port;
   }
 
   /**
-   * Start MongoDB container and connect client
+   * Connect to MongoDB instance (started via docker-compose)
    */
   async start(): Promise<void> {
-    // Start MongoDB container
-    this.container = await new MongoDBContainer('mongo:7.0')
-      .withExposedPorts(27017)
-      .start();
+    const connectionString = `mongodb://${this.host}:${this.port}/${this.databaseName}?directConnection=true`;
 
-    const connectionString = this.container.getConnectionString();
+    console.log(`[MongoDB] Connecting to ${connectionString}...`);
 
     // Connect MongoDB client with retry
     this.client = await retryWithBackoff(
       async () => {
         const client = new MongoClient(connectionString);
         await client.connect();
+        await client.db('admin').command({ ping: 1 }); // Verify connection works
         return client;
       },
-      3,
-      1000
+      10, // Many retries since docker-compose services need time to start
+      2000, // 2s initial delay, doubles with each retry
     );
+
+    console.log('[MongoDB] Successfully connected');
 
     // Get database reference
     this.db = this.client.db(this.databaseName);
 
     // Wait for MongoDB to be ready
+    if (!this.db) {
+      throw new Error('Database not initialized');
+    }
+
     await waitFor(async () => {
       try {
+        // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
         await this.db!.admin().ping();
         return true;
       } catch {
@@ -58,17 +70,13 @@ export class MongoDBTestContainer {
   }
 
   /**
-   * Stop MongoDB container and close connections
+   * Close MongoDB connection
+   * Note: Container lifecycle is managed by docker-compose
    */
   async stop(): Promise<void> {
     if (this.client) {
       await this.client.close();
       this.client = null;
-    }
-
-    if (this.container) {
-      await this.container.stop();
-      this.container = null;
     }
 
     this.db = null;
@@ -78,10 +86,7 @@ export class MongoDBTestContainer {
    * Get MongoDB connection URI
    */
   getConnectionString(): string {
-    if (!this.container) {
-      throw new Error('Container not started');
-    }
-    return this.container.getConnectionString();
+    return `mongodb://${this.host}:${this.port}/${this.databaseName}?directConnection=true`;
   }
 
   /**
@@ -145,7 +150,7 @@ export class MongoDBTestContainer {
    */
   async createCollection(
     name: string,
-    schema: Record<string, unknown>
+    schema: Record<string, unknown>,
   ): Promise<void> {
     if (!this.db) {
       throw new Error('Database not initialized');
@@ -162,7 +167,7 @@ export class MongoDBTestContainer {
    */
   async insertTestData<T extends Record<string, unknown>>(
     collectionName: string,
-    documents: T[]
+    documents: T[],
   ): Promise<T[]> {
     if (!this.db) {
       throw new Error('Database not initialized');
@@ -180,7 +185,9 @@ export class MongoDBTestContainer {
   /**
    * Find all documents in a collection
    */
-  async findAll<T extends Document>(collectionName: string): Promise<WithId<T>[]> {
+  async findAll<T extends Document>(
+    collectionName: string,
+  ): Promise<WithId<T>[]> {
     if (!this.db) {
       throw new Error('Database not initialized');
     }
@@ -193,7 +200,7 @@ export class MongoDBTestContainer {
    */
   async countDocuments(
     collectionName: string,
-    filter: Record<string, unknown> = {}
+    filter: Record<string, unknown> = {},
   ): Promise<number> {
     if (!this.db) {
       throw new Error('Database not initialized');
@@ -208,7 +215,7 @@ export class MongoDBTestContainer {
  * Convenience function for single-line setup
  */
 export async function createMongoDBTestContainer(
-  databaseName?: string
+  databaseName?: string,
 ): Promise<MongoDBTestContainer> {
   const container = new MongoDBTestContainer(databaseName);
   await container.start();
