@@ -28,23 +28,14 @@ export default defineConfig({
     /* Navigation timeout for page.goto, page.waitForNavigation */
     navigationTimeout: 15000,
   },
-  /* Run your local dev servers before starting the tests */
-  webServer: [
-    {
-      command: 'npx nx run @my-workspace/web:dev',
-      url: 'http://localhost:3000',
-      reuseExistingServer: !process.env.CI,
-      cwd: workspaceRoot,
-      timeout: 120000,
-    },
-    {
-      command: 'npx nx run @my-workspace/admin-api:dev',
-      url: 'http://localhost:3002/health',
-      reuseExistingServer: !process.env.CI,
-      cwd: workspaceRoot,
-      timeout: 120000,
-    },
-  ],
+  /* Run your local dev server before starting the tests */
+  webServer: {
+    command: 'npx nx run @my-workspace/web:dev',
+    url: 'http://localhost:3000',
+    reuseExistingServer: !process.env.CI,
+    cwd: workspaceRoot,
+    timeout: 120000,
+  },
   /* Only run chromium for faster test execution */
   projects: [
     {
