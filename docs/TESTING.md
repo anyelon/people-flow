@@ -850,43 +850,71 @@ npx nx affected --target=test --exclude=admin-api-component-tests,admin-e2e,web-
 name: Test
 
 on:
-  push:
-    branches: ['**']
   pull_request:
     branches: [main]
+  push:
+    branches-ignore:
+      - main
 
 jobs:
-  test:
+  unit-tests:
+    name: Unit Tests
     runs-on: ubuntu-latest
-
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
+      - uses: actions/setup-node@v4
         with:
           node-version: 20
+          cache: npm
+      - run: npm ci
+      - uses: nrwl/nx-set-shas@v4
+      - run: npx nx affected -t test --parallel=3 --exclude=admin-api-component-tests,admin-e2e,web-e2e
 
-      - name: Install dependencies
-        run: npm ci
+  component-tests:
+    name: Component Tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - uses: nrwl/nx-set-shas@v4
+      - run: npx nx affected -t test --projects=admin-api-component-tests
 
-      # Unit tests
-      - name: Run unit tests
-        run: npx nx affected -t test --parallel=3 --exclude=admin-api-component-tests,admin-e2e,web-e2e
-
-      # Component tests (Docker included in GitHub Actions runner)
-      - name: Run component tests
-        run: npx nx test admin-api-component-tests
-
-      # E2E tests
-      - name: Install Playwright browsers
-        run: npx playwright install --with-deps chromium
-
-      - name: Run E2E tests
-        run: npx nx affected -t e2e-ci --parallel=1
+  e2e-tests:
+    name: E2E Tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - uses: nrwl/nx-set-shas@v4
+      - run: npx playwright install --with-deps chromium
+      - run: npx nx affected -t e2e-ci --parallel=1
 ```
+
+**Job structure:**
+
+- **3 parallel jobs** - Unit tests, Component tests, E2E tests run simultaneously
+- **Independent execution** - Each job has its own runner and can fail independently
+- **Better visibility** - See status of each test type separately in GitHub UI
+
+**Trigger strategy:**
+
+- ✅ Runs on pull requests to main (tests changes before merge)
+- ✅ Runs on pushes to feature branches (continuous validation)
+- ❌ Does NOT run on push to main after PR merge (avoids duplicate testing)
 
 ### Test Execution Summary
 

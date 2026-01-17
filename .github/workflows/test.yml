@@ -1,15 +1,16 @@
 name: Test
 
 on:
-  push:
-    branches:
-      - '**'
   pull_request:
     branches:
       - main
+  push:
+    branches-ignore:
+      - main
 
 jobs:
-  test:
+  unit-tests:
+    name: Unit Tests
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -31,35 +32,66 @@ jobs:
         run: npm ci
 
       - name: Derive appropriate SHAs for base and head for 'nx affected' commands
-        if: github.ref != 'refs/heads/main'
         uses: nrwl/nx-set-shas@v4
 
-      # Unit tests only (excluding component and E2E tests)
-      - name: Run all unit tests (main branch)
-        if: github.ref == 'refs/heads/main'
-        run: npx nx run-many -t test --all --parallel=3 --configuration=ci --exclude=admin-api-component-tests,admin-e2e,web-e2e
-
-      - name: Run unit tests for affected projects (PRs and other branches)
-        if: github.ref != 'refs/heads/main'
+      - name: Run unit tests for affected projects
         run: npx nx affected -t test --parallel=3 --configuration=ci --exclude=admin-api-component-tests,admin-e2e,web-e2e
 
-      # Component tests (require Docker for testcontainers)
-      - name: Run all component tests (main branch)
-        if: github.ref == 'refs/heads/main'
-        run: npx nx test admin-api-component-tests --configuration=ci
+  component-tests:
+    name: Component Tests
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
 
-      - name: Run component tests for affected projects (PRs and other branches)
-        if: github.ref != 'refs/heads/main' && github.event_name == 'pull_request'
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Derive appropriate SHAs for base and head for 'nx affected' commands
+        uses: nrwl/nx-set-shas@v4
+
+      - name: Run component tests for affected projects
         run: npx nx affected -t test --parallel=1 --configuration=ci --projects=admin-api-component-tests
 
-      # E2E tests
+  e2e-tests:
+    name: E2E Tests
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Derive appropriate SHAs for base and head for 'nx affected' commands
+        uses: nrwl/nx-set-shas@v4
+
       - name: Install Playwright browsers
         run: npx playwright install --with-deps chromium
 
-      - name: Run all E2E tests (main branch)
-        if: github.ref == 'refs/heads/main'
-        run: npx nx run-many -t e2e-ci --all --parallel=1
-
-      - name: Run E2E tests for affected projects (PRs and other branches)
-        if: github.ref != 'refs/heads/main'
+      - name: Run E2E tests for affected projects
         run: npx nx affected -t e2e-ci --parallel=1

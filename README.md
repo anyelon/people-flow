@@ -254,11 +254,23 @@ npm test
 - ✅ Linting, TypeScript checking, secret detection
 - ❌ Component and E2E tests excluded (run in CI/CD)
 
-**CI/CD pipeline runs:**
+**CI/CD pipeline (3 parallel jobs):**
 
-- ✅ Unit tests (all projects)
-- ✅ Component tests (with Docker)
-- ✅ E2E tests (with Playwright)
+- ✅ **Unit Tests** - Fast, affected projects only
+- ✅ **Component Tests** - Infrastructure integration with Docker
+- ✅ **E2E Tests** - Full user journeys with Playwright
+
+**When CI/CD runs:**
+
+- ✅ On pull requests to main (tests changes before merge)
+- ✅ On pushes to feature branches (continuous validation)
+- ❌ NOT on push to main after PR merge (avoids duplicate runs)
+
+**Benefits of separate jobs:**
+
+- Run in parallel for faster feedback
+- Independent pass/fail status for each test type
+- Clear visibility in GitHub Actions UI
 
 See [docs/TESTING.md](docs/TESTING.md) for detailed testing documentation.
 
