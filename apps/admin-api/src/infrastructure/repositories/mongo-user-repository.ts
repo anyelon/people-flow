@@ -66,13 +66,17 @@ export class MongoUserRepository implements UserRepository {
 
   /**
    * Find user by Firebase UID
+   * Uses projection to exclude unused _id field
    *
    * @param firebaseUID - Firebase Authentication UID
    * @returns User or null if not found
    */
   async findByFirebaseUID(firebaseUID: string): Promise<Result<User | null>> {
     try {
-      const document = await this.collection.findOne({ firebaseUID });
+      const document = await this.collection.findOne(
+        { firebaseUID },
+        { projection: { _id: 0 } },
+      );
 
       if (!document) {
         return {
@@ -104,13 +108,17 @@ export class MongoUserRepository implements UserRepository {
 
   /**
    * Find user by email address
+   * Uses projection to exclude unused _id field
    *
    * @param email - User email address
    * @returns User or null if not found
    */
   async findByEmail(email: string): Promise<Result<User | null>> {
     try {
-      const document = await this.collection.findOne({ email });
+      const document = await this.collection.findOne(
+        { email },
+        { projection: { _id: 0 } },
+      );
 
       if (!document) {
         return {
@@ -152,7 +160,7 @@ export class MongoUserRepository implements UserRepository {
 
       await this.collection.updateOne(
         { firebaseUID: user.firebaseUID },
-        { $set: document }
+        { $set: document },
       );
 
       return {
@@ -176,7 +184,7 @@ export class MongoUserRepository implements UserRepository {
    */
   async findAll(
     filter?: UserFilter,
-    pagination?: PaginationOptions
+    pagination?: PaginationOptions,
   ): Promise<Result<PaginatedResult<User>>> {
     try {
       const query: Record<string, unknown> = {};
@@ -202,7 +210,11 @@ export class MongoUserRepository implements UserRepository {
       const skip = (page - 1) * limit;
 
       const [documents, total] = await Promise.all([
-        this.collection.find(query).skip(skip).limit(limit).toArray(),
+        this.collection
+          .find(query, { projection: { _id: 0 } })
+          .skip(skip)
+          .limit(limit)
+          .toArray(),
         this.collection.countDocuments(query),
       ]);
 

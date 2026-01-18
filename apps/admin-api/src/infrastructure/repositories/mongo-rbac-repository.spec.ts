@@ -63,9 +63,10 @@ describe('MongoRBACRepository', () => {
       expect(result.data?.roleName).toBe('admin');
       expect(result.data?.displayName).toBe('Administrator');
       expect(result.data?.permissions.length).toBe(1);
-      expect(mockCollection.findOne).toHaveBeenCalledWith({
-        roleName: 'admin',
-      });
+      expect(mockCollection.findOne).toHaveBeenCalledWith(
+        { roleName: 'admin' },
+        { projection: { _id: 0 } },
+      );
     });
 
     test('returns null when role not found', async () => {
@@ -78,9 +79,10 @@ describe('MongoRBACRepository', () => {
       // Assert
       expect(result.success).toBe(true);
       expect(result.data).toBeNull();
-      expect(mockCollection.findOne).toHaveBeenCalledWith({
-        roleName: 'nonexistent',
-      });
+      expect(mockCollection.findOne).toHaveBeenCalledWith(
+        { roleName: 'nonexistent' },
+        { projection: { _id: 0 } },
+      );
     });
 
     test('returns error when MongoDB fails', async () => {
@@ -167,6 +169,10 @@ describe('MongoRBACRepository', () => {
       expect(result.success).toBe(true);
       expect(result.data?.length).toBe(2);
       expect(result.data?.[0].roleName).toBe('admin');
+      expect(mockCollection.find).toHaveBeenCalledWith(
+        {},
+        { projection: { _id: 0 } },
+      );
       expect(result.data?.[1].roleName).toBe('user');
     });
 
@@ -201,11 +207,8 @@ describe('MongoRBACRepository', () => {
 
   describe('exists', () => {
     test('returns true when role exists', async () => {
-      // Arrange: Mock role exists
-      mockCollection.findOne.mockResolvedValue({
-        _id: new ObjectId(),
-        roleName: 'admin',
-      });
+      // Arrange: Mock role exists (countDocuments returns 1)
+      mockCollection.countDocuments.mockResolvedValue(1);
 
       // Act
       const result = await repository.exists('admin');
@@ -213,14 +216,14 @@ describe('MongoRBACRepository', () => {
       // Assert
       expect(result.success).toBe(true);
       expect(result.data).toBe(true);
-      expect(mockCollection.findOne).toHaveBeenCalledWith({
+      expect(mockCollection.countDocuments).toHaveBeenCalledWith({
         roleName: 'admin',
       });
     });
 
     test('returns false when role does not exist', async () => {
-      // Arrange: Mock role not found
-      mockCollection.findOne.mockResolvedValue(null);
+      // Arrange: Mock role not found (countDocuments returns 0)
+      mockCollection.countDocuments.mockResolvedValue(0);
 
       // Act
       const result = await repository.exists('nonexistent');
@@ -228,11 +231,16 @@ describe('MongoRBACRepository', () => {
       // Assert
       expect(result.success).toBe(true);
       expect(result.data).toBe(false);
+      expect(mockCollection.countDocuments).toHaveBeenCalledWith({
+        roleName: 'nonexistent',
+      });
     });
 
     test('returns error when MongoDB fails', async () => {
       // Arrange: Mock MongoDB error
-      mockCollection.findOne.mockRejectedValue(new Error('Connection error'));
+      mockCollection.countDocuments.mockRejectedValue(
+        new Error('Connection error'),
+      );
 
       // Act
       const result = await repository.exists('admin');
