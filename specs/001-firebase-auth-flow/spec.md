@@ -38,7 +38,7 @@
 
 - Q: Where should validation schemas be located in the monorepo structure? → A: **NON-NEGOTIABLE**: All validation schemas MUST be in shared libraries under `libs/` directory (e.g., `libs/validation/` or `libs/schemas/`), never in individual app folders (`apps/web/src/lib/`, `apps/admin-api/src/domain/`, etc.). This ensures reusability across all apps from day one, even if only one app uses them initially. Apps import validation schemas from shared libs. This architectural principle applies to all reusable code including validation, utilities, types, and domain logic.
 
-## User Scenarios & Testing *(mandatory)*
+## User Scenarios & Testing _(mandatory)_
 
 ### User Story 1 - New User Registration (Priority: P1)
 
@@ -170,13 +170,21 @@ System administrators with 'admin' role can manage the RBAC permission system th
 
 **Acceptance Scenarios**:
 
-1. **Given** an authenticated admin user, **When** they navigate to the RBAC management module via the admin left navigation, **Then** they see an intuitive visual interface displaying the roles-permissions matrix showing all roles (admin, user, guest) and their assigned permissions per entity (users, profiles, jobs, people, etc.) with permission types (read, write, list, delete).
+1. **Given** an authenticated admin user views the admin application left navigation menu, **When** they look at the available menu items, **Then** they see an "RBAC Management" menu item with an appropriate icon (shield or lock icon) clearly visible among other admin options.
 
-2. **Given** an admin viewing the RBAC matrix, **When** they modify permissions for a role (e.g., grant 'user' role write permission on jobs entity), **Then** the changes are validated, persisted to MongoDB in the role configuration, and immediately affect authorization checks for all users with that role.
+2. **Given** an authenticated admin user, **When** they click the "RBAC Management" menu item in the left navigation, **Then** they are navigated to the RBAC management page (/rbac route) and see an intuitive visual interface displaying the roles-permissions matrix.
 
-3. **Given** an admin attempts to modify RBAC permissions, **When** they try to remove all admin permissions from the last admin role, **Then** the system prevents the change with a warning message to ensure at least one admin user can manage the system.
+3. **Given** an admin viewing the RBAC management page, **When** the page loads, **Then** they see a comprehensive roles-permissions matrix displaying all roles (admin, user, guest) and their assigned permissions per entity (users, profiles, rbac, and future entities like jobs, people) with permission types (read, write, list, delete) in an interactive table format with checkboxes for each permission.
 
-4. **Given** a non-admin authenticated user, **When** they attempt to access the RBAC management module, **Then** they are denied access with HTTP 403 Forbidden status, and the unauthorized attempt is logged to GCP Cloud Logging.
+4. **Given** an admin viewing the RBAC matrix, **When** they modify permissions for a role (e.g., grant 'user' role write permission on profiles entity), **Then** the changes are validated, persisted to MongoDB in the role configuration, the UI provides immediate feedback (success message), and the changes immediately affect authorization checks for all users with that role.
+
+5. **Given** an admin attempts to modify RBAC permissions, **When** they try to remove all admin RBAC permissions from the admin role while being the only admin user in the system, **Then** the system prevents the change with a clear warning message explaining that at least one admin must retain RBAC management permissions to ensure the system can be administered.
+
+6. **Given** a non-admin authenticated user (user or guest role), **When** they attempt to access the RBAC management page directly via URL or see the left navigation menu, **Then** the "RBAC Management" menu item is hidden from their view, and if they attempt direct URL access, they receive an "Access Denied" message with HTTP 403 Forbidden status, and the unauthorized attempt is logged to GCP Cloud Logging.
+
+7. **Given** the system is being set up for the first time with no existing RBAC roles, **When** an admin runs the database seed script or initialization command, **Then** the system creates default RBAC roles (admin with full permissions, user with limited permissions, guest with read-only permissions) in MongoDB, ensuring the RBAC system is ready for immediate use without manual configuration.
+
+8. **Given** an admin wants to create a new RBAC role from scratch, **When** they access the RBAC management interface, **Then** they see a "Create New Role" button that opens a form allowing them to specify role name, display name, description, and select initial permissions from the available entities and operations, with the new role being saved to MongoDB and immediately available for assignment to users.
 
 ---
 
@@ -204,7 +212,7 @@ System administrators with 'admin' role can manage the RBAC permission system th
 
 - **RBAC Role Changes While User Active**: What happens when an admin changes a user's role or role permissions while that user has an active session? System should either require re-authentication for permission changes to take effect, or implement real-time permission validation on each request using current role data from MongoDB.
 
-## Requirements *(mandatory)*
+## Requirements _(mandatory)_
 
 ### Functional Requirements
 
@@ -280,6 +288,22 @@ System administrators with 'admin' role can manage the RBAC permission system th
 
 - **FR-036**: System MUST evaluate RBAC permissions on every protected API request and admin page access, checking if the authenticated user's role has the required permission for the requested operation and entity.
 
+- **FR-036a**: The admin application left navigation menu MUST include an "RBAC Management" menu item (with shield or lock icon) that is visible only to users with 'admin' role and navigates to the RBAC management page at /rbac route when clicked.
+
+- **FR-036b**: The RBAC management page (/rbac) MUST implement conditional rendering that checks the authenticated user's role and displays the permissions management interface only to admin users, while showing an "Access Denied" message to non-admin users.
+
+- **FR-036c**: The RBAC management interface MUST display an interactive roles-permissions matrix table showing all existing roles (rows) and all entity-operation combinations (columns), with checkboxes indicating which permissions are currently assigned to each role.
+
+- **FR-036d**: The roles-permissions matrix MUST support real-time permission toggling where admins can check/uncheck permission checkboxes for any role, with changes tracked as unsaved modifications and a "Save Changes" button that becomes enabled when modifications are present.
+
+- **FR-036e**: System MUST provide a "Create New Role" button on the RBAC management page that opens a modal or form allowing admins to create new RBAC roles by specifying: role name (unique identifier), display name (user-friendly label), description (role purpose), and initial permission selections for entities and operations.
+
+- **FR-036f**: The create new role form MUST validate that the role name is unique (not already in use), follows naming conventions (lowercase, alphanumeric with underscores), and that at least one permission is selected before allowing role creation.
+
+- **FR-036g**: System MUST provide a database seed script or initialization command (e.g., `npm run seed:rbac` or executed on first application start) that creates default RBAC roles in MongoDB: 'admin' role with full permissions across all entities, 'user' role with read/write on own profile and read on other entities, and 'guest' role with read-only permissions across all entities.
+
+- **FR-036h**: The RBAC seed script MUST be idempotent, checking if default roles already exist before attempting to create them, and must not overwrite or modify existing role configurations to preserve any admin customizations made after initial setup.
+
 - **FR-037**: System MUST implement backend API services as a separate Fastify application named "admin-api" within the monorepo (apps/admin-api), isolated from web and admin frontend applications.
 
 - **FR-038**: The admin-api Fastify application MUST handle all RESTful API requests for authentication, user management, profile operations, and RBAC management without containing any frontend code or components.
@@ -334,7 +358,162 @@ System administrators with 'admin' role can manage the RBAC permission system th
 
 - **Component Test Project (admin-api-component-tests)**: Represents the separate testing project for validating admin-api behavior with realistic infrastructure. Named "admin-api-component-tests" and located at apps/admin-api-component-tests in the monorepo. Uses Jest for test execution, Docker/testcontainers for MongoDB container management, Firebase Authentication Emulator for auth testing, test fixtures for seeding data, and comprehensive assertions for validating API request-response cycles. Independent configuration and CI pipeline separate from admin-api, but imports admin-api code for testing. Provides component-level testing (between unit and e2e) with real database validation.
 
-## Success Criteria *(mandatory)*
+## Technical Implementation Guidance
+
+### RBAC Left Navigation Menu Implementation
+
+**Location**: `apps/admin/src/components/navigation/` or equivalent navigation component
+
+**Requirements**:
+
+1. Add "RBAC Management" menu item to the admin left navigation
+2. Use Shield icon (from lucide-react or shadcn/ui icon set)
+3. Implement conditional rendering based on user role (visible only to 'admin' role)
+4. Navigate to `/rbac` route when clicked
+
+**Implementation Pattern**:
+
+```typescript
+// Fetch user profile to check role
+const { user } = await getProfile(); // or use React context
+
+// Conditional menu item rendering
+{user?.role === 'admin' && (
+  <NavItem
+    href="/rbac"
+    icon={<Shield />}
+    label="RBAC Management"
+  />
+)}
+```
+
+### RBAC Management Page Structure
+
+**Location**: `apps/admin/src/app/rbac/page.tsx`
+
+**Components to Build**:
+
+1. **Main RBAC Page Component** (`/rbac/page.tsx`)
+   - Server-side or client-side component with role check
+   - Fetch current user profile and verify admin role
+   - If not admin: Display "Access Denied" message
+   - If admin: Render PermissionsMatrix component and CreateRoleButton
+
+2. **PermissionsMatrix Component** (`/rbac/components/PermissionsMatrix/`)
+   - Fetch all roles and their permissions from API
+   - Display interactive table/matrix:
+     - Rows: Role names (admin, user, guest, custom roles)
+     - Columns: Entity-operation combinations (users:read, users:write, profiles:read, etc.)
+     - Cells: Checkboxes for each permission
+   - Track unsaved changes in component state
+   - "Save Changes" button (disabled when no changes)
+   - Handle permission toggle with admin protection validation
+   - Display success/error messages after save
+
+3. **CreateRoleForm Component** (`/rbac/components/CreateRoleForm/`)
+   - Modal or inline form triggered by "Create New Role" button
+   - Form fields:
+     - Role Name (unique, lowercase, alphanumeric with underscores)
+     - Display Name (user-friendly label)
+     - Description (role purpose)
+     - Initial Permissions (checkbox grid for entities × operations)
+   - Validation:
+     - Role name uniqueness check via API
+     - At least one permission must be selected
+     - Proper naming convention (no spaces, special chars except underscore)
+   - Submit creates new role in MongoDB via API
+   - Close modal and refresh PermissionsMatrix on success
+
+### RBAC Seed Script Implementation
+
+**Location**: `scripts/seed-rbac.ts` or `apps/admin-api/src/scripts/seed-rbac.ts`
+
+**Purpose**: Create default RBAC roles on first setup
+
+**Requirements**:
+
+1. Check if roles already exist (idempotent)
+2. Create three default roles if missing:
+   - **admin**: Full permissions (read, write, list, delete) on all entities (users, profiles, rbac)
+   - **user**: Read/write on own profile (profiles:read, profiles:write), read on other entities (users:read, users:list)
+   - **guest**: Read-only permissions (profiles:read, users:read)
+3. Insert roles into MongoDB `rbac_roles` collection
+4. Log success/failure
+
+**Execution**:
+
+```bash
+# Manual execution
+npm run seed:rbac
+
+# Or auto-execute on first app start (check in main.ts)
+if (!(await roleExists('admin'))) {
+  await seedDefaultRoles();
+}
+```
+
+**MongoDB Schema for RBAC Roles**:
+
+```typescript
+interface RBACRole {
+  roleName: string; // 'admin', 'user', 'guest'
+  displayName: string; // 'Administrator', 'User', 'Guest'
+  description: string; // Role purpose
+  permissions: Array<{
+    entity: string; // 'users', 'profiles', 'rbac'
+    operations: string[]; // ['read', 'write', 'list', 'delete']
+  }>;
+  createdAt: Date;
+  updatedAt: Date;
+}
+```
+
+### API Endpoints for RBAC Management
+
+**Backend Routes** (already implemented in Phase 8):
+
+- `GET /api/rbac/roles` - List all roles with permissions
+- `GET /api/rbac/roles/:roleName` - Get specific role
+- `PATCH /api/rbac/roles/:roleName` - Update role permissions
+- `POST /api/rbac/roles` - Create new role (to be implemented if not present)
+
+**Frontend API Client** (already implemented):
+
+- Location: `apps/admin/src/lib/api-client/rbac-client.ts`
+- Functions: `getRoles()`, `getRole(roleName)`, `updateRole(roleName, updates)`, `createRole(roleData)` (if implementing)
+
+### UI Component Library
+
+**Recommended shadcn/ui Components**:
+
+- `Table` - For permissions matrix
+- `Checkbox` - For permission toggles
+- `Button` - For "Save Changes", "Create New Role"
+- `Dialog` or `Sheet` - For create role modal/form
+- `Form` + `Input` - For role creation form
+- `Alert` - For success/error messages
+- `Badge` - For role labels/status indicators
+- `Card` - For wrapping the permissions matrix
+
+### Testing Requirements
+
+**E2E Tests** (already implemented in Phase 8):
+
+- Navigate to RBAC page as admin
+- Verify permissions matrix displays
+- Toggle permission and save
+- Verify persistence after page reload
+- Access denied for non-admin users
+
+**Additional Tests Needed for Create Role Feature**:
+
+- Open create role form
+- Fill valid role data
+- Submit and verify new role appears in matrix
+- Validate uniqueness constraint (duplicate role name rejected)
+- Validate naming convention enforcement
+
+## Success Criteria _(mandatory)_
 
 ### Measurable Outcomes
 
@@ -385,3 +564,15 @@ System administrators with 'admin' role can manage the RBAC permission system th
 - **SC-023**: Component tests successfully detect database-related bugs that would be missed by unit tests with mocks, measured by catching at least 95% of issues related to queries, indexes, constraints, transactions, and MongoDB-specific behavior during development.
 
 - **SC-024**: Component test failures provide clear error messages indicating the specific API endpoint, test scenario, expected behavior, actual behavior, and relevant database state to enable rapid debugging without manual investigation.
+
+- **SC-025**: The "RBAC Management" menu item appears in the admin left navigation for users with 'admin' role and is hidden from non-admin users (user, guest roles) in 100% of cases, verified through UI rendering and user role checks.
+
+- **SC-026**: Admin users can successfully access the RBAC management page at /rbac route by clicking the left navigation menu item, with page load completing in under 2 seconds for 95% of requests.
+
+- **SC-027**: Non-admin users attempting to access the RBAC management page receive an "Access Denied" message in 100% of cases, with the unauthorized attempt logged to GCP Cloud Logging.
+
+- **SC-028**: The RBAC seed script successfully creates default roles (admin, user, guest) with proper permissions in MongoDB when executed, completing in under 5 seconds and remaining idempotent on subsequent executions (not duplicating or overwriting existing roles).
+
+- **SC-029**: Admin users can create new custom RBAC roles through the "Create New Role" form with all required fields (role name, display name, description, initial permissions), with the new role immediately appearing in the permissions matrix and available for user assignment within 1 second of creation.
+
+- **SC-030**: The create role form validates role name uniqueness and naming conventions (lowercase, alphanumeric with underscores) with 100% accuracy, rejecting invalid submissions with clear error messages and preventing duplicate role creation.

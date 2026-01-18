@@ -511,33 +511,33 @@ Frontend simply imports them via `@my-workspace/validation`.
 - [x] T163 [US7] Implement RBACRepository.findAll in apps/admin-api/src/infrastructure/database/rbac-repository.ts
 - [x] T164 [US7] Write unit test for RBACRepository.update in apps/admin-api/src/infrastructure/database/rbac-repository.spec.ts
 - [x] T165 [US7] Implement RBACRepository.update in apps/admin-api/src/infrastructure/database/rbac-repository.ts
-- [ ] T166 [US7] Implement GET /api/rbac/roles route in apps/admin-api/src/infrastructure/http/routes/rbac.routes.ts
-- [ ] T167 [US7] Implement GET /api/rbac/roles/{roleName} route in apps/admin-api/src/infrastructure/http/routes/rbac.routes.ts
-- [ ] T168 [US7] Implement PATCH /api/rbac/roles/{roleName} route (admin-only) in apps/admin-api/src/infrastructure/http/routes/rbac.routes.ts
-- [ ] T169 [P] [US7] Add OpenAPI schema for GET /api/rbac/roles in apps/admin-api/src/infrastructure/http/routes/rbac.routes.ts
-- [ ] T170 [P] [US7] Add OpenAPI schema for GET /api/rbac/roles/{roleName} in apps/admin-api/src/infrastructure/http/routes/rbac.routes.ts
-- [ ] T171 [P] [US7] Add OpenAPI schema for PATCH /api/rbac/roles/{roleName} in apps/admin-api/src/infrastructure/http/routes/rbac.routes.ts
+- [x] T166 [US7] Implement GET /api/rbac/roles route in apps/admin-api/src/infrastructure/http/routes/rbac.routes.ts
+- [x] T167 [US7] Implement GET /api/rbac/roles/{roleName} route in apps/admin-api/src/infrastructure/http/routes/rbac.routes.ts
+- [x] T168 [US7] Implement PATCH /api/rbac/roles/{roleName} route (admin-only) in apps/admin-api/src/infrastructure/http/routes/rbac.routes.ts
+- [x] T169 [P] [US7] Add OpenAPI schema for GET /api/rbac/roles in apps/admin-api/src/infrastructure/http/routes/rbac.routes.ts
+- [x] T170 [P] [US7] Add OpenAPI schema for GET /api/rbac/roles/{roleName} in apps/admin-api/src/infrastructure/http/routes/rbac.routes.ts
+- [x] T171 [P] [US7] Add OpenAPI schema for PATCH /api/rbac/roles/{roleName} in apps/admin-api/src/infrastructure/http/routes/rbac.routes.ts
 
 ### Frontend (US7)
 
-- [ ] T172 [P] [US7] Create RBAC management page in apps/admin/src/app/rbac/page.tsx
-- [ ] T173 [P] [US7] Create permissions matrix component in apps/admin/src/app/rbac/components/PermissionsMatrix/index.tsx
-- [ ] T174 [P] [US7] Implement RBAC API client in apps/admin/src/lib/api-client/rbac-client.ts
-- [ ] T175 [P] [US7] Write unit test for rbac-client in apps/admin/src/lib/api-client/rbac-client.spec.ts
+- [x] T172 [P] [US7] Create RBAC management page in apps/admin/src/app/rbac/page.tsx
+- [x] T173 [P] [US7] Create permissions matrix component in apps/admin/src/app/rbac/components/PermissionsMatrix/index.tsx
+- [x] T174 [P] [US7] Implement RBAC API client in apps/admin/src/lib/api-client/rbac-client.ts
+- [x] T175 [P] [US7] Write unit test for rbac-client in apps/admin/src/lib/api-client/rbac-client.spec.ts
 
 ### Component Tests (US7)
 
-- [ ] T176 [P] [US7] Write component test for GET /api/rbac/roles in apps/admin-api-component-tests/src/tests/rbac.component.spec.ts
-- [ ] T177 [P] [US7] Write component test for GET /api/rbac/roles/{roleName} in apps/admin-api-component-tests/src/tests/rbac.component.spec.ts
-- [ ] T178 [P] [US7] Write component test for PATCH /api/rbac/roles/{roleName} in apps/admin-api-component-tests/src/tests/rbac.component.spec.ts
-- [ ] T179 [P] [US7] Write component test for preventing last admin removal in apps/admin-api-component-tests/src/tests/rbac.component.spec.ts
+- [x] T176 [P] [US7] Write component test for GET /api/rbac/roles in apps/admin-api-component-tests/src/tests/rbac.component.spec.ts
+- [x] T177 [P] [US7] Write component test for GET /api/rbac/roles/{roleName} in apps/admin-api-component-tests/src/tests/rbac.component.spec.ts
+- [x] T178 [P] [US7] Write component test for PATCH /api/rbac/roles/{roleName} in apps/admin-api-component-tests/src/tests/rbac.component.spec.ts
+- [x] T179 [P] [US7] Write component test for preventing last admin removal in apps/admin-api-component-tests/src/tests/rbac.component.spec.ts
 
 ### E2E Tests (US7)
 
-- [ ] T180 [US7] Create RBAC page model in apps/admin-e2e/src/page-models/rbac-page-model.ts
-- [ ] T181 [US7] Write E2E test for viewing RBAC matrix in apps/admin-e2e/src/rbac/view-rbac.spec.ts
-- [ ] T182 [US7] Write E2E test for modifying role permissions in apps/admin-e2e/src/rbac/modify-permissions.spec.ts
-- [ ] T183 [US7] Write E2E test for non-admin access denied in apps/admin-e2e/src/rbac/access-denied.spec.ts
+- [x] T180 [US7] Create RBAC page model in apps/admin-e2e/src/page-models/rbac-page-model.ts
+- [x] T181 [US7] Write E2E test for viewing RBAC matrix in apps/admin-e2e/src/rbac/view-rbac.spec.ts
+- [x] T182 [US7] Write E2E test for modifying role permissions in apps/admin-e2e/src/rbac/modify-permissions.spec.ts
+- [x] T183 [US7] Write E2E test for non-admin access denied in apps/admin-e2e/src/rbac/access-denied.spec.ts
 
 **Checkpoint**: Admins can manage RBAC roles and permissions
 
