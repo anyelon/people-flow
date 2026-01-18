@@ -64,7 +64,7 @@ export default function SignupPage() {
         if (result.error) {
           console.warn('Signup warning:', result.error);
         }
-        router.push('/');
+        router.push('/profile');
         router.refresh();
       } else {
         setError(result.error || 'Signup failed');
