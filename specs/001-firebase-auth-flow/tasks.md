@@ -496,21 +496,21 @@ Frontend simply imports them via `@my-workspace/validation`.
 
 ### Application Layer (US7)
 
-- [ ] T154 [P] [US7] Create RBACRoleResponse DTO in apps/admin-api/src/application/dtos/rbac-role.dto.ts
-- [ ] T155 [P] [US7] Create UpdateRBACRoleRequest DTO in apps/admin-api/src/application/dtos/rbac-role.dto.ts
-- [ ] T156 [US7] Write unit test for RBACService.listRoles in apps/admin-api/src/application/services/rbac-service.spec.ts
-- [ ] T157 [US7] Implement RBACService.listRoles in apps/admin-api/src/application/services/rbac-service.ts
-- [ ] T158 [US7] Write unit test for RBACService.getRole in apps/admin-api/src/application/services/rbac-service.spec.ts
-- [ ] T159 [US7] Implement RBACService.getRole in apps/admin-api/src/application/services/rbac-service.ts
-- [ ] T160 [US7] Write unit test for RBACService.updateRole in apps/admin-api/src/application/services/rbac-service.spec.ts
-- [ ] T161 [US7] Implement RBACService.updateRole (prevent removing last admin) in apps/admin-api/src/application/services/rbac-service.ts
+- [x] T154 [P] [US7] Create RBACRoleResponse DTO in apps/admin-api/src/application/dtos/rbac-role.dto.ts
+- [x] T155 [P] [US7] Create UpdateRBACRoleRequest DTO in apps/admin-api/src/application/dtos/rbac-role.dto.ts
+- [x] T156 [US7] Write unit test for RBACService.listRoles in apps/admin-api/src/application/services/rbac-service.spec.ts
+- [x] T157 [US7] Implement RBACService.listRoles in apps/admin-api/src/application/services/rbac-service.ts
+- [x] T158 [US7] Write unit test for RBACService.getRole in apps/admin-api/src/application/services/rbac-service.spec.ts
+- [x] T159 [US7] Implement RBACService.getRole in apps/admin-api/src/application/services/rbac-service.ts
+- [x] T160 [US7] Write unit test for RBACService.updateRole in apps/admin-api/src/application/services/rbac-service.spec.ts
+- [x] T161 [US7] Implement RBACService.updateRole (prevent removing last admin) in apps/admin-api/src/application/services/rbac-service.ts
 
 ### Infrastructure Layer (US7)
 
-- [ ] T162 [US7] Write unit test for RBACRepository.findAll in apps/admin-api/src/infrastructure/database/rbac-repository.spec.ts
-- [ ] T163 [US7] Implement RBACRepository.findAll in apps/admin-api/src/infrastructure/database/rbac-repository.ts
-- [ ] T164 [US7] Write unit test for RBACRepository.update in apps/admin-api/src/infrastructure/database/rbac-repository.spec.ts
-- [ ] T165 [US7] Implement RBACRepository.update in apps/admin-api/src/infrastructure/database/rbac-repository.ts
+- [x] T162 [US7] Write unit test for RBACRepository.findAll in apps/admin-api/src/infrastructure/database/rbac-repository.spec.ts
+- [x] T163 [US7] Implement RBACRepository.findAll in apps/admin-api/src/infrastructure/database/rbac-repository.ts
+- [x] T164 [US7] Write unit test for RBACRepository.update in apps/admin-api/src/infrastructure/database/rbac-repository.spec.ts
+- [x] T165 [US7] Implement RBACRepository.update in apps/admin-api/src/infrastructure/database/rbac-repository.ts
 - [ ] T166 [US7] Implement GET /api/rbac/roles route in apps/admin-api/src/infrastructure/http/routes/rbac.routes.ts
 - [ ] T167 [US7] Implement GET /api/rbac/roles/{roleName} route in apps/admin-api/src/infrastructure/http/routes/rbac.routes.ts
 - [ ] T168 [US7] Implement PATCH /api/rbac/roles/{roleName} route (admin-only) in apps/admin-api/src/infrastructure/http/routes/rbac.routes.ts

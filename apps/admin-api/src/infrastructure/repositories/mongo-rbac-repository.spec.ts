@@ -7,6 +7,7 @@
 
 import { Db, Collection, ObjectId } from 'mongodb';
 import { MongoRBACRepository } from './mongo-rbac-repository';
+import { RBACRole } from '../../domain/entities/rbac-role.entity';
 
 describe('MongoRBACRepository', () => {
   let mockDb: jest.Mocked<Db>;
@@ -319,6 +320,191 @@ describe('MongoRBACRepository', () => {
       // Assert
       expect(result.success).toBe(false);
       expect(result.error).toBeDefined();
+    });
+  });
+
+  describe('update', () => {
+    test('successfully updates role', async () => {
+      // Arrange: Create role to update
+      const roleResult = RBACRole.create({
+        roleName: 'user',
+        displayName: 'Updated User',
+        description: 'Updated description',
+        permissions: [
+          {
+            entity: 'profiles',
+            operations: ['read', 'write'],
+          },
+        ],
+      });
+
+      expect(roleResult.success).toBe(true);
+
+      mockCollection.updateOne.mockResolvedValue({
+        matchedCount: 1,
+        modifiedCount: 1,
+        acknowledged: true,
+        upsertedId: null,
+        upsertedCount: 0,
+      } as never);
+
+      // Act
+      const result = await repository.update(roleResult.data!);
+
+      // Assert
+      expect(result.success).toBe(true);
+      expect(result.data).toEqual(roleResult.data);
+      expect(mockCollection.updateOne).toHaveBeenCalledWith(
+        { roleName: 'user' },
+        {
+          $set: expect.objectContaining({
+            displayName: 'Updated User',
+            description: 'Updated description',
+            permissions: [
+              {
+                entity: 'profiles',
+                operations: ['read', 'write'],
+              },
+            ],
+          }),
+        },
+      );
+    });
+
+    test('returns error when role not found', async () => {
+      // Arrange: Create role that doesn't exist
+      const roleResult = RBACRole.create({
+        roleName: 'nonexistent',
+        displayName: 'Nonexistent',
+        description: 'Does not exist',
+        permissions: [],
+      });
+
+      expect(roleResult.success).toBe(true);
+
+      mockCollection.updateOne.mockResolvedValue({
+        matchedCount: 0,
+        modifiedCount: 0,
+        acknowledged: true,
+        upsertedId: null,
+        upsertedCount: 0,
+      } as never);
+
+      // Act
+      const result = await repository.update(roleResult.data!);
+
+      // Assert
+      expect(result.success).toBe(false);
+      expect(result.error).toBeDefined();
+      expect(result.error?.message).toMatch(/not found/i);
+    });
+
+    test('returns error when MongoDB fails', async () => {
+      // Arrange: Create role
+      const roleResult = RBACRole.create({
+        roleName: 'admin',
+        displayName: 'Administrator',
+        description: 'Full access',
+        permissions: [],
+      });
+
+      expect(roleResult.success).toBe(true);
+
+      mockCollection.updateOne.mockRejectedValue(new Error('Update failed'));
+
+      // Act
+      const result = await repository.update(roleResult.data!);
+
+      // Assert
+      expect(result.success).toBe(false);
+      expect(result.error).toBeDefined();
+      expect(result.error?.message).toBe('Update failed');
+    });
+
+    test('updates role with new permissions', async () => {
+      // Arrange: Create role with updated permissions
+      const roleResult = RBACRole.create({
+        roleName: 'admin',
+        displayName: 'Administrator',
+        description: 'Full system access',
+        permissions: [
+          {
+            entity: 'users',
+            operations: ['read', 'write', 'list', 'delete'],
+          },
+          {
+            entity: 'rbac',
+            operations: ['read', 'write', 'list'],
+          },
+        ],
+      });
+
+      expect(roleResult.success).toBe(true);
+
+      mockCollection.updateOne.mockResolvedValue({
+        matchedCount: 1,
+        modifiedCount: 1,
+        acknowledged: true,
+        upsertedId: null,
+        upsertedCount: 0,
+      } as never);
+
+      // Act
+      const result = await repository.update(roleResult.data!);
+
+      // Assert
+      expect(result.success).toBe(true);
+      expect(mockCollection.updateOne).toHaveBeenCalledWith(
+        { roleName: 'admin' },
+        {
+          $set: expect.objectContaining({
+            permissions: [
+              {
+                entity: 'users',
+                operations: ['read', 'write', 'list', 'delete'],
+              },
+              {
+                entity: 'rbac',
+                operations: ['read', 'write', 'list'],
+              },
+            ],
+          }),
+        },
+      );
+    });
+
+    test('updates updatedAt timestamp', async () => {
+      // Arrange: Create role
+      const roleResult = RBACRole.create({
+        roleName: 'user',
+        displayName: 'User',
+        description: 'Standard user',
+        permissions: [],
+      });
+
+      expect(roleResult.success).toBe(true);
+
+      mockCollection.updateOne.mockResolvedValue({
+        matchedCount: 1,
+        modifiedCount: 1,
+        acknowledged: true,
+        upsertedId: null,
+        upsertedCount: 0,
+      } as never);
+
+      // Act
+      const result = await repository.update(roleResult.data!);
+
+      // Assert
+      expect(result.success).toBe(true);
+      expect(mockCollection.updateOne).toHaveBeenCalledWith(
+        { roleName: 'user' },
+        {
+          $set: expect.objectContaining({
+            updatedAt: expect.any(Date),
+          }),
+        },
+      );
     });
   });
 });
