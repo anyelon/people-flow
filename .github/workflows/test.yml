@@ -209,6 +209,7 @@ jobs:
           FIREBASE_PROJECT_ID=test-project
           FIREBASE_CLIENT_EMAIL=test@test-project.iam.gserviceaccount.com
           FIREBASE_PRIVATE_KEY=fake-key-for-emulator
+          FIREBASE_API_KEY=fake-api-key-for-testing
           FIREBASE_AUTH_EMULATOR_HOST=localhost:9099
           MONGODB_URI=mongodb://localhost:27017/test_db
           MONGODB_DATABASE=test_db
