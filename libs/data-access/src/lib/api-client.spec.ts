@@ -1,10 +1,15 @@
 import { get, post, ApiClientError } from './api-client.js';
-import { API_BASE_URL } from '@my-workspace/shared';
 
 // Mock fetch globally
 global.fetch = jest.fn();
 
 describe('data-access/api-client', () => {
+  // Get the actual API_BASE_URL that will be used by the code under test
+  const getExpectedUrl = (path: string): string => {
+    const baseUrl = process.env['NEXT_PUBLIC_API_URL'] || '/api';
+    return `${baseUrl}${path}`;
+  };
+
   beforeEach(() => {
     jest.resetAllMocks();
   });
@@ -24,7 +29,7 @@ describe('data-access/api-client', () => {
 
       expect(result).toEqual(mockData);
       expect(global.fetch).toHaveBeenCalledWith(
-        `${API_BASE_URL}/hello`,
+        getExpectedUrl('/hello'),
         expect.objectContaining({
           method: 'GET',
           headers: expect.objectContaining({
@@ -60,7 +65,7 @@ describe('data-access/api-client', () => {
 
       expect(result).toEqual(mockData);
       expect(global.fetch).toHaveBeenCalledWith(
-        `${API_BASE_URL}/users`,
+        getExpectedUrl('/users'),
         expect.objectContaining({
           method: 'POST',
           body: JSON.stringify({ name: 'Test' }),
