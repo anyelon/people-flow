@@ -308,9 +308,9 @@ export async function registerRBACRoutes(
               type: 'string',
               minLength: 3,
               maxLength: 50,
-              pattern: '^[a-z0-9_]+$',
+              pattern: '^[a-zA-Z0-9_]+$',
               description:
-                'Unique role identifier (lowercase alphanumeric with underscores)',
+                'Unique role identifier (alphanumeric with underscores, will be normalized to lowercase)',
             },
             displayName: {
               type: 'string',
