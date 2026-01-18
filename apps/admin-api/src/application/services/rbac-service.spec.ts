@@ -815,4 +815,180 @@ describe('RBACService', () => {
       expect(mockRBACRepository.findByRoleName).toHaveBeenCalledWith('user');
     });
   });
+
+  describe('createRole', () => {
+    test('creates a new role with valid data', async () => {
+      // Arrange: Role doesn't exist yet
+      mockRBACRepository.exists.mockResolvedValue({
+        success: true,
+        data: false,
+      });
+
+      const newRoleResult = RBACRole.create({
+        roleName: 'moderator',
+        displayName: 'Moderator',
+        description: 'Can moderate content',
+        permissions: [
+          {
+            entity: 'posts',
+            operations: ['read', 'write', 'delete'],
+          },
+        ],
+      });
+
+      expect(newRoleResult.success).toBe(true);
+
+      mockRBACRepository.create.mockResolvedValue({
+        success: true,
+        data: newRoleResult.data!,
+      });
+
+      // Act: Create new role
+      const result = await rbacService.createRole({
+        roleName: 'moderator',
+        displayName: 'Moderator',
+        description: 'Can moderate content',
+        permissions: [
+          {
+            entity: 'posts',
+            operations: ['read', 'write', 'delete'],
+          },
+        ],
+      });
+
+      // Assert
+      expect(result.success).toBe(true);
+      expect(result.data).toBeDefined();
+      expect(result.data?.roleName).toBe('moderator');
+      expect(result.data?.displayName).toBe('Moderator');
+      expect(mockRBACRepository.exists).toHaveBeenCalledWith('moderator');
+      expect(mockRBACRepository.create).toHaveBeenCalled();
+    });
+
+    test('fails when role name already exists', async () => {
+      // Arrange: Role already exists
+      mockRBACRepository.exists.mockResolvedValue({
+        success: true,
+        data: true,
+      });
+
+      // Act: Attempt to create duplicate role
+      const result = await rbacService.createRole({
+        roleName: 'admin',
+        displayName: 'Another Admin',
+        description: 'Duplicate role',
+        permissions: [
+          {
+            entity: 'users',
+            operations: ['read'],
+          },
+        ],
+      });
+
+      // Assert
+      expect(result.success).toBe(false);
+      expect(result.error).toBeDefined();
+      expect(result.error?.message).toContain('already exists');
+      expect(mockRBACRepository.exists).toHaveBeenCalledWith('admin');
+      expect(mockRBACRepository.create).not.toHaveBeenCalled();
+    });
+
+    test('normalizes role name to lowercase', async () => {
+      // Arrange
+      mockRBACRepository.exists.mockResolvedValue({
+        success: true,
+        data: false,
+      });
+
+      const newRoleResult = RBACRole.create({
+        roleName: 'editor',
+        displayName: 'Content Editor',
+        description: 'Can edit content',
+        permissions: [
+          {
+            entity: 'posts',
+            operations: ['read', 'write'],
+          },
+        ],
+      });
+
+      expect(newRoleResult.success).toBe(true);
+
+      mockRBACRepository.create.mockResolvedValue({
+        success: true,
+        data: newRoleResult.data!,
+      });
+
+      // Act: Create role with uppercase name
+      const result = await rbacService.createRole({
+        roleName: 'EDITOR',
+        displayName: 'Content Editor',
+        description: 'Can edit content',
+        permissions: [
+          {
+            entity: 'posts',
+            operations: ['read', 'write'],
+          },
+        ],
+      });
+
+      // Assert
+      expect(result.success).toBe(true);
+      // Verify roleName was normalized to lowercase
+      expect(mockRBACRepository.exists).toHaveBeenCalledWith('editor');
+    });
+
+    test('validates that permissions array is not empty', async () => {
+      // Arrange: Role doesn't exist
+      mockRBACRepository.exists.mockResolvedValue({
+        success: true,
+        data: false,
+      });
+
+      // Act: Attempt to create role with empty permissions
+      const result = await rbacService.createRole({
+        roleName: 'viewer',
+        displayName: 'Viewer',
+        description: 'Read-only access',
+        permissions: [],
+      });
+
+      // Assert
+      expect(result.success).toBe(false);
+      expect(result.error).toBeDefined();
+      expect(result.error?.message).toContain('at least one permission');
+      expect(mockRBACRepository.create).not.toHaveBeenCalled();
+    });
+
+    test('handles repository creation error', async () => {
+      // Arrange
+      mockRBACRepository.exists.mockResolvedValue({
+        success: true,
+        data: false,
+      });
+
+      mockRBACRepository.create.mockResolvedValue({
+        success: false,
+        error: new Error('Database connection failed'),
+      });
+
+      // Act
+      const result = await rbacService.createRole({
+        roleName: 'tester',
+        displayName: 'Tester',
+        description: 'Testing role',
+        permissions: [
+          {
+            entity: 'tests',
+            operations: ['read'],
+          },
+        ],
+      });
+
+      // Assert
+      expect(result.success).toBe(false);
+      expect(result.error).toBeDefined();
+      expect(result.error?.message).toContain('Database connection failed');
+    });
+  });
 });

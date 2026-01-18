@@ -1,4 +1,4 @@
-import { get, patch, ApiError } from './base-client';
+import { get, post, patch, ApiError } from './base-client';
 
 export interface Permission {
   entity: string;
@@ -12,6 +12,13 @@ export interface RoleData {
   permissions: Permission[];
   createdAt: string;
   updatedAt: string;
+}
+
+export interface CreateRoleData {
+  roleName: string;
+  displayName: string;
+  description?: string;
+  permissions: Permission[];
 }
 
 export interface UpdateRoleData {
@@ -58,6 +65,23 @@ export async function getRole(roleName: string): Promise<RoleResult> {
     return {
       success: false,
       error: error instanceof Error ? error.message : 'Failed to load role',
+    };
+  }
+}
+
+export async function createRole(
+  roleData: CreateRoleData,
+): Promise<RoleResult> {
+  try {
+    const role = await post<RoleData>('/api/rbac/roles', roleData);
+    return { success: true, role };
+  } catch (error) {
+    if (error instanceof ApiError) {
+      return { success: false, error: error.message };
+    }
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : 'Failed to create role',
     };
   }
 }

@@ -355,42 +355,43 @@ export async function registerRBACRoutes(
       },
     },
     async (request, reply) => {
-      // Check if role already exists
-      const existsResult = await rbacRepository.exists(request.body.roleName);
-      if (existsResult.success && existsResult.data) {
-        throw new ConflictError(
-          `Role '${request.body.roleName}' already exists`,
-        );
-      }
-
-      // Create RBACRole entity
-      const roleResult = RBACRole.create({
+      // Use RBACService.createRole() which includes validation and uniqueness check
+      const result = await rbacService.createRole({
         roleName: request.body.roleName,
         displayName: request.body.displayName,
-        description: request.body.description,
+        description: request.body.description || '',
         permissions: request.body.permissions,
       });
 
-      if (!roleResult.success) {
-        return reply.code(400).send({
-          error: {
-            message: roleResult.error.message,
-            code: 'VALIDATION_ERROR',
-            statusCode: 400,
-          },
-          timestamp: new Date().toISOString(),
-          path: request.url,
-          requestId: request.id,
-        });
-      }
+      if (!result.success) {
+        // Check for specific error types
+        if (result.error.message.includes('already exists')) {
+          throw new ConflictError(result.error.message);
+        }
 
-      // Persist to repository
-      const createResult = await rbacRepository.create(roleResult.data);
+        // Validation errors (empty permissions, entity validation, etc.)
+        if (
+          result.error.message.includes('at least one permission') ||
+          result.error.message.includes('roleName') ||
+          result.error.message.includes('displayName') ||
+          result.error.message.includes('permission')
+        ) {
+          return reply.code(400).send({
+            error: {
+              message: result.error.message,
+              code: 'VALIDATION_ERROR',
+              statusCode: 400,
+            },
+            timestamp: new Date().toISOString(),
+            path: request.url,
+            requestId: request.id,
+          });
+        }
 
-      if (!createResult.success) {
+        // Generic server error
         return reply.code(500).send({
           error: {
-            message: createResult.error.message,
+            message: result.error.message,
             code: 'INTERNAL_SERVER_ERROR',
             statusCode: 500,
           },
@@ -405,7 +406,7 @@ export async function registerRBACRoutes(
         'RBAC role created successfully',
       );
 
-      return reply.code(201).send(mapRoleToResponse(createResult.data));
+      return reply.code(201).send(mapRoleToResponse(result.data));
     },
   );
 

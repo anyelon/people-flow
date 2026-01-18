@@ -2,8 +2,10 @@
 
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Shield } from 'lucide-react';
+import { Shield, Plus } from 'lucide-react';
+import { Button } from '@my-workspace/ui';
 import { PermissionsMatrix } from './components/PermissionsMatrix';
+import { CreateRoleForm } from './components/CreateRoleForm';
 import { getProfile } from '../../lib/api-client/users-client';
 
 /**
@@ -21,6 +23,8 @@ export default function RBACPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [isAuthorized, setIsAuthorized] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [showCreateForm, setShowCreateForm] = useState(false);
+  const [refreshKey, setRefreshKey] = useState(0);
 
   useEffect(() => {
     async function checkAuthorization() {
@@ -51,6 +55,16 @@ export default function RBACPage() {
 
     checkAuthorization();
   }, [router]);
+
+  const handleCreateSuccess = () => {
+    setShowCreateForm(false);
+    // Trigger refresh of PermissionsMatrix by updating key
+    setRefreshKey((prev) => prev + 1);
+  };
+
+  const handleCreateCancel = () => {
+    setShowCreateForm(false);
+  };
 
   if (isLoading) {
     return (
@@ -86,22 +100,36 @@ export default function RBACPage() {
       {/* Header */}
       <div className="border-b bg-card">
         <div className="container py-6">
-          <div className="flex items-center gap-3">
-            <Shield className="h-8 w-8 text-primary" />
-            <div>
-              <h1 className="text-3xl font-bold">RBAC Management</h1>
-              <p className="text-muted-foreground">
-                Manage role-based access control permissions across the system
-              </p>
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-3">
+              <Shield className="h-8 w-8 text-primary" />
+              <div>
+                <h1 className="text-3xl font-bold">RBAC Management</h1>
+                <p className="text-muted-foreground">
+                  Manage role-based access control permissions across the system
+                </p>
+              </div>
             </div>
+            <Button onClick={() => setShowCreateForm(true)}>
+              <Plus className="h-4 w-4 mr-2" />
+              Create New Role
+            </Button>
           </div>
         </div>
       </div>
 
       {/* Content */}
       <div className="container py-8">
-        <PermissionsMatrix />
+        <PermissionsMatrix key={refreshKey} />
       </div>
+
+      {/* Create Role Form Modal */}
+      {showCreateForm && (
+        <CreateRoleForm
+          onSuccess={handleCreateSuccess}
+          onCancel={handleCreateCancel}
+        />
+      )}
     </div>
   );
 }

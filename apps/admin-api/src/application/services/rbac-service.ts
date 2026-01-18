@@ -15,8 +15,13 @@
  */
 
 import { RBACRepository } from '../../domain/repositories/rbac-repository.interface';
-import { Operation, Permission } from '../../domain/entities/rbac-role.entity';
+import {
+  Operation,
+  Permission,
+  RBACRole,
+} from '../../domain/entities/rbac-role.entity';
 import { Result } from '../../domain/types/result';
+import { CreateRBACRoleRequest } from '../dtos/rbac-role.dto';
 
 export class RBACService {
   constructor(private readonly rbacRepository: RBACRepository) {}
@@ -284,6 +289,79 @@ export class RBACService {
     return {
       success: true,
       data: updatedRole,
+    };
+  }
+
+  /**
+   * Create a new RBAC role
+   *
+   * @param request - The role data (roleName, displayName, description, permissions)
+   * @returns Result<RBACRole> - The created role
+   *
+   * Validates:
+   * - Role name doesn't already exist (uniqueness)
+   * - Role name is normalized to lowercase
+   * - Permissions array is not empty
+   * - Role data meets entity validation rules
+   */
+  async createRole(request: CreateRBACRoleRequest): Promise<Result<RBACRole>> {
+    // Validate permissions array is not empty
+    if (!request.permissions || request.permissions.length === 0) {
+      return {
+        success: false,
+        error: new Error('Role must have at least one permission'),
+      };
+    }
+
+    // Normalize role name to lowercase for consistent storage
+    const normalizedRoleName = request.roleName.toLowerCase();
+
+    // Check if role already exists (uniqueness validation)
+    const existsResult = await this.rbacRepository.exists(normalizedRoleName);
+
+    if (!existsResult.success) {
+      return {
+        success: false,
+        error: existsResult.error,
+      };
+    }
+
+    if (existsResult.data === true) {
+      return {
+        success: false,
+        error: new Error(`Role '${normalizedRoleName}' already exists`),
+      };
+    }
+
+    // Create role entity from request data
+    const roleResult = RBACRole.create({
+      roleName: normalizedRoleName,
+      displayName: request.displayName,
+      description: request.description,
+      permissions: request.permissions,
+    });
+
+    // Handle entity validation errors
+    if (!roleResult.success) {
+      return {
+        success: false,
+        error: roleResult.error,
+      };
+    }
+
+    // Persist new role to repository
+    const createResult = await this.rbacRepository.create(roleResult.data!);
+
+    if (!createResult.success) {
+      return {
+        success: false,
+        error: createResult.error,
+      };
+    }
+
+    return {
+      success: true,
+      data: createResult.data!,
     };
   }
 }

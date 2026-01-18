@@ -323,6 +323,152 @@ describe('MongoRBACRepository', () => {
     });
   });
 
+  describe('create', () => {
+    test('successfully creates a new role', async () => {
+      // Arrange: Create new role entity
+      const roleResult = RBACRole.create({
+        roleName: 'moderator',
+        displayName: 'Moderator',
+        description: 'Can moderate content',
+        permissions: [
+          {
+            entity: 'posts',
+            operations: ['read', 'write', 'delete'],
+          },
+        ],
+      });
+
+      expect(roleResult.success).toBe(true);
+
+      // Mock successful insert
+      mockCollection.insertOne.mockResolvedValue({
+        acknowledged: true,
+        insertedId: 'mock-id',
+      });
+
+      // Act
+      const result = await repository.create(roleResult.data!);
+
+      // Assert
+      expect(result.success).toBe(true);
+      expect(result.data).toBeDefined();
+      expect(result.data?.roleName).toBe('moderator');
+      expect(result.data?.displayName).toBe('Moderator');
+      expect(mockCollection.insertOne).toHaveBeenCalledWith(
+        expect.objectContaining({
+          roleName: 'moderator',
+          displayName: 'Moderator',
+          description: 'Can moderate content',
+          permissions: [
+            {
+              entity: 'posts',
+              operations: ['read', 'write', 'delete'],
+            },
+          ],
+        }),
+      );
+    });
+
+    test('returns error when insert is not acknowledged', async () => {
+      // Arrange
+      const roleResult = RBACRole.create({
+        roleName: 'editor',
+        displayName: 'Editor',
+        description: 'Can edit content',
+        permissions: [
+          {
+            entity: 'posts',
+            operations: ['read', 'write'],
+          },
+        ],
+      });
+
+      expect(roleResult.success).toBe(true);
+
+      // Mock failed insert (not acknowledged)
+      mockCollection.insertOne.mockResolvedValue({
+        acknowledged: false,
+      });
+
+      // Act
+      const result = await repository.create(roleResult.data!);
+
+      // Assert
+      expect(result.success).toBe(false);
+      expect(result.error).toBeDefined();
+      expect(result.error?.message).toContain('Failed to create role');
+    });
+
+    test('returns error when MongoDB fails', async () => {
+      // Arrange
+      const roleResult = RBACRole.create({
+        roleName: 'viewer',
+        displayName: 'Viewer',
+        description: 'Read-only access',
+        permissions: [
+          {
+            entity: 'posts',
+            operations: ['read'],
+          },
+        ],
+      });
+
+      expect(roleResult.success).toBe(true);
+
+      // Mock MongoDB error
+      mockCollection.insertOne.mockRejectedValue(
+        new Error('Database connection failed'),
+      );
+
+      // Act
+      const result = await repository.create(roleResult.data!);
+
+      // Assert
+      expect(result.success).toBe(false);
+      expect(result.error).toBeDefined();
+      expect(result.error?.message).toContain('Database connection failed');
+    });
+
+    test('preserves all role data including timestamps', async () => {
+      // Arrange
+      const now = new Date();
+      const roleResult = RBACRole.create({
+        roleName: 'tester',
+        displayName: 'Tester',
+        description: 'Testing role',
+        permissions: [
+          {
+            entity: 'tests',
+            operations: ['read', 'write'],
+          },
+        ],
+      });
+
+      expect(roleResult.success).toBe(true);
+
+      // Mock successful insert
+      mockCollection.insertOne.mockResolvedValue({
+        acknowledged: true,
+        insertedId: 'mock-id',
+      });
+
+      // Act
+      const result = await repository.create(roleResult.data!);
+
+      // Assert
+      expect(result.success).toBe(true);
+      expect(mockCollection.insertOne).toHaveBeenCalledWith(
+        expect.objectContaining({
+          roleName: 'tester',
+          displayName: 'Tester',
+          description: 'Testing role',
+          createdAt: expect.any(Date),
+          updatedAt: expect.any(Date),
+        }),
+      );
+    });
+  });
+
   describe('update', () => {
     test('successfully updates role', async () => {
       // Arrange: Create role to update

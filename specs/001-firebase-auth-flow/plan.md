@@ -50,68 +50,84 @@ _GATE: Must pass before Phase 0 research. Re-check after Phase 1 design._
 ### Documentation (this feature)
 
 ```text
-specs/[###-feature]/
+specs/001-firebase-auth-flow/
 ├── plan.md              # This file (/speckit.plan command output)
 ├── research.md          # Phase 0 output (/speckit.plan command)
 ├── data-model.md        # Phase 1 output (/speckit.plan command)
 ├── quickstart.md        # Phase 1 output (/speckit.plan command)
 ├── contracts/           # Phase 1 output (/speckit.plan command)
-└── tasks.md             # Phase 2 output (/speckit.tasks command - NOT created by /speckit.plan)
+├── tasks.md             # Phase 2 output (/speckit.tasks command - NOT created by /speckit.plan)
+├── checklists/          # Feature-specific checklists
+│   ├── ux.md           # UX/UI checklist
+│   ├── test.md         # Testing checklist
+│   └── security.md     # Security checklist
+└── PHASE-8-STATUS.md   # Implementation status tracking
 ```
 
 ### Source Code (repository root)
 
-<!--
-  ACTION REQUIRED: Replace the placeholder tree below with the concrete layout
-  for this feature. Delete unused options and expand the chosen structure with
-  real paths (e.g., apps/admin, packages/something). The delivered plan must
-  not include Option labels.
--->
+**Nx Monorepo Structure** (Web application with separate backend API):
 
 ```text
-# [REMOVE IF UNUSED] Option 1: Single project (DEFAULT)
-src/
-├── models/
-├── services/
-├── cli/
-└── lib/
+apps/
+├── web/                 # Next.js 16 marketing website (localhost:3000)
+│   ├── src/
+│   │   ├── app/        # Next.js App Router
+│   │   ├── components/ # React components
+│   │   └── lib/        # Business logic utilities
+│   └── specs/          # Jest tests
+│
+├── admin/              # Next.js 16 admin dashboard (localhost:3001)
+│   ├── src/
+│   │   ├── app/        # App Router (auth pages, dashboard, profile, RBAC)
+│   │   ├── components/ # UI components (forms, tables, navigation)
+│   │   ├── lib/        # API clients, utilities, auth helpers
+│   │   └── hooks/      # React hooks (useAuth, useProfile, useRBAC)
+│   └── specs/          # Jest unit tests
+│
+├── admin-api/          # Fastify REST API backend (localhost:3002)
+│   ├── src/
+│   │   ├── domain/     # Domain layer (entities, value objects, validators)
+│   │   ├── application/ # Application layer (facades, DTOs, use cases)
+│   │   ├── infrastructure/ # Infrastructure (repositories, DB, middleware)
+│   │   ├── routes/     # Fastify route handlers (auth, users, profiles, RBAC)
+│   │   ├── middleware/ # Authentication, RBAC, error handling
+│   │   ├── config/     # Firebase, MongoDB, OpenAPI configuration
+│   │   └── main.ts     # Application entry point
+│   └── specs/          # Jest unit tests
+│
+├── admin-e2e/          # Playwright E2E tests for admin
+│   └── src/
+│       ├── page-models/  # Page Object Model classes
+│       ├── auth/         # Authentication E2E tests
+│       ├── profile/      # Profile management E2E tests
+│       └── rbac/         # RBAC E2E tests
+│
+└── admin-api-component-tests/ # Component tests with testcontainers
+    └── src/
+        ├── repositories/  # Repository integration tests
+        ├── routes/        # API route integration tests
+        └── helpers/       # Test helpers (MongoDB, Firebase Emulator)
 
-tests/
-├── contract/
-├── integration/
-└── unit/
+libs/
+└── validation/         # Shared Zod validation schemas
+    ├── src/
+    │   └── lib/
+    │       └── schemas/ # Email, password, name, auth schemas
+    └── specs/           # Validation tests
 
-# [REMOVE IF UNUSED] Option 2: Web application (when "frontend" + "backend" detected)
-backend/
-├── src/
-│   ├── models/
-│   ├── services/
-│   └── api/
-└── tests/
+scripts/
+├── seed-rbac.ts        # RBAC role seeding script
+└── create-admin.ts     # Admin user creation script
 
-frontend/
-├── src/
-│   ├── components/
-│   ├── pages/
-│   └── services/
-└── tests/
-
-# [REMOVE IF UNUSED] Option 3: Mobile + API (when "iOS/Android" detected)
-api/
-└── [same as backend above]
-
-ios/ or android/
-└── [platform-specific structure: feature modules, UI flows, platform tests]
+docker/
+└── docker-compose.yml  # MongoDB, Mongo Express, Firebase Emulator
 ```
 
-**Structure Decision**: [Document the selected structure and reference the real
-directories captured above]
+**Structure Decision**: Web application structure using Nx monorepo conventions. Frontend apps (`web`, `admin`) use Next.js 16 App Router with server components by default. Backend (`admin-api`) uses Fastify with Clean Architecture (Domain/Application/Infrastructure layers). Component tests isolated in separate project for infrastructure validation. Shared validation logic in `libs/validation` library following NON-NEGOTIABLE principle. Docker Compose for local MongoDB and Firebase Emulator infrastructure.
 
 ## Complexity Tracking
 
 > **Fill ONLY if Constitution Check has violations that must be justified**
 
-| Violation                  | Why Needed         | Simpler Alternative Rejected Because |
-| -------------------------- | ------------------ | ------------------------------------ |
-| [e.g., 4th project]        | [current need]     | [why 3 projects insufficient]        |
-| [e.g., Repository pattern] | [specific problem] | [why direct DB access insufficient]  |
+**No violations** - this section is intentionally left empty as all constitution checks passed.

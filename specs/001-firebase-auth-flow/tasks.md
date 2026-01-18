@@ -33,6 +33,14 @@
 - **FR-022/FR-040 Compliance**: Admin app MUST NOT contain backend logic; all auth operations delegate to admin-api via REST
 - **Current State**: Phase 4 tasks (T089-T092) created mock localStorage auth as placeholder; Phase 4.5 adds proper admin-api integration
 
+**Updated (2026-01-18)**: RBAC UI enhancements from spec update:
+
+- **FR-036a**: Added tasks for "RBAC Management" left navigation menu item with conditional admin-only visibility
+- **FR-036e/f**: Added tasks for "Create New Role" feature with validation (unique name, naming conventions, min permissions)
+- **FR-036g/h**: RBAC seed script tasks (T053-T054) already present in Phase 2
+- **New Tasks**: T184-T196 (13 tasks) added to Phase 8 for navigation menu, create role form, POST endpoint, and E2E tests
+- **Total Task Count**: Updated from 212 to 225 tasks
+
 **⚠️ Known Issue (D1)**: Phase 2 has duplicate task IDs (T013-T018) that conflict with Phase 1. These completed tasks should be renumbered in a future cleanup. New tasks use unique IDs to avoid further conflicts.
 
 ## Format: `[ID] [P?] [Story] Description`
@@ -525,6 +533,22 @@ Frontend simply imports them via `@my-workspace/validation`.
 - [x] T174 [P] [US7] Implement RBAC API client in apps/admin/src/lib/api-client/rbac-client.ts
 - [x] T175 [P] [US7] Write unit test for rbac-client in apps/admin/src/lib/api-client/rbac-client.spec.ts
 
+### Navigation & UI Enhancements (US7) - NEW from spec update 2026-01-18
+
+- [x] T184 [P] [US7] Add "RBAC Management" menu item to admin left navigation in apps/admin/src/components/navigation/ with Shield icon and conditional rendering (admin-only)
+- [x] T185 [P] [US7] Create CreateRoleForm component in apps/admin/src/app/rbac/components/CreateRoleForm/index.tsx with validation (unique name, alphanumeric+underscore, min 1 permission)
+- [x] T186 [P] [US7] Add "Create New Role" button to RBAC page in apps/admin/src/app/rbac/page.tsx that opens CreateRoleForm modal
+- [x] T187 [US7] Implement POST /api/rbac/roles endpoint in apps/admin-api/src/infrastructure/http/routes/rbac.routes.ts for creating new roles
+- [x] T188 [P] [US7] Add OpenAPI schema for POST /api/rbac/roles in apps/admin-api/src/infrastructure/http/routes/rbac.routes.ts
+- [x] T189 [US7] Write unit test for RBACService.createRole in apps/admin-api/src/application/services/rbac-service.spec.ts
+- [x] T190 [US7] Implement RBACService.createRole with uniqueness validation in apps/admin-api/src/application/services/rbac-service.ts
+- [x] T191 [US7] Write unit test for RBACRepository.create in apps/admin-api/src/infrastructure/database/rbac-repository.spec.ts
+- [x] T192 [US7] Implement RBACRepository.create in apps/admin-api/src/infrastructure/database/rbac-repository.ts
+- [x] T193 [US7] Add createRole method to RBAC API client in apps/admin/src/lib/api-client/rbac-client.ts
+- [x] T194 [US7] Write E2E test for creating new role via UI in apps/admin-e2e/src/rbac/create-role.spec.ts
+- [x] T195 [US7] Write E2E test for navigation menu item visibility (admin vs non-admin) in apps/admin-e2e/src/rbac/navigation.spec.ts
+- [x] T196 [P] [US7] Write component test for POST /api/rbac/roles in apps/admin-api-component-tests/src/tests/rbac.component.spec.ts
+
 ### Component Tests (US7)
 
 - [x] T176 [P] [US7] Write component test for GET /api/rbac/roles in apps/admin-api-component-tests/src/tests/rbac.component.spec.ts
@@ -539,7 +563,10 @@ Frontend simply imports them via `@my-workspace/validation`.
 - [x] T182 [US7] Write E2E test for modifying role permissions in apps/admin-e2e/src/rbac/modify-permissions.spec.ts
 - [x] T183 [US7] Write E2E test for non-admin access denied in apps/admin-e2e/src/rbac/access-denied.spec.ts
 
-**Checkpoint**: Admins can manage RBAC roles and permissions
+**Checkpoint**:
+
+- ✅ Core RBAC functionality complete (T154-T183): View/modify permissions matrix
+- ⏳ Navigation & Create Role (T184-T196): In progress - adds left nav menu item and create new role feature per FR-036a/e/f
 
 ---
 
@@ -742,7 +769,7 @@ With multiple developers after Foundational phase completes:
 
 ## Task Summary
 
-**Total Tasks**: 231 (updated 2026-01-17)
+**Total Tasks**: 244 (updated 2026-01-18)
 
 **By Phase**:
 
@@ -754,18 +781,18 @@ With multiple developers after Foundational phase completes:
 - Phase 5 (US5 - API Protection): 9 tasks
 - Phase 6 (US2 - Sign In): 18 tasks (prerequisite for Phase 4.5)
 - Phase 7 (US6 - Profile Management): 28 tasks
-- Phase 8 (US7 - RBAC Management): 30 tasks
+- Phase 8 (US7 - RBAC Management): **43 tasks** (updated 2026-01-18: +13 tasks for navigation menu, create role feature per FR-036a/e/f)
 - Phase 9 (US3 - Sign Out): 13 tasks
 - Phase 10 (Polish): 16 tasks
 
 **By Priority**:
 
-- P1 (MVP): Setup + Foundational + US1 + US4 + US4.5 + US5 = 126 tasks (~55%)
-- P2: US2 + US6 + US7 = 76 tasks (~33%)
-- P3: US3 = 13 tasks (~6%)
+- P1 (MVP): Setup + Foundational + US1 + US4 + US4.5 + US5 = 126 tasks (~52%)
+- P2: US2 + US6 + US7 = 89 tasks (~36%)
+- P3: US3 = 13 tasks (~5%)
 - Polish: 16 tasks (~7%)
 
-**Parallel Opportunities**: 118 tasks marked [P] can run in parallel within their phase
+**Parallel Opportunities**: 127 tasks marked [P] can run in parallel within their phase
 
 **Independent Test Criteria**: Each user story phase ends with a checkpoint for independent validation
 

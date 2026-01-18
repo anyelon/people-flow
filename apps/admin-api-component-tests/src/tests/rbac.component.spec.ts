@@ -661,4 +661,254 @@ describe('RBAC API Routes (US7)', () => {
       expect(rbacPermission.operations).toContain('delete');
     });
   });
+
+  describe('T196: POST /api/rbac/roles - Create new role', () => {
+    test('creates a new role with valid data', async () => {
+      // Arrange: Sign up admin user
+      const admin = await signUpAndSignIn(
+        {
+          firstName: 'Admin',
+          lastName: 'User',
+          email: `admin-create-${Date.now()}@test.com`,
+          password: 'AdminPass123!',
+        },
+        'admin',
+      );
+
+      // Act: Create new role
+      const response = await testServer.post('/api/rbac/roles', {
+        headers: {
+          Cookie: `session=${admin.sessionToken}`,
+        },
+        body: {
+          roleName: 'moderator',
+          displayName: 'Moderator',
+          description: 'Can moderate content',
+          permissions: [
+            {
+              entity: 'posts',
+              operations: ['read', 'write', 'delete'],
+            },
+            {
+              entity: 'comments',
+              operations: ['read', 'delete'],
+            },
+          ],
+        },
+      });
+
+      // Assert
+      expect(response.statusCode).toBe(201);
+      const role = JSON.parse(response.body);
+      expect(role.roleName).toBe('moderator');
+      expect(role.displayName).toBe('Moderator');
+      expect(role.description).toBe('Can moderate content');
+      expect(role.permissions.length).toBe(2);
+      expect(role.createdAt).toBeDefined();
+      expect(role.updatedAt).toBeDefined();
+
+      // Verify persistence
+      const getResponse = await testServer.get('/api/rbac/roles/moderator', {
+        headers: {
+          Cookie: `session=${admin.sessionToken}`,
+        },
+      });
+      expect(getResponse.statusCode).toBe(200);
+      const fetchedRole = JSON.parse(getResponse.body);
+      expect(fetchedRole.roleName).toBe('moderator');
+    });
+
+    test('normalizes role name to lowercase', async () => {
+      // Arrange: Sign up admin user
+      const admin = await signUpAndSignIn(
+        {
+          firstName: 'Admin',
+          lastName: 'User',
+          email: `admin-lowercase-${Date.now()}@test.com`,
+          password: 'AdminPass123!',
+        },
+        'admin',
+      );
+
+      // Act: Create role with uppercase name
+      const response = await testServer.post('/api/rbac/roles', {
+        headers: {
+          Cookie: `session=${admin.sessionToken}`,
+        },
+        body: {
+          roleName: 'EDITOR',
+          displayName: 'Content Editor',
+          description: 'Can edit content',
+          permissions: [
+            {
+              entity: 'articles',
+              operations: ['read', 'write'],
+            },
+          ],
+        },
+      });
+
+      // Assert: Role name should be lowercase
+      expect(response.statusCode).toBe(201);
+      const role = JSON.parse(response.body);
+      expect(role.roleName).toBe('editor');
+    });
+
+    test('returns 409 when role name already exists', async () => {
+      // Arrange: Sign up admin user
+      const admin = await signUpAndSignIn(
+        {
+          firstName: 'Admin',
+          lastName: 'User',
+          email: `admin-duplicate-${Date.now()}@test.com`,
+          password: 'AdminPass123!',
+        },
+        'admin',
+      );
+
+      // Act: Attempt to create role with existing name
+      const response = await testServer.post('/api/rbac/roles', {
+        headers: {
+          Cookie: `session=${admin.sessionToken}`,
+        },
+        body: {
+          roleName: 'admin',
+          displayName: 'Another Admin',
+          description: 'Duplicate',
+          permissions: [
+            {
+              entity: 'users',
+              operations: ['read'],
+            },
+          ],
+        },
+      });
+
+      // Assert: Should return 409 Conflict
+      expect(response.statusCode).toBe(409);
+      const errorBody = JSON.parse(response.body);
+      expect(errorBody.error.code).toBe('CONFLICT');
+      expect(errorBody.error.message).toMatch(/already exists/i);
+    });
+
+    test('returns 400 when permissions array is empty', async () => {
+      // Arrange: Sign up admin user
+      const admin = await signUpAndSignIn(
+        {
+          firstName: 'Admin',
+          lastName: 'User',
+          email: `admin-noperms-${Date.now()}@test.com`,
+          password: 'AdminPass123!',
+        },
+        'admin',
+      );
+
+      // Act: Create role with no permissions
+      const response = await testServer.post('/api/rbac/roles', {
+        headers: {
+          Cookie: `session=${admin.sessionToken}`,
+        },
+        body: {
+          roleName: 'viewer',
+          displayName: 'Viewer',
+          description: 'View only',
+          permissions: [],
+        },
+      });
+
+      // Assert: Should return 400 Bad Request
+      expect(response.statusCode).toBe(400);
+      const errorBody = JSON.parse(response.body);
+      expect(errorBody.error.code).toBe('VALIDATION_ERROR');
+      expect(errorBody.error.message).toMatch(/at least one permission/i);
+    });
+
+    test('returns 400 for invalid role name format', async () => {
+      // Arrange: Sign up admin user
+      const admin = await signUpAndSignIn(
+        {
+          firstName: 'Admin',
+          lastName: 'User',
+          email: `admin-invalid-${Date.now()}@test.com`,
+          password: 'AdminPass123!',
+        },
+        'admin',
+      );
+
+      // Act: Create role with invalid characters
+      const response = await testServer.post('/api/rbac/roles', {
+        headers: {
+          Cookie: `session=${admin.sessionToken}`,
+        },
+        body: {
+          roleName: 'content-editor!',
+          displayName: 'Content Editor',
+          description: 'Invalid name',
+          permissions: [
+            {
+              entity: 'posts',
+              operations: ['read'],
+            },
+          ],
+        },
+      });
+
+      // Assert: Should return 400 Bad Request
+      expect(response.statusCode).toBe(400);
+    });
+
+    test('returns 403 for non-admin user', async () => {
+      // Arrange: Sign up regular user
+      const user = await signUpAndSignIn(
+        {
+          firstName: 'Regular',
+          lastName: 'User',
+          email: `user-create-${Date.now()}@test.com`,
+          password: 'UserPass123!',
+        },
+        'user',
+      );
+
+      // Act: Attempt to create role
+      const response = await testServer.post('/api/rbac/roles', {
+        headers: {
+          Cookie: `session=${user.sessionToken}`,
+        },
+        body: {
+          roleName: 'newrole',
+          displayName: 'New Role',
+          description: 'Should fail',
+          permissions: [
+            {
+              entity: 'posts',
+              operations: ['read'],
+            },
+          ],
+        },
+      });
+
+      // Assert: Should be forbidden
+      expect(response.statusCode).toBe(403);
+    });
+
+    test('returns 401 for unauthenticated request', async () => {
+      // Act: Attempt to create role without auth
+      const response = await testServer.post('/api/rbac/roles', {
+        body: {
+          roleName: 'newrole',
+          displayName: 'New Role',
+          description: 'Should fail',
+          permissions: [
+            {
+              entity: 'posts',
+              operations: ['read'],
+            },
+          ],
+        },
+      });
+
+      // Assert: Should be unauthorized
+      expect(response.statusCode).toBe(401);
+    });
+  });
 });

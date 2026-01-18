@@ -18,6 +18,7 @@ import {
   LogOut,
   Menu,
   X,
+  Shield,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { logout } from '@/lib/auth';
@@ -40,6 +41,12 @@ const navItems = [
   { name: 'My Account', href: '/profile', icon: UserCircle },
   { name: 'Pay', href: '/pay', icon: DollarSign },
   { name: 'People', href: '/people', icon: Users },
+  {
+    name: 'RBAC Management',
+    href: '/rbac',
+    icon: Shield,
+    adminOnly: true,
+  },
   { name: 'Recruiter Status', href: '/recruiter-status', icon: UserCheck },
   { name: 'Skill Index', href: '/skill-index', icon: BookOpen },
   { name: 'System', href: '/system', icon: Settings },
@@ -119,27 +126,35 @@ export function LeftNav({ user }: LeftNavProps) {
         {/* Navigation items */}
         <nav className="flex-1 overflow-y-auto p-4">
           <div className="space-y-1">
-            {navItems.map((item) => {
-              const Icon = item.icon;
-              const isActive = pathname === item.href;
+            {navItems
+              .filter((item) => {
+                // Filter out admin-only items if user is not an admin
+                if (item.adminOnly) {
+                  return user?.role === 'admin';
+                }
+                return true;
+              })
+              .map((item) => {
+                const Icon = item.icon;
+                const isActive = pathname === item.href;
 
-              return (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  onClick={() => setIsMobileOpen(false)}
-                  className={cn(
-                    'flex items-center gap-3 px-3 py-2 rounded-md text-sm font-medium transition-colors',
-                    isActive
-                      ? 'bg-primary text-primary-foreground'
-                      : 'text-foreground hover:bg-muted',
-                  )}
-                >
-                  <Icon className="h-5 w-5" />
-                  {item.name}
-                </Link>
-              );
-            })}
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    onClick={() => setIsMobileOpen(false)}
+                    className={cn(
+                      'flex items-center gap-3 px-3 py-2 rounded-md text-sm font-medium transition-colors',
+                      isActive
+                        ? 'bg-primary text-primary-foreground'
+                        : 'text-foreground hover:bg-muted',
+                    )}
+                  >
+                    <Icon className="h-5 w-5" />
+                    {item.name}
+                  </Link>
+                );
+              })}
           </div>
         </nav>
 
