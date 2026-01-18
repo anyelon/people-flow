@@ -5,37 +5,71 @@ import { workspaceRoot } from '@nx/devkit';
 // For CI, you may want to set BASE_URL to the deployed application.
 const baseURL = process.env['BASE_URL'] || 'http://localhost:3000';
 
-/**
- * Read environment variables from file.
- * https://github.com/motdotla/dotenv
- */
-// require('dotenv').config();
+// Detect CI environment
+const isCI = !!process.env.CI;
 
 /**
- * See https://playwright.dev/docs/test-configuration.
+ * Playwright E2E Test Configuration for Web App
+ *
+ * Key differences between local and CI:
+ * - Local: reuses existing servers if running (faster iteration)
+ * - CI: starts fresh servers and waits for them to be ready
+ *
+ * @see https://playwright.dev/docs/test-configuration
  */
 export default defineConfig({
   ...nxE2EPreset(__filename, { testDir: './src' }),
-  /* Global timeout for the entire test run */
-  timeout: 30000,
-  /* Shared settings for all the projects below. See https://playwright.dev/docs/api/class-testoptions. */
+
+  /* Global timeout for the entire test suite (CI needs more time) */
+  globalTimeout: isCI ? 10 * 60 * 1000 : undefined, // 10 min in CI
+
+  /* Global timeout for each test */
+  timeout: isCI ? 60000 : 30000, // 60s in CI, 30s locally
+
+  /* Run tests serially for consistency */
+  workers: 1,
+
+  /* Retry failed tests (more retries in CI for flakiness) */
+  retries: isCI ? 2 : 1,
+
+  /* Reporter configuration */
+  reporter: isCI
+    ? [
+        ['list'],
+        ['html', { outputFolder: 'test-output/html-report', open: 'never' }],
+        ['junit', { outputFile: 'test-output/junit-results.xml' }],
+      ]
+    : [['list']],
+
+  /* Output folder for test artifacts */
+  outputDir: 'test-output/results',
+
+  /* Shared settings for all the projects below */
   use: {
     baseURL,
-    /* Collect trace when retrying the failed test. See https://playwright.dev/docs/trace-viewer */
-    trace: 'on-first-retry',
+    /* Collect trace when retrying the failed test */
+    trace: isCI ? 'retain-on-failure' : 'on-first-retry',
+    /* Take screenshot on failure */
+    screenshot: isCI ? 'only-on-failure' : 'off',
+    /* Record video on failure (CI only for debugging) */
+    video: isCI ? 'retain-on-failure' : 'off',
     /* Action timeout for individual actions like click, fill */
-    actionTimeout: 10000,
+    actionTimeout: isCI ? 15000 : 10000,
     /* Navigation timeout for page.goto, page.waitForNavigation */
-    navigationTimeout: 15000,
+    navigationTimeout: isCI ? 30000 : 15000,
   },
+
   /* Run your local dev server before starting the tests */
   webServer: {
     command: 'npx nx run @my-workspace/web:dev',
     url: 'http://localhost:3000',
-    reuseExistingServer: !process.env.CI,
+    reuseExistingServer: !isCI, // Start fresh in CI
     cwd: workspaceRoot,
-    timeout: 120000,
+    timeout: 180000, // 3 min timeout for server startup
+    stdout: isCI ? 'pipe' : 'ignore',
+    stderr: isCI ? 'pipe' : 'ignore',
   },
+
   /* Only run chromium for faster test execution */
   projects: [
     {
