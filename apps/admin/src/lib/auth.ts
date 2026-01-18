@@ -1,198 +1,153 @@
-import type { User, AuthCredentials, SignupData, AuthResult } from './auth-types';
+/**
+ * Authentication module for admin app
+ *
+ * Provides authentication functions that communicate with admin-api.
+ * Uses Firebase session cookies for session management.
+ */
 
-const STORAGE_KEYS = {
-  USERS: 'peopleflow_users',
-  CURRENT_USER: 'peopleflow_current_user',
-} as const;
+import type {
+  User,
+  AuthCredentials,
+  SignupData,
+  AuthResult,
+} from './auth-types';
+import * as authClient from './api-client/auth-client';
 
 /**
- * Sample hardcoded admin account for testing
+ * Get current logged-in user from session
+ *
+ * Makes an API call to validate the session cookie and retrieve user profile.
+ * Returns null if not authenticated or session expired.
  */
-const SAMPLE_ADMIN: User = {
-  id: 'admin-001',
-  email: 'admin@peopleflow.com',
-  firstName: 'Admin',
-  lastName: 'User',
-  role: 'admin',
-  createdAt: new Date().toISOString(),
-};
-
-const SAMPLE_PASSWORD = 'admin123';
-
-/**
- * Get all registered users from localStorage
- */
-function getUsers(): Array<{ user: User; password: string }> {
-  if (typeof window === 'undefined') {
-    return [];
-  }
-
-  const stored = localStorage.getItem(STORAGE_KEYS.USERS);
-  if (!stored) {
-    return [];
-  }
-
-  try {
-    return JSON.parse(stored);
-  } catch {
-    return [];
-  }
-}
-
-/**
- * Save users to localStorage
- */
-function saveUsers(users: Array<{ user: User; password: string }>): void {
-  if (typeof window === 'undefined') {
-    return;
-  }
-
-  localStorage.setItem(STORAGE_KEYS.USERS, JSON.stringify(users));
-}
-
-/**
- * Get current logged-in user from localStorage
- */
-export function getCurrentUser(): User | null {
-  if (typeof window === 'undefined') {
+export async function getCurrentUser(): Promise<User | null> {
+  const session = await authClient.getSession();
+  if (!session) {
     return null;
   }
 
-  const stored = localStorage.getItem(STORAGE_KEYS.CURRENT_USER);
-  if (!stored) {
-    return null;
-  }
-
-  try {
-    return JSON.parse(stored);
-  } catch {
-    return null;
-  }
-}
-
-/**
- * Save current user to localStorage
- */
-function setCurrentUser(user: User): void {
-  if (typeof window === 'undefined') {
-    return;
-  }
-
-  localStorage.setItem(STORAGE_KEYS.CURRENT_USER, JSON.stringify(user));
-}
-
-/**
- * Clear current user from localStorage
- */
-export function clearCurrentUser(): void {
-  if (typeof window === 'undefined') {
-    return;
-  }
-
-  localStorage.removeItem(STORAGE_KEYS.CURRENT_USER);
+  return {
+    id: session.id,
+    firebaseUid: session.firebaseUid,
+    email: session.email,
+    firstName: session.firstName,
+    lastName: session.lastName,
+    role: session.role,
+    status: session.status,
+    createdAt: session.createdAt,
+    updatedAt: session.updatedAt,
+  };
 }
 
 /**
  * Login with email and password
- * Checks against sample admin account and registered users
+ *
+ * Authenticates with admin-api which verifies credentials with Firebase
+ * and creates a session cookie.
  */
-export function login(credentials: AuthCredentials): AuthResult {
-  const { email, password } = credentials;
+export async function login(credentials: AuthCredentials): Promise<AuthResult> {
+  const result = await authClient.signIn({
+    email: credentials.email,
+    password: credentials.password,
+  });
 
-  if (!email || !password) {
+  if (!result.success) {
     return {
       success: false,
-      error: 'Email and password are required',
+      error: result.error || 'Login failed',
     };
   }
 
-  // Check against sample admin account
-  if (email === SAMPLE_ADMIN.email && password === SAMPLE_PASSWORD) {
-    setCurrentUser(SAMPLE_ADMIN);
+  if (!result.user) {
     return {
-      success: true,
-      user: SAMPLE_ADMIN,
-    };
-  }
-
-  // Check against registered users
-  const users = getUsers();
-  const found = users.find(
-    (u) => u.user.email === email && u.password === password
-  );
-
-  if (found) {
-    setCurrentUser(found.user);
-    return {
-      success: true,
-      user: found.user,
+      success: false,
+      error: 'Login succeeded but no user data returned',
     };
   }
 
   return {
-    success: false,
-    error: 'Invalid email or password',
+    success: true,
+    user: {
+      id: result.user.id,
+      firebaseUid: result.user.firebaseUid,
+      email: result.user.email,
+      firstName: result.user.firstName,
+      lastName: result.user.lastName,
+      role: result.user.role,
+      status: result.user.status,
+      createdAt: result.user.createdAt,
+      updatedAt: result.user.updatedAt,
+    },
   };
 }
 
 /**
  * Signup a new user
- * Stores user data in localStorage
+ *
+ * Creates a Firebase account and MongoDB profile via admin-api.
+ * On success, user is automatically signed in with session cookie.
  */
-export function signup(data: SignupData): AuthResult {
-  const { email, password, firstName, lastName } = data;
+export async function signup(data: SignupData): Promise<AuthResult> {
+  const result = await authClient.signUp({
+    email: data.email,
+    password: data.password,
+    firstName: data.firstName,
+    lastName: data.lastName,
+  });
 
-  if (!email || !password || !firstName || !lastName) {
+  if (!result.success) {
     return {
       success: false,
-      error: 'All fields are required',
+      error: result.error || 'Signup failed',
     };
   }
 
-  // Check if email already exists
-  const users = getUsers();
-  const exists = users.some((u) => u.user.email === email);
-
-  if (exists || email === SAMPLE_ADMIN.email) {
+  if (!result.user) {
     return {
       success: false,
-      error: 'Email already registered',
+      error: 'Signup succeeded but no user data returned',
     };
   }
-
-  // Create new user
-  const newUser: User = {
-    id: `user-${Date.now()}`,
-    email,
-    firstName,
-    lastName,
-    role: 'user',
-    createdAt: new Date().toISOString(),
-  };
-
-  // Save user
-  users.push({ user: newUser, password });
-  saveUsers(users);
-
-  // Auto-login
-  setCurrentUser(newUser);
 
   return {
     success: true,
-    user: newUser,
+    user: {
+      id: result.user.id,
+      firebaseUid: result.user.firebaseUid,
+      email: result.user.email,
+      firstName: result.user.firstName,
+      lastName: result.user.lastName,
+      role: result.user.role,
+      status: result.user.status,
+      createdAt: result.user.createdAt,
+      updatedAt: result.user.updatedAt,
+    },
+    error: result.error, // May contain warning about auto-signin failure
   };
 }
 
 /**
  * Logout current user
+ *
+ * Clears the session cookie via admin-api.
  */
-export function logout(): void {
-  clearCurrentUser();
+export async function logout(): Promise<void> {
+  await authClient.signOut();
 }
 
 /**
  * Check if user is authenticated
+ *
+ * Quick check to see if valid session exists.
  */
-export function isAuthenticated(): boolean {
-  return getCurrentUser() !== null;
+export async function isAuthenticated(): Promise<boolean> {
+  return authClient.isAuthenticated();
+}
+
+/**
+ * Clear current user session
+ *
+ * Alias for logout to maintain backwards compatibility.
+ */
+export async function clearCurrentUser(): Promise<void> {
+  await logout();
 }

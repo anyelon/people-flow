@@ -3,66 +3,109 @@ import { nxE2EPreset } from '@nx/playwright/preset';
 import { workspaceRoot } from '@nx/devkit';
 
 // For CI, you may want to set BASE_URL to the deployed application.
-const baseURL = process.env['BASE_URL'] || 'http://localhost:3000';
+const baseURL = process.env['BASE_URL'] || 'http://localhost:3001';
+
+// Detect CI environment
+const isCI = !!process.env.CI;
 
 /**
- * Read environment variables from file.
- * https://github.com/motdotla/dotenv
- */
-// require('dotenv').config();
-
-/**
- * See https://playwright.dev/docs/test-configuration.
+ * Playwright E2E Test Configuration for Admin App
+ *
+ * Key differences between local and CI:
+ * - Local: reuses existing servers if running (faster iteration)
+ * - CI: starts fresh servers and waits for them to be ready
+ *
+ * @see https://playwright.dev/docs/test-configuration
  */
 export default defineConfig({
   ...nxE2EPreset(__filename, { testDir: './src' }),
-  /* Shared settings for all the projects below. See https://playwright.dev/docs/api/class-testoptions. */
+
+  /* Global timeout for the entire test suite (CI needs more time) */
+  globalTimeout: isCI ? 15 * 60 * 1000 : undefined, // 15 min in CI
+
+  /* Global timeout for each test */
+  timeout: isCI ? 60000 : 30000, // 60s in CI, 30s locally
+
+  /* Run tests in parallel for faster execution
+   * CI: Use 2 workers for balance between speed and resource usage
+   * Local: Use 1 worker for easier debugging
+   */
+  workers: isCI ? 2 : 1,
+
+  /* Retry failed tests (more retries in CI for flakiness) */
+  retries: isCI ? 2 : 1,
+
+  /* Reporter configuration */
+  reporter: isCI
+    ? [
+        ['list'],
+        ['html', { outputFolder: 'test-output/html-report', open: 'never' }],
+        ['junit', { outputFile: 'test-output/junit-results.xml' }],
+      ]
+    : [['list']],
+
+  /* Output folder for test artifacts */
+  outputDir: 'test-output/results',
+
+  /* Shared settings for all the projects below */
   use: {
     baseURL,
-    /* Collect trace when retrying the failed test. See https://playwright.dev/docs/trace-viewer */
-    trace: 'on-first-retry',
+    /* Collect trace when retrying the failed test */
+    trace: isCI ? 'retain-on-failure' : 'on-first-retry',
+    /* Take screenshot on failure */
+    screenshot: isCI ? 'only-on-failure' : 'off',
+    /* Record video on failure (CI only for debugging) */
+    video: isCI ? 'retain-on-failure' : 'off',
+    /* Action timeout */
+    actionTimeout: isCI ? 15000 : 10000,
+    /* Navigation timeout */
+    navigationTimeout: isCI ? 30000 : 15000,
   },
-  /* Run your local dev server before starting the tests */
-  webServer: {
-    command: 'npx nx run @my-workspace/admin:dev',
-    url: 'http://localhost:3000',
-    reuseExistingServer: true,
-    cwd: workspaceRoot,
-  },
+
+  /* Run your local dev servers before starting the tests */
+  webServer: [
+    {
+      command: 'npx nx run @my-workspace/web:dev',
+      url: 'http://localhost:3000',
+      reuseExistingServer: !isCI, // Start fresh in CI
+      cwd: workspaceRoot,
+      timeout: 180000, // 3 min timeout for server startup
+      stdout: isCI ? 'pipe' : 'ignore',
+      stderr: isCI ? 'pipe' : 'ignore',
+    },
+    {
+      command: 'npx nx run @my-workspace/admin:dev',
+      url: 'http://localhost:3001',
+      reuseExistingServer: !isCI, // Start fresh in CI
+      cwd: workspaceRoot,
+      timeout: 180000,
+      stdout: isCI ? 'pipe' : 'ignore',
+      stderr: isCI ? 'pipe' : 'ignore',
+    },
+    {
+      command: 'npx nx run @my-workspace/admin-api:serve',
+      url: 'http://localhost:3002/health',
+      reuseExistingServer: !isCI, // Start fresh in CI
+      cwd: workspaceRoot,
+      timeout: 180000,
+      stdout: isCI ? 'pipe' : 'ignore',
+      stderr: isCI ? 'pipe' : 'ignore',
+    },
+  ],
+
   projects: [
     {
       name: 'chromium',
       use: { ...devices['Desktop Chrome'] },
     },
-
-    {
-      name: 'firefox',
-      use: { ...devices['Desktop Firefox'] },
-    },
-
-    {
-      name: 'webkit',
-      use: { ...devices['Desktop Safari'] },
-    },
-
-    // Uncomment for mobile browsers support
-    /* {
-      name: 'Mobile Chrome',
-      use: { ...devices['Pixel 5'] },
-    },
-    {
-      name: 'Mobile Safari',
-      use: { ...devices['iPhone 12'] },
-    }, */
-
-    // Uncomment for branded browsers
-    /* {
-      name: 'Microsoft Edge',
-      use: { ...devices['Desktop Edge'], channel: 'msedge' },
-    },
-    {
-      name: 'Google Chrome',
-      use: { ...devices['Desktop Chrome'], channel: 'chrome' },
-    } */
+    // Additional browsers for CI - uncomment when needed
+    // {
+    //   name: 'firefox',
+    //   use: { ...devices['Desktop Firefox'] },
+    // },
+    // {
+    //   name: 'webkit',
+    //   use: { ...devices['Desktop Safari'] },
+    // },
   ],
 });

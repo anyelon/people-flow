@@ -4,6 +4,7 @@
 dist
 tmp
 out-tsc
+*.tsbuildinfo
 
 # dependencies
 node_modules
@@ -61,8 +62,8 @@ test-output
 # Logs
 *.log
 
-# Claude Code
-.claude/
-
 # Turbopack
 .turbo
+
+# Claude
+.claude/settings.local.json

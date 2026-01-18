@@ -1,16 +1,44 @@
 name: Test
 
 on:
-  push:
-    branches:
-      - '**'
   pull_request:
-    branches:
-      - main
+    types: [opened, synchronize, reopened]
+  workflow_dispatch:
+  workflow_call:
+
+# Cancel in-progress runs when a new commit is pushed to the same PR
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+env:
+  # Shared environment variables for all jobs
+  NODE_VERSION: '20'
+  # Firebase Emulator config
+  FIREBASE_AUTH_EMULATOR_HOST: localhost:9099
+  FIREBASE_PROJECT_ID: test-project
+  FIREBASE_CLIENT_EMAIL: test@test-project.iam.gserviceaccount.com
+  FIREBASE_PRIVATE_KEY: fake-key-for-emulator
+  # MongoDB config
+  MONGODB_URI: mongodb://localhost:27017
+  MONGODB_DATABASE: test_db
+  # Next.js public environment variables (required for frontend apps)
+  NEXT_PUBLIC_FIREBASE_API_KEY: fake-api-key-for-testing
+  NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN: test-project.firebaseapp.com
+  NEXT_PUBLIC_FIREBASE_PROJECT_ID: test-project
+  NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET: test-project.appspot.com
+  NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID: '123456789'
+  NEXT_PUBLIC_FIREBASE_APP_ID: '1:123456789:web:abcdef'
+  NEXT_PUBLIC_WEB_URL: http://localhost:3000
+  NEXT_PUBLIC_ADMIN_URL: http://localhost:3001
+  NEXT_PUBLIC_API_URL: http://localhost:3002
+  NEXT_PUBLIC_ADMIN_API_URL: http://localhost:3002
 
 jobs:
-  test:
+  unit-tests:
+    name: Unit Tests
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions:
       contents: read
       actions: read
@@ -24,20 +52,317 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: ${{ env.NODE_VERSION }}
           cache: 'npm'
 
       - name: Install dependencies
         run: npm ci
 
       - name: Derive appropriate SHAs for base and head for 'nx affected' commands
-        if: github.ref != 'refs/heads/main'
         uses: nrwl/nx-set-shas@v4
 
-      - name: Run all tests (main branch)
-        if: github.ref == 'refs/heads/main'
-        run: npx nx run-many -t test --all --parallel=3 --configuration=ci
+      - name: Run unit tests for affected projects
+        run: npx nx affected -t test --parallel=3 --configuration=ci --exclude=admin-api-component-tests,admin-e2e,web-e2e
 
-      - name: Run tests for affected projects (PRs and other branches)
-        if: github.ref != 'refs/heads/main'
-        run: npx nx affected -t test --parallel=3 --configuration=ci
+  component-tests:
+    name: Component Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      actions: read
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Derive appropriate SHAs for base and head for 'nx affected' commands
+        uses: nrwl/nx-set-shas@v4
+
+      - name: Start Docker services (MongoDB + Firebase Emulator)
+        run: |
+          echo "Starting Docker services..."
+          cd apps/admin-api-component-tests
+          docker compose -f docker-compose.test.yml up -d --wait
+          echo "Docker services started"
+        timeout-minutes: 5
+
+      - name: Verify Docker services are healthy
+        run: |
+          echo "Verifying Docker services..."
+
+          echo "Checking MongoDB..."
+          docker exec admin-api-test-mongodb mongosh --eval "db.adminCommand('ping')" --quiet
+          echo "MongoDB is ready"
+
+          echo "Checking Firebase Emulator..."
+          for i in {1..30}; do
+            if curl -sf http://localhost:4000/ > /dev/null 2>&1; then
+              echo "Firebase Emulator UI is ready"
+              break
+            fi
+            echo "Waiting for Firebase Emulator... ($i/30)"
+            sleep 2
+          done
+
+          nc -z localhost 9099 || (echo "Firebase Auth emulator port not open" && exit 1)
+          echo "Firebase Auth emulator is ready on port 9099"
+
+          echo ""
+          echo "Docker services status:"
+          docker ps --format "table {{.Names}}\t{{.Status}}\t{{.Ports}}"
+        timeout-minutes: 2
+
+      - name: Run component tests
+        run: |
+          echo "Running component tests..."
+          npx nx test admin-api-component-tests --verbose
+        timeout-minutes: 10
+
+      - name: Stop Docker services
+        if: always()
+        run: |
+          echo "Stopping Docker services..."
+          cd apps/admin-api-component-tests
+          docker compose -f docker-compose.test.yml down -v
+          echo "Docker services stopped"
+
+  e2e-tests:
+    name: E2E Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      actions: read
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Derive appropriate SHAs for base and head for 'nx affected' commands
+        uses: nrwl/nx-set-shas@v4
+
+      - name: Install Playwright browsers
+        run: |
+          echo "Installing Playwright browsers..."
+          npx playwright install --with-deps chromium
+          echo "Playwright browsers installed"
+
+      - name: Start Docker services (MongoDB + Firebase Emulator)
+        run: |
+          echo "Starting Docker services for E2E..."
+          cd apps/admin-api-component-tests
+          docker compose -f docker-compose.test.yml up -d --wait
+          echo "Docker services started"
+        timeout-minutes: 5
+
+      - name: Verify Docker services are healthy
+        run: |
+          echo "Verifying Docker services for E2E..."
+
+          echo "Checking MongoDB..."
+          docker exec admin-api-test-mongodb mongosh --eval "db.adminCommand('ping')" --quiet
+          echo "MongoDB is ready"
+
+          echo "Checking Firebase Emulator..."
+          for i in {1..30}; do
+            if curl -sf http://localhost:4000/ > /dev/null 2>&1; then
+              echo "Firebase Emulator UI is ready"
+              break
+            fi
+            echo "Waiting for Firebase Emulator... ($i/30)"
+            sleep 2
+          done
+
+          nc -z localhost 9099 || (echo "Firebase Auth emulator port not open" && exit 1)
+          echo "Firebase Auth emulator is ready on port 9099"
+        timeout-minutes: 2
+
+      - name: Create environment files for E2E
+        run: |
+          echo "Creating environment files..."
+
+          # Admin API environment
+          cat > apps/admin-api/.env << 'ENVEOF'
+          FIREBASE_PROJECT_ID=test-project
+          FIREBASE_CLIENT_EMAIL=test@test-project.iam.gserviceaccount.com
+          FIREBASE_PRIVATE_KEY=fake-key-for-emulator
+          FIREBASE_API_KEY=fake-api-key-for-testing
+          FIREBASE_AUTH_EMULATOR_HOST=localhost:9099
+          MONGODB_URI=mongodb://localhost:27017/test_db
+          MONGODB_DATABASE=test_db
+          PORT=3002
+          NODE_ENV=test
+          LOG_LEVEL=info
+          ENVEOF
+
+          # Admin app environment
+          cat > apps/admin/.env << 'ENVEOF'
+          NEXT_PUBLIC_FIREBASE_API_KEY=fake-api-key-for-testing
+          NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN=test-project.firebaseapp.com
+          NEXT_PUBLIC_FIREBASE_PROJECT_ID=test-project
+          NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET=test-project.appspot.com
+          NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID=123456789
+          NEXT_PUBLIC_FIREBASE_APP_ID=1:123456789:web:abcdef
+          NEXT_PUBLIC_WEB_URL=http://localhost:3000
+          NEXT_PUBLIC_ADMIN_URL=http://localhost:3001
+          NEXT_PUBLIC_API_URL=http://localhost:3002
+          NEXT_PUBLIC_ADMIN_API_URL=http://localhost:3002
+          ENVEOF
+
+          # Web app environment
+          cat > apps/web/.env << 'ENVEOF'
+          NEXT_PUBLIC_FIREBASE_API_KEY=fake-api-key-for-testing
+          NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN=test-project.firebaseapp.com
+          NEXT_PUBLIC_FIREBASE_PROJECT_ID=test-project
+          NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET=test-project.appspot.com
+          NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID=123456789
+          NEXT_PUBLIC_FIREBASE_APP_ID=1:123456789:web:abcdef
+          NEXT_PUBLIC_WEB_URL=http://localhost:3000
+          NEXT_PUBLIC_ADMIN_URL=http://localhost:3001
+          NEXT_PUBLIC_API_URL=http://localhost:3002
+          ENVEOF
+
+          echo "Environment files created"
+
+      - name: Run E2E tests
+        env:
+          # Enable Playwright debug output
+          DEBUG: pw:webserver
+          # Force output flushing
+          FORCE_COLOR: 1
+          CI: true
+        run: |
+          echo "=========================================="
+          echo "Running E2E tests"
+          echo "=========================================="
+          echo "Environment:"
+          echo "  - FIREBASE_AUTH_EMULATOR_HOST: localhost:9099"
+          echo "  - MONGODB_URI: mongodb://localhost:27017"
+          echo "  - CI: true"
+          echo "  - DEBUG: pw:webserver"
+          echo ""
+          echo "Playwright will start and manage:"
+          echo "  - web app (port 3000)"
+          echo "  - admin app (port 3001)"
+          echo "  - admin-api (port 3002)"
+          echo ""
+          echo "This process typically takes 10-15 minutes."
+          echo "=========================================="
+          echo ""
+
+          # Start a background job to print heartbeat messages
+          (
+            while true; do
+              sleep 45
+              echo ""
+              echo "[$(date +%H:%M:%S)] Status check..."
+              if ss -tlnp 2>/dev/null | grep -q ':3000'; then
+                echo "  ✓ Web server (3000) is running"
+              else
+                echo "  ⏳ Web server (3000) starting..."
+              fi
+              if ss -tlnp 2>/dev/null | grep -q ':3001'; then
+                echo "  ✓ Admin server (3001) is running"
+              else
+                echo "  ⏳ Admin server (3001) starting..."
+              fi
+              if ss -tlnp 2>/dev/null | grep -q ':3002'; then
+                echo "  ✓ Admin API (3002) is running"
+              else
+                echo "  ⏳ Admin API (3002) starting..."
+              fi
+              echo ""
+            done
+          ) &
+          HEARTBEAT_PID=$!
+
+          # Run E2E tests with verbose output and stream output immediately
+          # Use stdbuf to force line-buffered output
+          echo "Starting Nx E2E test runner..."
+          stdbuf -oL -eL npx nx affected -t e2e --parallel=1 --verbose --output-style=stream 2>&1 | tee e2e-output.log
+          EXIT_CODE=${PIPESTATUS[0]}
+
+          # Kill the heartbeat job
+          kill $HEARTBEAT_PID 2>/dev/null || true
+
+          # Print summary
+          echo ""
+          echo "=========================================="
+          if [ $EXIT_CODE -eq 0 ]; then
+            echo "✓ E2E tests completed successfully!"
+          else
+            echo "✗ E2E tests failed with exit code: $EXIT_CODE"
+            echo "Check logs above and uploaded artifacts for details."
+          fi
+          echo "=========================================="
+
+          exit $EXIT_CODE
+        timeout-minutes: 15
+
+      - name: Upload Playwright report
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: playwright-report
+          path: |
+            apps/admin-e2e/test-output/
+            apps/web-e2e/test-output/
+          retention-days: 7
+
+      - name: Upload Playwright traces
+        uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-traces
+          path: |
+            apps/admin-e2e/test-output/results/
+            apps/web-e2e/test-output/results/
+          retention-days: 7
+
+      - name: Stop Docker services
+        if: always()
+        run: |
+          echo "Stopping Docker services..."
+          cd apps/admin-api-component-tests
+          docker compose -f docker-compose.test.yml down -v
+          echo "Docker services stopped"
+
+      - name: Print debug info on failure
+        if: failure()
+        run: |
+          echo "E2E tests failed. Debug information:"
+          echo ""
+          echo "Docker containers:"
+          docker ps -a
+          echo ""
+          echo "Docker logs (MongoDB):"
+          docker logs admin-api-test-mongodb 2>&1 | tail -50 || true
+          echo ""
+          echo "Docker logs (Firebase):"
+          docker logs admin-api-test-firebase 2>&1 | tail -50 || true
+          echo ""
+          echo "Port usage:"
+          ss -tlnp | grep -E ':(3000|3001|3002|9099|4000|27017)' || true

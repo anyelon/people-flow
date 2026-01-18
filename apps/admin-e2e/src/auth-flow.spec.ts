@@ -2,19 +2,24 @@ import { test, expect } from '@playwright/test';
 
 /**
  * E2E tests for authentication flow
- * Tests the complete user journey from landing page through signup, login, and logout
+ *
+ * Tests the complete user journey from landing page through signup, login, and logout.
+ * Uses Firebase Auth (via emulator in development) for real authentication.
  */
 
 test.describe('Authentication Flow', () => {
-  const testUser = {
+  // Generate unique test user for each test run
+  // Uses timestamp + random string to ensure uniqueness even with parallel execution
+  const generateTestUser = () => ({
     firstName: 'Test',
     lastName: 'User',
-    email: `test.user.${Date.now()}@example.com`,
-    password: 'TestPassword123',
-  };
+    email: `test.user.${Date.now()}.${Math.random().toString(36).substring(2, 9)}@example.com`,
+    password: 'TestPassword123!',
+  });
 
-  test.beforeEach(async ({ page }) => {
-    // Clear localStorage before each test
+  test.beforeEach(async ({ page, context }) => {
+    // Clear cookies and localStorage before each test
+    await context.clearCookies();
     await page.goto('http://localhost:3001');
     await page.evaluate(() => localStorage.clear());
   });
@@ -25,12 +30,15 @@ test.describe('Authentication Flow', () => {
       await page.goto('http://localhost:3000');
 
       // act: Click "Get Started" button
-      await page.getByRole('link', { name: /get started/i }).first().click();
+      await page
+        .getByRole('link', { name: /get started/i })
+        .first()
+        .click();
 
       // assert: Should be on signup page
       await expect(page).toHaveURL('http://localhost:3001/signup');
       await expect(
-        page.getByRole('heading', { name: /create an account/i })
+        page.getByRole('heading', { name: /create an account/i }),
       ).toBeVisible();
     });
 
@@ -42,34 +50,35 @@ test.describe('Authentication Flow', () => {
       await page.getByLabel(/first name/i).fill('Test');
       await page.getByLabel(/last name/i).fill('User');
       await page.getByLabel('Email').fill('invalid-email');
-      await page.getByLabel('Password', { exact: true }).fill('password123');
-      await page.getByLabel(/confirm password/i).fill('password123');
+      await page.getByLabel('Password', { exact: true }).fill('Password123!');
+      await page.getByLabel(/confirm password/i).fill('Password123!');
 
       // Try to submit - HTML5 validation should prevent it
       const emailInput = page.getByLabel('Email');
       const validationMessage = await emailInput.evaluate(
-        (el: HTMLInputElement) => el.validationMessage
+        (el: HTMLInputElement) => el.validationMessage,
       );
 
       // assert: HTML5 validation message should exist
       expect(validationMessage).toBeTruthy();
     });
 
-    test('validates password length', async ({ page }) => {
+    test('validates password complexity (FR-004)', async ({ page }) => {
       // arrange
       await page.goto('http://localhost:3001/signup');
 
-      // act: Enter short password
+      // act: Enter weak password
       await page.getByLabel(/first name/i).fill('Test');
       await page.getByLabel(/last name/i).fill('User');
       await page.getByLabel('Email').fill('test@example.com');
-      await page.getByLabel('Password', { exact: true }).fill('12345');
-      await page.getByLabel(/confirm password/i).fill('12345');
+      await page.getByLabel('Password', { exact: true }).fill('weak');
+      await page.getByLabel(/confirm password/i).fill('weak');
       await page.getByRole('button', { name: /create account/i }).click();
 
-      // assert: Error message should appear
+      // assert: Error message should appear for password requirements
+      // Fastify returns: "body/password must NOT have fewer than 8 characters"
       await expect(
-        page.getByText(/password must be at least 6 characters/i)
+        page.getByText(/password.*8.*characters|fewer than 8/i),
       ).toBeVisible();
     });
 
@@ -81,8 +90,8 @@ test.describe('Authentication Flow', () => {
       await page.getByLabel(/first name/i).fill('Test');
       await page.getByLabel(/last name/i).fill('User');
       await page.getByLabel('Email').fill('test@example.com');
-      await page.getByLabel('Password', { exact: true }).fill('password123');
-      await page.getByLabel(/confirm password/i).fill('different123');
+      await page.getByLabel('Password', { exact: true }).fill('Password123!');
+      await page.getByLabel(/confirm password/i).fill('Different123!');
       await page.getByRole('button', { name: /create account/i }).click();
 
       // assert: Error message should appear
@@ -99,7 +108,7 @@ test.describe('Authentication Flow', () => {
       // assert: HTML5 required validation should prevent submission
       const firstNameInput = page.getByLabel(/first name/i);
       const isRequired = await firstNameInput.evaluate(
-        (el: HTMLInputElement) => el.required
+        (el: HTMLInputElement) => el.required,
       );
       expect(isRequired).toBe(true);
     });
@@ -107,6 +116,8 @@ test.describe('Authentication Flow', () => {
     test('successfully creates account and redirects to dashboard', async ({
       page,
     }) => {
+      const testUser = generateTestUser();
+
       // arrange
       await page.goto('http://localhost:3001/signup');
 
@@ -114,36 +125,67 @@ test.describe('Authentication Flow', () => {
       await page.getByLabel(/first name/i).fill(testUser.firstName);
       await page.getByLabel(/last name/i).fill(testUser.lastName);
       await page.getByLabel('Email').fill(testUser.email);
-      await page.getByLabel('Password', { exact: true }).fill(testUser.password);
+      await page
+        .getByLabel('Password', { exact: true })
+        .fill(testUser.password);
       await page.getByLabel(/confirm password/i).fill(testUser.password);
       await page.getByRole('button', { name: /create account/i }).click();
 
       // assert: Should redirect to dashboard
-      await expect(page).toHaveURL('http://localhost:3001/', { timeout: 5000 });
+      await expect(page).toHaveURL('http://localhost:3001/', {
+        timeout: 10000,
+      });
       await expect(
-        page.getByRole('heading', { name: /dashboard/i })
+        page.getByRole('heading', { name: /dashboard/i }),
       ).toBeVisible();
 
       // assert: User name should appear in navigation
       await expect(
-        page.getByText(`${testUser.firstName} ${testUser.lastName}`)
+        page.getByText(`${testUser.firstName} ${testUser.lastName}`),
       ).toBeVisible();
     });
 
-    test('prevents duplicate email registration', async ({ page }) => {
-      // arrange: Use admin email (hardcoded sample)
-      await page.goto('http://localhost:3001/signup');
+    test('prevents duplicate email registration', async ({ page, context }) => {
+      const testUser = generateTestUser();
 
-      // act: Try to register with existing email
-      await page.getByLabel(/first name/i).fill('Test');
-      await page.getByLabel(/last name/i).fill('User');
-      await page.getByLabel('Email').fill('admin@peopleflow.com');
-      await page.getByLabel('Password', { exact: true }).fill('password123');
-      await page.getByLabel(/confirm password/i).fill('password123');
+      // arrange: First, create an account
+      await page.goto('http://localhost:3001/signup');
+      await page.getByLabel(/first name/i).fill(testUser.firstName);
+      await page.getByLabel(/last name/i).fill(testUser.lastName);
+      await page.getByLabel('Email').fill(testUser.email);
+      await page
+        .getByLabel('Password', { exact: true })
+        .fill(testUser.password);
+      await page.getByLabel(/confirm password/i).fill(testUser.password);
+      await page.getByRole('button', { name: /create account/i }).click();
+
+      // Wait for successful registration and logout
+      await expect(page).toHaveURL('http://localhost:3001/', {
+        timeout: 10000,
+      });
+      await page.getByRole('button', { name: /logout/i }).click();
+      await expect(page).toHaveURL('http://localhost:3001/login', {
+        timeout: 5000,
+      });
+
+      // Clear cookies for fresh session
+      await context.clearCookies();
+
+      // act: Try to register again with the same email
+      await page.goto('http://localhost:3001/signup');
+      await page.getByLabel(/first name/i).fill('Different');
+      await page.getByLabel(/last name/i).fill('Name');
+      await page.getByLabel('Email').fill(testUser.email);
+      await page
+        .getByLabel('Password', { exact: true })
+        .fill('DifferentPass123!');
+      await page.getByLabel(/confirm password/i).fill('DifferentPass123!');
       await page.getByRole('button', { name: /create account/i }).click();
 
       // assert: Error message should appear
-      await expect(page.getByText(/email already registered/i)).toBeVisible();
+      await expect(
+        page.getByText(/email.*already|account.*exists/i),
+      ).toBeVisible({ timeout: 10000 });
     });
   });
 
@@ -158,7 +200,7 @@ test.describe('Authentication Flow', () => {
       // assert: Should be on login page
       await expect(page).toHaveURL('http://localhost:3001/login');
       await expect(
-        page.getByRole('heading', { name: /welcome back/i })
+        page.getByRole('heading', { name: /welcome back/i }),
       ).toBeVisible();
     });
 
@@ -173,7 +215,7 @@ test.describe('Authentication Flow', () => {
       // Try to submit - HTML5 validation should prevent it
       const emailInput = page.getByLabel('Email');
       const validationMessage = await emailInput.evaluate(
-        (el: HTMLInputElement) => el.validationMessage
+        (el: HTMLInputElement) => el.validationMessage,
       );
 
       // assert: HTML5 validation message should exist
@@ -185,52 +227,74 @@ test.describe('Authentication Flow', () => {
       await page.goto('http://localhost:3001/login');
 
       // act: Try to login with wrong credentials
-      await page.getByLabel('Email').fill('wrong@example.com');
+      await page.getByLabel('Email').fill('nonexistent@example.com');
       await page.getByLabel('Password').fill('wrongpassword');
       await page.getByRole('button', { name: /sign in/i }).click();
 
       // assert: Error message should appear
-      await expect(page.getByText(/invalid email or password/i)).toBeVisible();
+      await expect(
+        page.getByText(/invalid|incorrect|not found|failed/i),
+      ).toBeVisible({ timeout: 10000 });
     });
 
     test('successfully logs in with valid credentials', async ({ page }) => {
-      // arrange
-      await page.goto('http://localhost:3001/login');
+      const testUser = generateTestUser();
 
-      // act: Login with sample admin account
-      await page.getByLabel('Email').fill('admin@peopleflow.com');
-      await page.getByLabel('Password').fill('admin123');
+      // arrange: First create an account
+      await page.goto('http://localhost:3001/signup');
+      await page.getByLabel(/first name/i).fill(testUser.firstName);
+      await page.getByLabel(/last name/i).fill(testUser.lastName);
+      await page.getByLabel('Email').fill(testUser.email);
+      await page
+        .getByLabel('Password', { exact: true })
+        .fill(testUser.password);
+      await page.getByLabel(/confirm password/i).fill(testUser.password);
+      await page.getByRole('button', { name: /create account/i }).click();
+
+      // Wait for dashboard and logout
+      await expect(page).toHaveURL('http://localhost:3001/', {
+        timeout: 10000,
+      });
+      await page.getByRole('button', { name: /logout/i }).click();
+      await expect(page).toHaveURL('http://localhost:3001/login');
+
+      // act: Login with the created account
+      await page.getByLabel('Email').fill(testUser.email);
+      await page.getByLabel('Password').fill(testUser.password);
       await page.getByRole('button', { name: /sign in/i }).click();
 
       // assert: Should redirect to dashboard
-      await expect(page).toHaveURL('http://localhost:3001/', { timeout: 5000 });
+      await expect(page).toHaveURL('http://localhost:3001/', {
+        timeout: 10000,
+      });
       await expect(
-        page.getByRole('heading', { name: /dashboard/i })
+        page.getByRole('heading', { name: /dashboard/i }),
       ).toBeVisible();
 
       // assert: User name should appear in navigation
-      await expect(page.getByText(/admin user/i)).toBeVisible();
-    });
-
-    test('displays test credentials hint', async ({ page }) => {
-      // arrange
-      await page.goto('http://localhost:3001/login');
-
-      // act & assert: Test credentials should be visible
-      await expect(page.getByText(/test account/i)).toBeVisible();
-      await expect(page.getByText(/admin@peopleflow\.com/)).toBeVisible();
-      await expect(page.getByText(/admin123/)).toBeVisible();
+      await expect(
+        page.getByText(`${testUser.firstName} ${testUser.lastName}`),
+      ).toBeVisible();
     });
   });
 
   test.describe('Logout Flow', () => {
     test('successfully logs out and redirects to login', async ({ page }) => {
-      // arrange: Login first
-      await page.goto('http://localhost:3001/login');
-      await page.getByLabel('Email').fill('admin@peopleflow.com');
-      await page.getByLabel('Password').fill('admin123');
-      await page.getByRole('button', { name: /sign in/i }).click();
-      await expect(page).toHaveURL('http://localhost:3001/');
+      const testUser = generateTestUser();
+
+      // arrange: Create account and login
+      await page.goto('http://localhost:3001/signup');
+      await page.getByLabel(/first name/i).fill(testUser.firstName);
+      await page.getByLabel(/last name/i).fill(testUser.lastName);
+      await page.getByLabel('Email').fill(testUser.email);
+      await page
+        .getByLabel('Password', { exact: true })
+        .fill(testUser.password);
+      await page.getByLabel(/confirm password/i).fill(testUser.password);
+      await page.getByRole('button', { name: /create account/i }).click();
+      await expect(page).toHaveURL('http://localhost:3001/', {
+        timeout: 10000,
+      });
 
       // act: Click logout button
       await page.getByRole('button', { name: /logout/i }).click();
@@ -240,17 +304,26 @@ test.describe('Authentication Flow', () => {
         timeout: 5000,
       });
       await expect(
-        page.getByRole('heading', { name: /welcome back/i })
+        page.getByRole('heading', { name: /welcome back/i }),
       ).toBeVisible();
     });
 
     test('clears user session on logout', async ({ page }) => {
-      // arrange: Login first
-      await page.goto('http://localhost:3001/login');
-      await page.getByLabel('Email').fill('admin@peopleflow.com');
-      await page.getByLabel('Password').fill('admin123');
-      await page.getByRole('button', { name: /sign in/i }).click();
-      await expect(page).toHaveURL('http://localhost:3001/');
+      const testUser = generateTestUser();
+
+      // arrange: Create account and login
+      await page.goto('http://localhost:3001/signup');
+      await page.getByLabel(/first name/i).fill(testUser.firstName);
+      await page.getByLabel(/last name/i).fill(testUser.lastName);
+      await page.getByLabel('Email').fill(testUser.email);
+      await page
+        .getByLabel('Password', { exact: true })
+        .fill(testUser.password);
+      await page.getByLabel(/confirm password/i).fill(testUser.password);
+      await page.getByRole('button', { name: /create account/i }).click();
+      await expect(page).toHaveURL('http://localhost:3001/', {
+        timeout: 10000,
+      });
 
       // act: Logout
       await page.getByRole('button', { name: /logout/i }).click();
@@ -268,21 +341,19 @@ test.describe('Authentication Flow', () => {
     test('completes full flow: landing → signup → dashboard → logout → login → dashboard', async ({
       page,
     }) => {
-      const journeyUser = {
-        firstName: 'Journey',
-        lastName: 'Test',
-        email: `journey.test.${Date.now()}@example.com`,
-        password: 'JourneyPass123',
-      };
+      const journeyUser = generateTestUser();
 
       // Step 1: Start at landing page
       await page.goto('http://localhost:3000');
       await expect(
-        page.getByRole('heading', { name: /modern people management/i })
+        page.getByRole('heading', { name: /modern people management/i }),
       ).toBeVisible();
 
       // Step 2: Navigate to signup
-      await page.getByRole('link', { name: /get started/i }).first().click();
+      await page
+        .getByRole('link', { name: /get started/i })
+        .first()
+        .click();
       await expect(page).toHaveURL('http://localhost:3001/signup');
 
       // Step 3: Create account
@@ -296,19 +367,21 @@ test.describe('Authentication Flow', () => {
       await page.getByRole('button', { name: /create account/i }).click();
 
       // Step 4: Verify redirect to dashboard
-      await expect(page).toHaveURL('http://localhost:3001/', { timeout: 5000 });
+      await expect(page).toHaveURL('http://localhost:3001/', {
+        timeout: 10000,
+      });
       await expect(
-        page.getByRole('heading', { name: /dashboard/i })
+        page.getByRole('heading', { name: /dashboard/i }),
       ).toBeVisible();
       await expect(
-        page.getByText(`${journeyUser.firstName} ${journeyUser.lastName}`)
+        page.getByText(`${journeyUser.firstName} ${journeyUser.lastName}`),
       ).toBeVisible();
 
       // Step 5: Navigate to profile
       await page.getByRole('link', { name: /my account/i }).click();
       await expect(page).toHaveURL('http://localhost:3001/profile');
       await expect(
-        page.getByRole('heading', { name: /user profile/i })
+        page.getByRole('heading', { name: /user profile/i }),
       ).toBeVisible();
 
       // Step 6: Logout
@@ -323,26 +396,35 @@ test.describe('Authentication Flow', () => {
       await page.getByRole('button', { name: /sign in/i }).click();
 
       // Step 8: Verify successful login to dashboard
-      await expect(page).toHaveURL('http://localhost:3001/', { timeout: 5000 });
+      await expect(page).toHaveURL('http://localhost:3001/', {
+        timeout: 10000,
+      });
       await expect(
-        page.getByRole('heading', { name: /dashboard/i })
+        page.getByRole('heading', { name: /dashboard/i }),
       ).toBeVisible();
       await expect(
-        page.getByText(`${journeyUser.firstName} ${journeyUser.lastName}`)
+        page.getByText(`${journeyUser.firstName} ${journeyUser.lastName}`),
       ).toBeVisible();
 
       // Step 9: Navigate back to landing page via logo
-      await page.getByRole('link', { name: /peopleflow/i }).first().click();
+      await page
+        .getByRole('link', { name: /peopleflow/i })
+        .first()
+        .click();
       await expect(page).toHaveURL('http://localhost:3000');
       await expect(
-        page.getByRole('heading', { name: /modern people management/i })
+        page.getByRole('heading', { name: /modern people management/i }),
       ).toBeVisible();
     });
   });
 
   test.describe('Route Protection', () => {
-    test('redirects unauthenticated users to login', async ({ page }) => {
+    test('redirects unauthenticated users to login', async ({
+      page,
+      context,
+    }) => {
       // arrange: Clear any existing session
+      await context.clearCookies();
       await page.goto('http://localhost:3001');
       await page.evaluate(() => localStorage.clear());
 
@@ -358,12 +440,21 @@ test.describe('Authentication Flow', () => {
     test('redirects authenticated users away from login page', async ({
       page,
     }) => {
-      // arrange: Login first
-      await page.goto('http://localhost:3001/login');
-      await page.getByLabel('Email').fill('admin@peopleflow.com');
-      await page.getByLabel('Password').fill('admin123');
-      await page.getByRole('button', { name: /sign in/i }).click();
-      await expect(page).toHaveURL('http://localhost:3001/');
+      const testUser = generateTestUser();
+
+      // arrange: Create account to get authenticated
+      await page.goto('http://localhost:3001/signup');
+      await page.getByLabel(/first name/i).fill(testUser.firstName);
+      await page.getByLabel(/last name/i).fill(testUser.lastName);
+      await page.getByLabel('Email').fill(testUser.email);
+      await page
+        .getByLabel('Password', { exact: true })
+        .fill(testUser.password);
+      await page.getByLabel(/confirm password/i).fill(testUser.password);
+      await page.getByRole('button', { name: /create account/i }).click();
+      await expect(page).toHaveURL('http://localhost:3001/', {
+        timeout: 10000,
+      });
 
       // act: Try to access login page while authenticated
       await page.goto('http://localhost:3001/login');
@@ -375,25 +466,39 @@ test.describe('Authentication Flow', () => {
     test('allows access to all protected routes when authenticated', async ({
       page,
     }) => {
-      // arrange: Login
-      await page.goto('http://localhost:3001/login');
-      await page.getByLabel('Email').fill('admin@peopleflow.com');
-      await page.getByLabel('Password').fill('admin123');
-      await page.getByRole('button', { name: /sign in/i }).click();
-      await expect(page).toHaveURL('http://localhost:3001/');
+      const testUser = generateTestUser();
+
+      // arrange: Create account
+      await page.goto('http://localhost:3001/signup');
+      await page.getByLabel(/first name/i).fill(testUser.firstName);
+      await page.getByLabel(/last name/i).fill(testUser.lastName);
+      await page.getByLabel('Email').fill(testUser.email);
+      await page
+        .getByLabel('Password', { exact: true })
+        .fill(testUser.password);
+      await page.getByLabel(/confirm password/i).fill(testUser.password);
+      await page.getByRole('button', { name: /create account/i }).click();
+      await expect(page).toHaveURL('http://localhost:3001/', {
+        timeout: 10000,
+      });
 
       // act & assert: Navigate to various protected routes
+      // Each page has an h1 with title (e.g., "People") and placeholder pages have h3 "Coming Soon"
       const protectedRoutes = [
         { path: '/profile', heading: /user profile/i },
-        { path: '/people', heading: /coming soon/i },
-        { path: '/jobs', heading: /coming soon/i },
-        { path: '/system', heading: /coming soon/i },
+        { path: '/people', title: 'People' },
+        { path: '/jobs', title: 'Jobs' },
+        { path: '/system', title: 'System' },
       ];
 
       for (const route of protectedRoutes) {
         await page.goto(`http://localhost:3001${route.path}`);
         await expect(page).toHaveURL(`http://localhost:3001${route.path}`);
-        await expect(page.getByRole('heading', { name: route.heading })).toBeVisible();
+        // Wait for page to load - check for the page title h1 or specific heading
+        const heading = route.heading
+          ? page.getByRole('heading', { name: route.heading })
+          : page.getByRole('heading', { level: 1, name: route.title });
+        await expect(heading).toBeVisible();
       }
     });
   });

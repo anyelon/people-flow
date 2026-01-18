@@ -3,31 +3,53 @@
 import { useEffect, useState } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import { getCurrentUser } from '@/lib/auth';
+import type { User } from '@/lib/auth-types';
 import { LeftNav } from '../left-nav';
 
 /**
  * Protected layout wrapper
  * Checks authentication and includes left navigation for authenticated pages
  */
-export function ProtectedLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+export function ProtectedLayout({
+  children,
+}: Readonly<{ children: React.ReactNode }>) {
   const router = useRouter();
   const pathname = usePathname();
   const [isChecking, setIsChecking] = useState(true);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [user, setUser] = useState<User | null>(null);
 
   useEffect(() => {
-    const user = getCurrentUser();
-    const publicPaths = ['/login', '/signup'];
-    const isPublicPath = publicPaths.includes(pathname);
+    // Reset checking state when pathname changes to avoid showing stale UI
+    setIsChecking(true);
 
-    if (!user && !isPublicPath) {
-      router.push('/login');
-    } else if (user && isPublicPath) {
-      router.push('/');
-    } else {
-      setIsAuthenticated(!!user);
-      setIsChecking(false);
-    }
+    const checkAuth = async () => {
+      const publicPaths = ['/login', '/signup'];
+      const isPublicPath = publicPaths.includes(pathname);
+
+      try {
+        const currentUser = await getCurrentUser();
+
+        if (!currentUser && !isPublicPath) {
+          router.push('/login');
+        } else if (currentUser && isPublicPath) {
+          router.push('/');
+        } else {
+          setUser(currentUser);
+          setIsAuthenticated(!!currentUser);
+          setIsChecking(false);
+        }
+      } catch {
+        // On error, redirect to login for protected pages
+        if (!isPublicPath) {
+          router.push('/login');
+        } else {
+          setIsChecking(false);
+        }
+      }
+    };
+
+    checkAuth();
   }, [router, pathname]);
 
   if (isChecking) {
@@ -49,10 +71,8 @@ export function ProtectedLayout({ children }: Readonly<{ children: React.ReactNo
   // Authenticated pages - with left navigation
   return (
     <div className="flex h-screen overflow-hidden">
-      <LeftNav />
-      <main className="flex-1 overflow-y-auto lg:ml-64">
-        {children}
-      </main>
+      <LeftNav user={user} />
+      <main className="flex-1 overflow-y-auto lg:ml-64">{children}</main>
     </div>
   );
 }

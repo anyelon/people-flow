@@ -18,7 +18,7 @@ import { login } from '@/lib/auth';
 
 /**
  * Login page
- * Allows users to authenticate with email and password
+ * Allows users to authenticate with email and password via Firebase
  */
 export default function LoginPage() {
   const router = useRouter();
@@ -27,18 +27,25 @@ export default function LoginPage() {
   const [error, setError] = useState('');
   const [isLoading, setIsLoading] = useState(false);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
     setIsLoading(true);
 
-    const result = login({ email, password });
+    try {
+      const result = await login({ email, password });
 
-    if (result.success) {
-      router.push('/');
-      router.refresh();
-    } else {
-      setError(result.error || 'Login failed');
+      if (result.success) {
+        router.push('/');
+        router.refresh();
+      } else {
+        setError(result.error || 'Login failed');
+        setIsLoading(false);
+      }
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : 'An unexpected error occurred',
+      );
       setIsLoading(false);
     }
   };
@@ -62,9 +69,11 @@ export default function LoginPage() {
               <Input
                 id="email"
                 type="email"
-                placeholder="admin@peopleflow.com"
+                placeholder="your@email.com"
                 value={email}
-                onChange={(e) => setEmail(e.target.value)}
+                onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+                  setEmail(e.target.value)
+                }
                 required
                 disabled={isLoading}
               />
@@ -77,7 +86,9 @@ export default function LoginPage() {
                 type="password"
                 placeholder="Enter your password"
                 value={password}
-                onChange={(e) => setPassword(e.target.value)}
+                onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+                  setPassword(e.target.value)
+                }
                 required
                 disabled={isLoading}
               />
@@ -88,12 +99,6 @@ export default function LoginPage() {
                 {error}
               </div>
             )}
-
-            <div className="text-sm text-muted-foreground bg-muted p-3 rounded-md">
-              <p className="font-medium mb-1">Test Account:</p>
-              <p>Email: admin@peopleflow.com</p>
-              <p>Password: admin123</p>
-            </div>
 
             <Button type="submit" className="w-full" disabled={isLoading}>
               {isLoading ? 'Signing in...' : 'Sign in'}

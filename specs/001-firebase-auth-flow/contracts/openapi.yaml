@@ -1,0 +1,620 @@
+openapi: 3.1.0
+info:
+  title: PeopleFlow Admin API
+  description: Authentication, user management, and RBAC API for PeopleFlow platform
+  version: 1.0.0
+  contact:
+    name: PeopleFlow API Support
+    email: api-support@peopleflow.com
+
+servers:
+  - url: http://localhost:3001
+    description: Development
+  - url: https://api.peopleflow.com
+    description: Production
+
+components:
+  securitySchemes:
+    sessionCookie:
+      type: apiKey
+      in: cookie
+      name: session
+      description: Firebase Admin SDK session cookie (httpOnly, secure, sameSite=strict)
+
+  schemas:
+    SignUpRequest:
+      type: object
+      required:
+        - email
+        - firstName
+        - lastName
+        - password
+      properties:
+        email:
+          type: string
+          format: email
+          description: User's email address (RFC 5322 format)
+          example: user@example.com
+        firstName:
+          type: string
+          minLength: 1
+          maxLength: 50
+          pattern: ^[a-zA-ZÀ-ÿ\s'-]+$
+          description: User's first name (alphabetic + spaces/hyphens/apostrophes)
+          example: John
+        lastName:
+          type: string
+          minLength: 1
+          maxLength: 50
+          pattern: ^[a-zA-ZÀ-ÿ\s'-]+$
+          description: User's last name (alphabetic + spaces/hyphens/apostrophes)
+          example: Doe
+        password:
+          type: string
+          minLength: 8
+          description: Password (min 8 chars, uppercase, lowercase, number, special char)
+          example: SecurePass123!
+
+    SignInRequest:
+      type: object
+      required:
+        - email
+        - password
+      properties:
+        email:
+          type: string
+          format: email
+          description: User's email address
+          example: user@example.com
+        password:
+          type: string
+          description: User's password
+          example: SecurePass123!
+
+    UserProfileResponse:
+      type: object
+      properties:
+        firebaseUID:
+          type: string
+          description: Firebase user ID (UUID)
+          example: abc123def456ghi789
+        email:
+          type: string
+          format: email
+          description: User's email address
+          example: user@example.com
+        firstName:
+          type: string
+          description: User's first name
+          example: John
+        lastName:
+          type: string
+          description: User's last name
+          example: Doe
+        displayName:
+          type: string
+          description: User's display name
+          example: John Doe
+        avatarURL:
+          type: string
+          format: uri
+          description: URL to user's avatar image
+          example: https://example.com/avatars/user123.jpg
+        role:
+          type: string
+          description: User's RBAC role
+          example: user
+          enum:
+            - admin
+            - user
+            - guest
+        createdAt:
+          type: string
+          format: date-time
+          description: Profile creation timestamp (ISO 8601)
+          example: '2026-01-15T10:30:00Z'
+        updatedAt:
+          type: string
+          format: date-time
+          description: Last profile update timestamp (ISO 8601)
+          example: '2026-01-15T12:45:00Z'
+        status:
+          type: string
+          description: Account status
+          example: active
+          enum:
+            - active
+            - suspended
+            - deleted
+
+    UpdateProfileRequest:
+      type: object
+      properties:
+        firstName:
+          type: string
+          minLength: 1
+          maxLength: 50
+          pattern: ^[a-zA-ZÀ-ÿ\s'-]+$
+          description: Updated first name
+          example: Jane
+        lastName:
+          type: string
+          minLength: 1
+          maxLength: 50
+          pattern: ^[a-zA-ZÀ-ÿ\s'-]+$
+          description: Updated last name
+          example: Smith
+        displayName:
+          type: string
+          minLength: 1
+          maxLength: 100
+          description: Updated display name
+          example: Jane Smith
+        avatarURL:
+          type: string
+          format: uri
+          description: Updated avatar URL
+          example: https://example.com/avatars/user456.jpg
+
+    RBACRoleResponse:
+      type: object
+      properties:
+        roleName:
+          type: string
+          description: Role identifier
+          example: admin
+        displayName:
+          type: string
+          description: Human-readable role name
+          example: Administrator
+        description:
+          type: string
+          description: Role description
+          example: Full system access, can modify all entities and manage permissions
+        permissions:
+          type: array
+          items:
+            $ref: '#/components/schemas/Permission'
+          description: Permissions granted to this role
+        createdAt:
+          type: string
+          format: date-time
+          description: Role creation timestamp
+          example: '2026-01-15T10:00:00Z'
+        updatedAt:
+          type: string
+          format: date-time
+          description: Last role update timestamp
+          example: '2026-01-15T10:00:00Z'
+
+    Permission:
+      type: object
+      required:
+        - entity
+        - operations
+      properties:
+        entity:
+          type: string
+          description: Entity this permission applies to
+          example: users
+        operations:
+          type: array
+          items:
+            type: string
+            enum:
+              - read
+              - write
+              - list
+              - delete
+          description: Allowed operations on this entity
+          example:
+            - read
+            - list
+        conditions:
+          type: object
+          additionalProperties: true
+          description: Optional attribute-based access control conditions
+          example:
+            ownProfile: true
+
+    UpdateRBACRoleRequest:
+      type: object
+      properties:
+        displayName:
+          type: string
+          minLength: 3
+          maxLength: 100
+          description: Updated human-readable role name
+          example: Super Administrator
+        description:
+          type: string
+          maxLength: 500
+          description: Updated role description
+          example: Full system access with additional privileges
+        permissions:
+          type: array
+          items:
+            $ref: '#/components/schemas/Permission'
+          description: Updated permissions for this role
+
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: string
+          description: Error code
+          example: VALIDATION_ERROR
+        message:
+          type: string
+          description: Human-readable error message
+          example: Invalid email format
+        details:
+          type: object
+          additionalProperties: true
+          description: Additional error details (field-specific validation errors, etc.)
+          example:
+            email: Email must be a valid RFC 5322 address
+            password: Password must contain at least one uppercase letter
+
+paths:
+  /api/auth/sign-up:
+    post:
+      summary: Register new user
+      description: Create new user account in Firebase and corresponding profile in MongoDB
+      operationId: signUp
+      tags:
+        - Authentication
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SignUpRequest'
+      responses:
+        '201':
+          description: User registered successfully and automatically signed in
+          headers:
+            Set-Cookie:
+              description: Firebase session cookie
+              schema:
+                type: string
+                example: session=abc123...; HttpOnly; Secure; SameSite=Strict; Max-Age=86400
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserProfileResponse'
+        '400':
+          description: Invalid request (validation error)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Email already registered
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/auth/sign-in:
+    post:
+      summary: Sign in existing user
+      description: Authenticate user and create session cookie
+      operationId: signIn
+      tags:
+        - Authentication
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SignInRequest'
+      responses:
+        '200':
+          description: User signed in successfully
+          headers:
+            Set-Cookie:
+              description: Firebase session cookie
+              schema:
+                type: string
+                example: session=abc123...; HttpOnly; Secure; SameSite=Strict; Max-Age=86400
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserProfileResponse'
+        '401':
+          description: Invalid credentials
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/auth/sign-out:
+    post:
+      summary: Sign out current user
+      description: Revoke session cookie and end user session
+      operationId: signOut
+      tags:
+        - Authentication
+      security:
+        - sessionCookie: []
+      responses:
+        '204':
+          description: User signed out successfully
+          headers:
+            Set-Cookie:
+              description: Session cookie cleared
+              schema:
+                type: string
+                example: session=; Max-Age=0
+        '401':
+          description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/users/me:
+    get:
+      summary: Get current user profile
+      description: Retrieve authenticated user's profile from MongoDB
+      operationId: getCurrentUser
+      tags:
+        - Users
+      security:
+        - sessionCookie: []
+      responses:
+        '200':
+          description: User profile retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserProfileResponse'
+        '401':
+          description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+    patch:
+      summary: Update current user profile
+      description: Update authenticated user's profile (firstName, lastName, displayName, avatarURL)
+      operationId: updateCurrentUser
+      tags:
+        - Users
+      security:
+        - sessionCookie: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateProfileRequest'
+      responses:
+        '200':
+          description: User profile updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserProfileResponse'
+        '400':
+          description: Invalid request (validation error)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/users:
+    get:
+      summary: List all users
+      description: List all users with pagination and filtering (admin-only or users with list permission)
+      operationId: listUsers
+      tags:
+        - Users
+      security:
+        - sessionCookie: []
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+            minimum: 1
+          description: Page number
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 20
+            minimum: 1
+            maximum: 100
+          description: Number of users per page
+        - name: role
+          in: query
+          schema:
+            type: string
+            enum:
+              - admin
+              - user
+              - guest
+          description: Filter by role
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum:
+              - active
+              - suspended
+              - deleted
+          description: Filter by status
+      responses:
+        '200':
+          description: Users list retrieved successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  users:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/UserProfileResponse'
+                  pagination:
+                    type: object
+                    properties:
+                      page:
+                        type: integer
+                        example: 1
+                      limit:
+                        type: integer
+                        example: 20
+                      total:
+                        type: integer
+                        example: 150
+                      totalPages:
+                        type: integer
+                        example: 8
+        '401':
+          description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Not authorized (requires 'list' permission on 'users' entity)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/rbac/roles:
+    get:
+      summary: List all RBAC roles
+      description: Retrieve all RBAC roles with their permissions
+      operationId: listRoles
+      tags:
+        - RBAC
+      security:
+        - sessionCookie: []
+      responses:
+        '200':
+          description: Roles list retrieved successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  roles:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/RBACRoleResponse'
+        '401':
+          description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/rbac/roles/{roleName}:
+    get:
+      summary: Get RBAC role details
+      description: Retrieve specific RBAC role by name
+      operationId: getRole
+      tags:
+        - RBAC
+      security:
+        - sessionCookie: []
+      parameters:
+        - name: roleName
+          in: path
+          required: true
+          schema:
+            type: string
+          description: Role name (e.g., 'admin', 'user', 'guest')
+      responses:
+        '200':
+          description: Role retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RBACRoleResponse'
+        '401':
+          description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Role not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+    patch:
+      summary: Update RBAC role
+      description: Update role permissions (admin-only)
+      operationId: updateRole
+      tags:
+        - RBAC
+      security:
+        - sessionCookie: []
+      parameters:
+        - name: roleName
+          in: path
+          required: true
+          schema:
+            type: string
+          description: Role name to update
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateRBACRoleRequest'
+      responses:
+        '200':
+          description: Role updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RBACRoleResponse'
+        '400':
+          description: Invalid request (validation error)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Not authorized (requires admin role)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Role not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+tags:
+  - name: Authentication
+    description: Sign-up, sign-in, sign-out endpoints
+  - name: Users
+    description: User profile management endpoints
+  - name: RBAC
+    description: Role-based access control management endpoints

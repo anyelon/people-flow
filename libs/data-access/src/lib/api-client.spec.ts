@@ -1,32 +1,41 @@
-import { fetchFromApi, get, post, ApiClientError } from './api-client';
+import { get, post, ApiClientError } from './api-client.js';
 
 // Mock fetch globally
 global.fetch = jest.fn();
 
 describe('data-access/api-client', () => {
+  // Get the actual API_BASE_URL that will be used by the code under test
+  const getExpectedUrl = (path: string): string => {
+    const baseUrl = process.env['NEXT_PUBLIC_API_URL'] || '/api';
+    return `${baseUrl}${path}`;
+  };
+
   beforeEach(() => {
     jest.resetAllMocks();
   });
 
   describe('when making GET requests', () => {
     it('fetches data successfully', async () => {
-      const mockData = { message: 'Success', timestamp: '2025-01-14T00:00:00Z' };
+      const mockData = {
+        message: 'Success',
+        timestamp: '2025-01-14T00:00:00Z',
+      };
       (global.fetch as jest.Mock).mockResolvedValueOnce({
         ok: true,
         json: async () => mockData,
       });
 
-      const result = await get('/api/hello');
+      const result = await get('/hello');
 
       expect(result).toEqual(mockData);
       expect(global.fetch).toHaveBeenCalledWith(
-        '/api/hello',
+        getExpectedUrl('/hello'),
         expect.objectContaining({
           method: 'GET',
           headers: expect.objectContaining({
             'Content-Type': 'application/json',
           }),
-        })
+        }),
       );
     });
 
@@ -40,7 +49,7 @@ describe('data-access/api-client', () => {
         }),
       });
 
-      await expect(get('/api/invalid')).rejects.toThrow(ApiClientError);
+      await expect(get('/invalid')).rejects.toThrow(ApiClientError);
     });
   });
 
@@ -52,15 +61,15 @@ describe('data-access/api-client', () => {
         json: async () => mockData,
       });
 
-      const result = await post('/api/users', { name: 'Test' });
+      const result = await post('/users', { name: 'Test' });
 
       expect(result).toEqual(mockData);
       expect(global.fetch).toHaveBeenCalledWith(
-        '/api/users',
+        getExpectedUrl('/users'),
         expect.objectContaining({
           method: 'POST',
           body: JSON.stringify({ name: 'Test' }),
-        })
+        }),
       );
     });
   });
@@ -77,7 +86,7 @@ describe('data-access/api-client', () => {
       });
 
       try {
-        await get('/api/error');
+        await get('/error');
       } catch (error) {
         expect(error).toBeInstanceOf(ApiClientError);
         expect((error as ApiClientError).statusCode).toBe(500);

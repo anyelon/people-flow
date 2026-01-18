@@ -7,7 +7,7 @@ import {
   Button,
   Badge,
 } from '@my-workspace/ui';
-import { Shield, Smartphone, MapPin, Monitor, CheckCircle2, XCircle } from 'lucide-react';
+import { Shield, MapPin, Monitor, CheckCircle2, XCircle } from 'lucide-react';
 import { sampleUserSecurity } from '@/lib/sample-data';
 
 /**

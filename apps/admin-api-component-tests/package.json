@@ -1,0 +1,113 @@
+{
+  "name": "@my-workspace/admin-api-component-tests",
+  "version": "0.0.1",
+  "private": true,
+  "scripts": {
+    "docker:up": "docker compose -f docker-compose.test.yml up -d --wait",
+    "docker:down": "docker compose -f docker-compose.test.yml down -v",
+    "docker:logs": "docker compose -f docker-compose.test.yml logs -f",
+    "pretest": "npm run docker:up",
+    "posttest": "npm run docker:down"
+  },
+  "nx": {
+    "targets": {
+      "build": {
+        "executor": "@nx/esbuild:esbuild",
+        "outputs": [
+          "{options.outputPath}"
+        ],
+        "defaultConfiguration": "production",
+        "options": {
+          "platform": "node",
+          "outputPath": "apps/admin-api-component-tests/dist",
+          "format": [
+            "cjs"
+          ],
+          "bundle": false,
+          "main": "apps/admin-api-component-tests/src/main.ts",
+          "tsConfig": "apps/admin-api-component-tests/tsconfig.app.json",
+          "assets": [
+            "apps/admin-api-component-tests/src/assets"
+          ],
+          "esbuildOptions": {
+            "sourcemap": true,
+            "outExtension": {
+              ".js": ".js"
+            }
+          }
+        },
+        "configurations": {
+          "development": {},
+          "production": {
+            "esbuildOptions": {
+              "sourcemap": false,
+              "outExtension": {
+                ".js": ".js"
+              }
+            }
+          }
+        }
+      },
+      "prune-lockfile": {
+        "dependsOn": [
+          "build"
+        ],
+        "cache": true,
+        "executor": "@nx/js:prune-lockfile",
+        "outputs": [
+          "{workspaceRoot}/apps/admin-api-component-tests/dist/package.json",
+          "{workspaceRoot}/apps/admin-api-component-tests/dist/package-lock.json"
+        ],
+        "options": {
+          "buildTarget": "build"
+        }
+      },
+      "copy-workspace-modules": {
+        "dependsOn": [
+          "build"
+        ],
+        "cache": true,
+        "outputs": [
+          "{workspaceRoot}/apps/admin-api-component-tests/dist/workspace_modules"
+        ],
+        "executor": "@nx/js:copy-workspace-modules",
+        "options": {
+          "buildTarget": "build"
+        }
+      },
+      "prune": {
+        "dependsOn": [
+          "prune-lockfile",
+          "copy-workspace-modules"
+        ],
+        "executor": "nx:noop"
+      },
+      "serve": {
+        "continuous": true,
+        "executor": "@nx/js:node",
+        "defaultConfiguration": "development",
+        "dependsOn": [
+          "build"
+        ],
+        "options": {
+          "buildTarget": "@my-workspace/admin-api-component-tests:build",
+          "runBuildTargetDependencies": false
+        },
+        "configurations": {
+          "development": {
+            "buildTarget": "@my-workspace/admin-api-component-tests:build:development"
+          },
+          "production": {
+            "buildTarget": "@my-workspace/admin-api-component-tests:build:production"
+          }
+        }
+      },
+      "test": {
+        "options": {
+          "passWithNoTests": true
+        }
+      }
+    }
+  },
+  "dependencies": {}
+}
