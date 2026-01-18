@@ -247,16 +247,78 @@ jobs:
           echo "Environment files created"
 
       - name: Run E2E tests
+        env:
+          # Enable Playwright debug output
+          DEBUG: pw:webserver
+          # Force output flushing
+          FORCE_COLOR: 1
+          CI: true
         run: |
-          echo "Running E2E tests..."
+          echo "=========================================="
+          echo "Running E2E tests"
+          echo "=========================================="
           echo "Environment:"
           echo "  - FIREBASE_AUTH_EMULATOR_HOST: localhost:9099"
           echo "  - MONGODB_URI: mongodb://localhost:27017"
           echo "  - CI: true"
+          echo "  - DEBUG: pw:webserver"
+          echo ""
+          echo "Playwright will start and manage:"
+          echo "  - web app (port 3000)"
+          echo "  - admin app (port 3001)"
+          echo "  - admin-api (port 3002)"
+          echo ""
+          echo "This process typically takes 10-15 minutes."
+          echo "=========================================="
           echo ""
 
-          # Run E2E tests with verbose output
-          npx nx affected -t e2e --parallel=1 --verbose
+          # Start a background job to print heartbeat messages
+          (
+            while true; do
+              sleep 45
+              echo ""
+              echo "[$(date +%H:%M:%S)] Status check..."
+              if ss -tlnp 2>/dev/null | grep -q ':3000'; then
+                echo "  ✓ Web server (3000) is running"
+              else
+                echo "  ⏳ Web server (3000) starting..."
+              fi
+              if ss -tlnp 2>/dev/null | grep -q ':3001'; then
+                echo "  ✓ Admin server (3001) is running"
+              else
+                echo "  ⏳ Admin server (3001) starting..."
+              fi
+              if ss -tlnp 2>/dev/null | grep -q ':3002'; then
+                echo "  ✓ Admin API (3002) is running"
+              else
+                echo "  ⏳ Admin API (3002) starting..."
+              fi
+              echo ""
+            done
+          ) &
+          HEARTBEAT_PID=$!
+
+          # Run E2E tests with verbose output and stream output immediately
+          # Use stdbuf to force line-buffered output
+          echo "Starting Nx E2E test runner..."
+          stdbuf -oL -eL npx nx affected -t e2e --parallel=1 --verbose --output-style=stream 2>&1 | tee e2e-output.log
+          EXIT_CODE=${PIPESTATUS[0]}
+
+          # Kill the heartbeat job
+          kill $HEARTBEAT_PID 2>/dev/null || true
+
+          # Print summary
+          echo ""
+          echo "=========================================="
+          if [ $EXIT_CODE -eq 0 ]; then
+            echo "✓ E2E tests completed successfully!"
+          else
+            echo "✗ E2E tests failed with exit code: $EXIT_CODE"
+            echo "Check logs above and uploaded artifacts for details."
+          fi
+          echo "=========================================="
+
+          exit $EXIT_CODE
         timeout-minutes: 15
 
       - name: Upload Playwright report
