@@ -49,7 +49,17 @@ async function main(): Promise<void> {
           : true, // Allow all origins in development
       credentials: true,
       methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-      allowedHeaders: ['Content-Type', 'Authorization'],
+      // Allow common headers plus any browser-sent headers
+      allowedHeaders: [
+        'Content-Type',
+        'Authorization',
+        'Cookie',
+        'X-Requested-With',
+        'Accept',
+        'Origin',
+      ],
+      // Expose headers that client can read
+      exposedHeaders: ['Set-Cookie'],
     });
 
     // Cookie support for session management

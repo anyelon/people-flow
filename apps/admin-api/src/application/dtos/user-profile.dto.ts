@@ -61,3 +61,25 @@ export interface UserProfileResponse {
    */
   updatedAt: string;
 }
+
+/**
+ * Update profile request DTO
+ *
+ * Represents the data that can be updated by a user on their profile.
+ * Only firstName and lastName are currently updateable by users.
+ *
+ * Role and status changes require admin permissions and use separate endpoints.
+ */
+export interface UpdateProfileRequest {
+  /**
+   * User's first name (optional)
+   * Must match validation rules: 1-50 characters, alphabetic + spaces/hyphens/apostrophes
+   */
+  firstName?: string;
+
+  /**
+   * User's last name (optional)
+   * Must match validation rules: 1-50 characters, alphabetic + spaces/hyphens/apostrophes
+   */
+  lastName?: string;
+}

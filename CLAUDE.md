@@ -20,13 +20,14 @@ Nx monorepo with Next.js 16, React 19, and TypeScript. Testing setup includes Je
 Apps go under the /apps directory
 
 - **web**: Next.js 16 marketing website (localhost:3000)
-  - React 19
-  - TypeScript for type safety
-  - Tailwind CSS for styling
-  - shadcn/ui for component library
+  - **Purpose**: Pure marketing site - landing pages, pricing, about, etc.
+  - **NO authentication** - serves as gateway directing users to admin app
+  - React 19, TypeScript, Tailwind CSS, shadcn/ui
   - Server-side rendering with Next.js App Router
 
 - **admin**: Next.js 16 admin dashboard (localhost:3002)
+  - **Purpose**: The actual application where ALL users (regular users AND admins) authenticate and use the platform
+  - **Has authentication**: Sign-up, sign-in, and all authenticated features
   - React 19
   - Firebase Authentication integration
   - Protected routes with session validation
@@ -501,6 +502,23 @@ For detailed technology-specific guidelines, refer to these skill files in `.cla
 
 ## Recent Changes
 
+**2026-01-18** - Application Architecture Clarification:
+
+- **CRITICAL**: Web app (localhost:3000) is PURE MARKETING only - NO authentication
+- **Admin app (localhost:3002)** is where ALL users (regular users AND admins) authenticate and use the platform
+- Web app serves as gateway directing users to admin app for sign-up/sign-in
+- Removed unnecessary auth pages from web app that were incorrectly implemented
+- All authentication logic, sign-up, sign-in, and user features are in admin app only
+- Updated CLAUDE.md and tasks.md to reflect this architectural decision
+
+**2026-01-18** - Phase 6 (User Story 2 - Sign In) Complete:
+
+- Implemented sign-in functionality (backend already existed from Phase 4.5)
+- Created component tests for sign-in endpoint (auth.component.spec.ts, session.component.spec.ts)
+- Fixed component test failures by correcting API response format expectations
+- All 59 component tests passing (sign-in, session management, RBAC, protected routes)
+- Session cookie validation and sharing working correctly across apps
+
 **2026-01-18** - CI/CD Testing Infrastructure Complete:
 
 - Fixed critical E2E test failures (12 tests) by adding missing FIREBASE_API_KEY to admin-api CI configuration
@@ -563,3 +581,20 @@ For detailed technology-specific guidelines, refer to these skill files in `.cla
 - Added GitHub Actions CI/CD workflow
 - Configured Dependabot for dependency updates
 - Set up Nx monorepo structure with workspace configuration
+
+**2026-01-18** - User Profile Management & CORS Configuration:
+
+- Implemented complete user profile management feature (GET /api/users/me, PATCH /api/users/me)
+- Created users API client with getProfile() and updateProfile() functions
+- Updated PersonalSection component to fetch and update real user data via API
+- **FIXED CORS PREFLIGHT FAILURES**: Updated CORS configuration to include necessary headers:
+  - Added Cookie, Accept, Origin, X-Requested-With to allowedHeaders
+  - Added Set-Cookie to exposedHeaders for session cookie visibility
+  - Original config only had Content-Type and Authorization, causing preflight failures
+- **CRITICAL TESTING GOTCHA - Why Tests Don't Catch CORS Issues**:
+  - **Component tests**: Use `fastify.inject()` which bypasses HTTP layer entirely - NO CORS checks happen
+  - **E2E tests**: Use real HTTP requests and DO test CORS, but only when servers run on different origins
+  - **Port configuration**: admin app (localhost:3001) → admin-api (localhost:3002) = cross-origin requests
+  - **Recommendation**: Always manually test cross-origin requests in browser during development
+- All tests passing: 171 unit tests, 75 component tests, E2E coverage for profile operations
+- Test coverage: unit (domain/app layer), component (infrastructure/integration), E2E (user workflows)

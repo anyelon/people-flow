@@ -587,4 +587,287 @@ describe('Users API Endpoint Protection (US5)', () => {
       });
     });
   });
+
+  describe('GET /api/users/me (T147)', () => {
+    beforeEach(async () => {
+      await cleanupTestUsers();
+    });
+
+    describe('without authentication', () => {
+      it('returns 401 Unauthorized', async () => {
+        // Act
+        const response = await testServer.getInstance().inject({
+          method: 'GET',
+          url: '/api/users/me',
+        });
+
+        // Assert
+        expect(response.statusCode).toBe(401);
+        const body = JSON.parse(response.body);
+        expect(body.error.code).toBe('UNAUTHORIZED');
+      });
+    });
+
+    describe('with authentication', () => {
+      it('returns 200 OK with current user profile', async () => {
+        // Arrange: Create authenticated user
+        const userData = {
+          firstName: 'Current',
+          lastName: 'User',
+          email: `current.user.${Date.now()}@example.com`,
+          password: 'TestPassword123!',
+        };
+        const { sessionToken, firebaseUid } = await signUpAndSignIn(userData);
+
+        // Act: Get current user's profile
+        const response = await testServer.getInstance().inject({
+          method: 'GET',
+          url: '/api/users/me',
+          headers: {
+            Cookie: `session=${sessionToken}`,
+          },
+        });
+
+        // Assert
+        expect(response.statusCode).toBe(200);
+        const body = JSON.parse(response.body);
+        expect(body.firebaseUid).toBe(firebaseUid);
+        expect(body.email).toBe(userData.email);
+        expect(body.firstName).toBe(userData.firstName);
+        expect(body.lastName).toBe(userData.lastName);
+        expect(body.role).toBe('user');
+        expect(body.status).toBe('active');
+      });
+    });
+  });
+
+  describe('PATCH /api/users/me (T148)', () => {
+    beforeEach(async () => {
+      await cleanupTestUsers();
+    });
+
+    describe('without authentication', () => {
+      it('returns 401 Unauthorized', async () => {
+        // Act
+        const response = await testServer.getInstance().inject({
+          method: 'PATCH',
+          url: '/api/users/me',
+          payload: {
+            firstName: 'Updated',
+          },
+        });
+
+        // Assert
+        expect(response.statusCode).toBe(401);
+        const body = JSON.parse(response.body);
+        expect(body.error.code).toBe('UNAUTHORIZED');
+      });
+    });
+
+    describe('with authentication', () => {
+      it('returns 200 OK and updates firstName', async () => {
+        // Arrange: Create authenticated user
+        const userData = {
+          firstName: 'Original',
+          lastName: 'Name',
+          email: `update.first.${Date.now()}@example.com`,
+          password: 'TestPassword123!',
+        };
+        const { sessionToken } = await signUpAndSignIn(userData);
+
+        // Act: Update firstName
+        const response = await testServer.getInstance().inject({
+          method: 'PATCH',
+          url: '/api/users/me',
+          headers: {
+            Cookie: `session=${sessionToken}`,
+          },
+          payload: {
+            firstName: 'UpdatedFirst',
+          },
+        });
+
+        // Assert
+        expect(response.statusCode).toBe(200);
+        const body = JSON.parse(response.body);
+        expect(body.firstName).toBe('UpdatedFirst');
+        expect(body.lastName).toBe(userData.lastName); // Unchanged
+        expect(body.email).toBe(userData.email);
+      });
+
+      it('returns 200 OK and updates lastName', async () => {
+        // Arrange: Create authenticated user
+        const userData = {
+          firstName: 'First',
+          lastName: 'Original',
+          email: `update.last.${Date.now()}@example.com`,
+          password: 'TestPassword123!',
+        };
+        const { sessionToken } = await signUpAndSignIn(userData);
+
+        // Act: Update lastName
+        const response = await testServer.getInstance().inject({
+          method: 'PATCH',
+          url: '/api/users/me',
+          headers: {
+            Cookie: `session=${sessionToken}`,
+          },
+          payload: {
+            lastName: 'UpdatedLast',
+          },
+        });
+
+        // Assert
+        expect(response.statusCode).toBe(200);
+        const body = JSON.parse(response.body);
+        expect(body.firstName).toBe(userData.firstName); // Unchanged
+        expect(body.lastName).toBe('UpdatedLast');
+      });
+
+      it('returns 200 OK and updates both firstName and lastName', async () => {
+        // Arrange: Create authenticated user
+        const userData = {
+          firstName: 'Original',
+          lastName: 'Name',
+          email: `update.both.${Date.now()}@example.com`,
+          password: 'TestPassword123!',
+        };
+        const { sessionToken } = await signUpAndSignIn(userData);
+
+        // Act: Update both fields
+        const response = await testServer.getInstance().inject({
+          method: 'PATCH',
+          url: '/api/users/me',
+          headers: {
+            Cookie: `session=${sessionToken}`,
+          },
+          payload: {
+            firstName: 'NewFirst',
+            lastName: 'NewLast',
+          },
+        });
+
+        // Assert
+        expect(response.statusCode).toBe(200);
+        const body = JSON.parse(response.body);
+        expect(body.firstName).toBe('NewFirst');
+        expect(body.lastName).toBe('NewLast');
+      });
+
+      it('returns 400 Bad Request for invalid firstName (too short)', async () => {
+        // Arrange: Create authenticated user
+        const { sessionToken } = await signUpAndSignIn({
+          firstName: 'Valid',
+          lastName: 'Name',
+          email: `invalid.first.${Date.now()}@example.com`,
+          password: 'TestPassword123!',
+        });
+
+        // Act: Send invalid firstName (empty string)
+        const response = await testServer.getInstance().inject({
+          method: 'PATCH',
+          url: '/api/users/me',
+          headers: {
+            Cookie: `session=${sessionToken}`,
+          },
+          payload: {
+            firstName: '',
+          },
+        });
+
+        // Assert
+        expect(response.statusCode).toBe(400);
+        const body = JSON.parse(response.body);
+        expect(body.error.code).toBe('VALIDATION_ERROR');
+        expect(body.error.message).toContain('First');
+      });
+
+      it('returns 400 Bad Request for invalid firstName (too long)', async () => {
+        // Arrange: Create authenticated user
+        const { sessionToken } = await signUpAndSignIn({
+          firstName: 'Valid',
+          lastName: 'Name',
+          email: `invalid.long.${Date.now()}@example.com`,
+          password: 'TestPassword123!',
+        });
+
+        // Act: Send invalid firstName (> 50 characters)
+        const response = await testServer.getInstance().inject({
+          method: 'PATCH',
+          url: '/api/users/me',
+          headers: {
+            Cookie: `session=${sessionToken}`,
+          },
+          payload: {
+            firstName: 'A'.repeat(51),
+          },
+        });
+
+        // Assert
+        expect(response.statusCode).toBe(400);
+        const body = JSON.parse(response.body);
+        expect(body.error.code).toBe('VALIDATION_ERROR');
+      });
+
+      it('returns 400 Bad Request for invalid lastName', async () => {
+        // Arrange: Create authenticated user
+        const { sessionToken } = await signUpAndSignIn({
+          firstName: 'Valid',
+          lastName: 'Name',
+          email: `invalid.last.${Date.now()}@example.com`,
+          password: 'TestPassword123!',
+        });
+
+        // Act: Send invalid lastName (empty string)
+        const response = await testServer.getInstance().inject({
+          method: 'PATCH',
+          url: '/api/users/me',
+          headers: {
+            Cookie: `session=${sessionToken}`,
+          },
+          payload: {
+            lastName: '',
+          },
+        });
+
+        // Assert
+        expect(response.statusCode).toBe(400);
+        const body = JSON.parse(response.body);
+        expect(body.error.code).toBe('VALIDATION_ERROR');
+        expect(body.error.message).toContain('Last');
+      });
+
+      it('ignores fields other than firstName and lastName', async () => {
+        // Arrange: Create authenticated user
+        const userData = {
+          firstName: 'Original',
+          lastName: 'Name',
+          email: `ignore.fields.${Date.now()}@example.com`,
+          password: 'TestPassword123!',
+        };
+        const { sessionToken } = await signUpAndSignIn(userData);
+
+        // Act: Try to update role and status (should be ignored)
+        const response = await testServer.getInstance().inject({
+          method: 'PATCH',
+          url: '/api/users/me',
+          headers: {
+            Cookie: `session=${sessionToken}`,
+          },
+          payload: {
+            firstName: 'Updated',
+            role: 'admin', // Should be ignored
+            status: 'suspended', // Should be ignored
+          },
+        });
+
+        // Assert: Updates firstName but ignores role and status
+        expect(response.statusCode).toBe(200);
+        const body = JSON.parse(response.body);
+        expect(body.firstName).toBe('Updated');
+        expect(body.role).toBe('user'); // Unchanged
+        expect(body.status).toBe('active'); // Unchanged
+      });
+    });
+  });
 });

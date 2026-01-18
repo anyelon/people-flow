@@ -72,7 +72,7 @@ describe('MongoUserRepository', () => {
           lastName: 'Doe',
           role: 'user',
           status: 'active',
-        })
+        }),
       );
     });
 
@@ -146,7 +146,7 @@ describe('MongoUserRepository', () => {
           role: 'admin',
           status: 'active',
           metadata: { source: 'signup' },
-        })
+        }),
       );
     });
 
@@ -180,7 +180,7 @@ describe('MongoUserRepository', () => {
         expect.objectContaining({
           createdAt: expect.any(Date),
           updatedAt: expect.any(Date),
-        })
+        }),
       );
     });
   });
@@ -239,6 +239,284 @@ describe('MongoUserRepository', () => {
       expect(result.success).toBe(false);
       if (!result.success) {
         expect(result.error.message).toBe('Connection timeout');
+      }
+    });
+  });
+
+  describe('update', () => {
+    it('should successfully update user in MongoDB', async () => {
+      const emailResult = Email.create('updated@example.com');
+      if (!emailResult.success) {
+        throw new Error('Test setup failed');
+      }
+
+      const userResult = User.create({
+        firebaseUID: 'firebase-uid-123',
+        email: emailResult.data,
+        firstName: 'Jane',
+        lastName: 'Smith',
+        role: 'admin',
+      });
+
+      if (!userResult.success) {
+        throw new Error('Test setup failed');
+      }
+
+      const user = userResult.data;
+
+      mockCollection.updateOne.mockResolvedValue({
+        acknowledged: true,
+        matchedCount: 1,
+        modifiedCount: 1,
+        upsertedId: null,
+        upsertedCount: 0,
+      });
+
+      const result = await repository.update(user);
+
+      expect(result.success).toBe(true);
+      if (result.success) {
+        expect(result.data).toBe(user);
+      }
+
+      expect(mockCollection.updateOne).toHaveBeenCalledWith(
+        { firebaseUID: user.firebaseUID },
+        {
+          $set: expect.objectContaining({
+            firebaseUID: user.firebaseUID,
+            email: user.email.value,
+            firstName: user.firstName,
+            lastName: user.lastName,
+            role: user.role,
+            status: user.status,
+          }),
+        },
+      );
+    });
+
+    it('should return error if MongoDB updateOne fails', async () => {
+      const emailResult = Email.create('test@example.com');
+      if (!emailResult.success) {
+        throw new Error('Test setup failed');
+      }
+
+      const userResult = User.create({
+        firebaseUID: 'firebase-uid-123',
+        email: emailResult.data,
+        firstName: 'John',
+        lastName: 'Doe',
+        role: 'user',
+      });
+
+      if (!userResult.success) {
+        throw new Error('Test setup failed');
+      }
+
+      const user = userResult.data;
+      const mongoError = new Error('Update failed');
+      mockCollection.updateOne.mockRejectedValue(mongoError);
+
+      const result = await repository.update(user);
+
+      expect(result.success).toBe(false);
+      if (!result.success) {
+        expect(result.error.message).toBe('Update failed');
+      }
+    });
+  });
+
+  describe('findAll', () => {
+    it('should return paginated list of users', async () => {
+      const email1Result = Email.create('user1@example.com');
+      const email2Result = Email.create('user2@example.com');
+
+      if (!email1Result.success || !email2Result.success) {
+        throw new Error('Test setup failed');
+      }
+
+      const user1Result = User.create({
+        firebaseUID: 'uid-1',
+        email: email1Result.data,
+        firstName: 'John',
+        lastName: 'Doe',
+        role: 'user',
+      });
+
+      const user2Result = User.create({
+        firebaseUID: 'uid-2',
+        email: email2Result.data,
+        firstName: 'Jane',
+        lastName: 'Smith',
+        role: 'admin',
+      });
+
+      if (!user1Result.success || !user2Result.success) {
+        throw new Error('Test setup failed');
+      }
+
+      const mockDocuments = [
+        {
+          _id: new ObjectId(),
+          firebaseUID: 'uid-1',
+          email: 'user1@example.com',
+          firstName: 'John',
+          lastName: 'Doe',
+          displayName: 'John Doe',
+          avatarURL: '',
+          role: 'user',
+          status: 'active',
+          metadata: {},
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        },
+        {
+          _id: new ObjectId(),
+          firebaseUID: 'uid-2',
+          email: 'user2@example.com',
+          firstName: 'Jane',
+          lastName: 'Smith',
+          displayName: 'Jane Smith',
+          avatarURL: '',
+          role: 'admin',
+          status: 'active',
+          metadata: {},
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        },
+      ];
+
+      const mockCursor = {
+        skip: jest.fn().mockReturnThis(),
+        limit: jest.fn().mockReturnThis(),
+        toArray: jest.fn().mockResolvedValue(mockDocuments),
+      };
+
+      mockCollection.find.mockReturnValue(mockCursor as never);
+      mockCollection.countDocuments.mockResolvedValue(2);
+
+      const result = await repository.findAll(undefined, {
+        page: 1,
+        limit: 10,
+      });
+
+      expect(result.success).toBe(true);
+      if (result.success) {
+        expect(result.data.data).toHaveLength(2);
+        expect(result.data.total).toBe(2);
+        expect(result.data.page).toBe(1);
+        expect(result.data.limit).toBe(10);
+        expect(result.data.totalPages).toBe(1);
+      }
+
+      expect(mockCollection.find).toHaveBeenCalledWith({});
+      expect(mockCursor.skip).toHaveBeenCalledWith(0);
+      expect(mockCursor.limit).toHaveBeenCalledWith(10);
+    });
+
+    it('should filter users by role', async () => {
+      const mockCursor = {
+        skip: jest.fn().mockReturnThis(),
+        limit: jest.fn().mockReturnThis(),
+        toArray: jest.fn().mockResolvedValue([]),
+      };
+
+      mockCollection.find.mockReturnValue(mockCursor as never);
+      mockCollection.countDocuments.mockResolvedValue(0);
+
+      await repository.findAll({ role: 'admin' }, { page: 1, limit: 10 });
+
+      expect(mockCollection.find).toHaveBeenCalledWith({ role: 'admin' });
+    });
+
+    it('should filter users by status', async () => {
+      const mockCursor = {
+        skip: jest.fn().mockReturnThis(),
+        limit: jest.fn().mockReturnThis(),
+        toArray: jest.fn().mockResolvedValue([]),
+      };
+
+      mockCollection.find.mockReturnValue(mockCursor as never);
+      mockCollection.countDocuments.mockResolvedValue(0);
+
+      await repository.findAll({ status: 'suspended' }, { page: 1, limit: 10 });
+
+      expect(mockCollection.find).toHaveBeenCalledWith({ status: 'suspended' });
+    });
+
+    it('should filter users by search term', async () => {
+      const mockCursor = {
+        skip: jest.fn().mockReturnThis(),
+        limit: jest.fn().mockReturnThis(),
+        toArray: jest.fn().mockResolvedValue([]),
+      };
+
+      mockCollection.find.mockReturnValue(mockCursor as never);
+      mockCollection.countDocuments.mockResolvedValue(0);
+
+      await repository.findAll({ search: 'john' }, { page: 1, limit: 10 });
+
+      expect(mockCollection.find).toHaveBeenCalledWith({
+        $or: [
+          { firstName: { $regex: 'john', $options: 'i' } },
+          { lastName: { $regex: 'john', $options: 'i' } },
+          { email: { $regex: 'john', $options: 'i' } },
+        ],
+      });
+    });
+
+    it('should handle pagination correctly', async () => {
+      const mockCursor = {
+        skip: jest.fn().mockReturnThis(),
+        limit: jest.fn().mockReturnThis(),
+        toArray: jest.fn().mockResolvedValue([]),
+      };
+
+      mockCollection.find.mockReturnValue(mockCursor as never);
+      mockCollection.countDocuments.mockResolvedValue(25);
+
+      const result = await repository.findAll(undefined, {
+        page: 3,
+        limit: 10,
+      });
+
+      expect(result.success).toBe(true);
+      if (result.success) {
+        expect(result.data.page).toBe(3);
+        expect(result.data.limit).toBe(10);
+        expect(result.data.totalPages).toBe(3);
+      }
+
+      expect(mockCursor.skip).toHaveBeenCalledWith(20); // (page 3 - 1) * 10
+      expect(mockCursor.limit).toHaveBeenCalledWith(10);
+    });
+
+    it('should use default pagination if not provided', async () => {
+      const mockCursor = {
+        skip: jest.fn().mockReturnThis(),
+        limit: jest.fn().mockReturnThis(),
+        toArray: jest.fn().mockResolvedValue([]),
+      };
+
+      mockCollection.find.mockReturnValue(mockCursor as never);
+      mockCollection.countDocuments.mockResolvedValue(0);
+
+      await repository.findAll();
+
+      expect(mockCursor.skip).toHaveBeenCalledWith(0); // Default page 1
+      expect(mockCursor.limit).toHaveBeenCalledWith(10); // Default limit 10
+    });
+
+    it('should return error if MongoDB query fails', async () => {
+      const mongoError = new Error('Database error');
+      mockCollection.find.mockImplementation(() => {
+        throw mongoError;
+      });
+
+      const result = await repository.findAll();
+
+      expect(result.success).toBe(false);
+      if (!result.success) {
+        expect(result.error.message).toBe('Database error');
       }
     });
   });
