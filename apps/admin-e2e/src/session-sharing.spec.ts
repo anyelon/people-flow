@@ -11,10 +11,11 @@ import { test, expect } from '@playwright/test';
 
 test.describe('Session Sharing Across Apps', () => {
   // Generate unique test user for each test run
+  // Uses timestamp + random string to ensure uniqueness even with parallel execution
   const generateTestUser = () => ({
     firstName: 'SessionTest',
     lastName: 'User',
-    email: `session.sharing.${Date.now()}@example.com`,
+    email: `session.sharing.${Date.now()}.${Math.random().toString(36).substring(2, 9)}@example.com`,
     password: 'TestPassword123!',
   });
 

@@ -9,10 +9,11 @@ import { test, expect } from '@playwright/test';
 
 test.describe('Authentication Flow', () => {
   // Generate unique test user for each test run
+  // Uses timestamp + random string to ensure uniqueness even with parallel execution
   const generateTestUser = () => ({
     firstName: 'Test',
     lastName: 'User',
-    email: `test.user.${Date.now()}@example.com`,
+    email: `test.user.${Date.now()}.${Math.random().toString(36).substring(2, 9)}@example.com`,
     password: 'TestPassword123!',
   });
 

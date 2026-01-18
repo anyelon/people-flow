@@ -26,8 +26,11 @@ export default defineConfig({
   /* Global timeout for each test */
   timeout: isCI ? 60000 : 30000, // 60s in CI, 30s locally
 
-  /* Run tests serially to avoid Firebase emulator rate limits */
-  workers: 1,
+  /* Run tests in parallel for faster execution
+   * CI: Use 2 workers for balance between speed and resource usage
+   * Local: Use 1 worker for easier debugging
+   */
+  workers: isCI ? 2 : 1,
 
   /* Retry failed tests (more retries in CI for flakiness) */
   retries: isCI ? 2 : 1,
