@@ -11,6 +11,7 @@ import { registerAuthRoutes } from './infrastructure/http/routes/auth.routes';
 import { registerUsersRoutes } from './infrastructure/http/routes/users.routes';
 import { registerRBACRoutes } from './infrastructure/http/routes/rbac.routes';
 import { initializeFirebaseAdmin } from './infrastructure/firebase/firebase-admin';
+import { registerRequestIdPlugin } from './infrastructure/http/plugins/request-id.plugin';
 
 const PORT = process.env.PORT ? parseInt(process.env.PORT, 10) : 3002;
 const HOST = process.env.HOST || '0.0.0.0';
@@ -26,6 +27,8 @@ async function main(): Promise<void> {
     logger: {
       level: process.env.LOG_LEVEL || 'info',
     },
+    requestIdHeader: 'x-request-id', // Accept request ID from header
+    requestIdLogLabel: 'requestId', // Label for request ID in logs
   });
 
   try {
@@ -59,7 +62,7 @@ async function main(): Promise<void> {
         'Origin',
       ],
       // Expose headers that client can read
-      exposedHeaders: ['Set-Cookie'],
+      exposedHeaders: ['Set-Cookie', 'X-Request-ID'],
     });
 
     // Cookie support for session management
@@ -70,6 +73,9 @@ async function main(): Promise<void> {
       hook: 'onRequest',
       parseOptions: {},
     });
+
+    // Request ID tracking for distributed tracing
+    await registerRequestIdPlugin(fastify);
 
     // Rate limiting - disabled in development for testing
     const isDevelopment = process.env.NODE_ENV !== 'production';
