@@ -443,46 +443,46 @@ Frontend simply imports them via `@my-workspace/validation`.
 
 ### Application Layer (US6)
 
-- [ ] T126 [P] [US6] Create UpdateProfileRequest DTO in apps/admin-api/src/application/dtos/user-profile.dto.ts
-- [ ] T127 [US6] Write unit test for UserService.getProfile in apps/admin-api/src/application/services/user-service.spec.ts
-- [ ] T128 [US6] Implement UserService.getProfile in apps/admin-api/src/application/services/user-service.ts
-- [ ] T129 [US6] Write unit test for UserService.updateProfile in apps/admin-api/src/application/services/user-service.spec.ts
-- [ ] T130 [US6] Implement UserService.updateProfile in apps/admin-api/src/application/services/user-service.ts
-- [ ] T131 [US6] Write unit test for UserService.listUsers in apps/admin-api/src/application/services/user-service.spec.ts
-- [ ] T132 [US6] Implement UserService.listUsers (pagination, filtering) in apps/admin-api/src/application/services/user-service.ts
+- [x] T126 [P] [US6] Create UpdateProfileRequest DTO in apps/admin-api/src/application/dtos/user-profile.dto.ts
+- [x] T127 [US6] Write unit test for UserService.getProfile in apps/admin-api/src/application/services/user-service.spec.ts (implemented as getUserById)
+- [x] T128 [US6] Implement UserService.getProfile in apps/admin-api/src/application/services/user-service.ts (implemented as getUserById)
+- [x] T129 [US6] Write unit test for UserService.updateProfile in apps/admin-api/src/application/services/user-service.spec.ts (implemented as updateUserProfile)
+- [x] T130 [US6] Implement UserService.updateProfile in apps/admin-api/src/application/services/user-service.ts (implemented as updateUserProfile)
+- [x] T131 [US6] Write unit test for UserService.listUsers in apps/admin-api/src/application/services/user-service.spec.ts
+- [x] T132 [US6] Implement UserService.listUsers (pagination, filtering) in apps/admin-api/src/application/services/user-service.ts
 
 ### Infrastructure Layer (US6)
 
-- [ ] T133 [US6] Write unit test for UserRepository.update in apps/admin-api/src/infrastructure/database/user-repository.spec.ts
-- [ ] T134 [US6] Implement UserRepository.update in apps/admin-api/src/infrastructure/database/user-repository.ts
-- [ ] T135 [US6] Write unit test for UserRepository.findAll in apps/admin-api/src/infrastructure/database/user-repository.spec.ts
-- [ ] T136 [US6] Implement UserRepository.findAll (pagination, filtering) in apps/admin-api/src/infrastructure/database/user-repository.ts
-- [ ] T137 [US6] Implement GET /api/users/me route in apps/admin-api/src/infrastructure/http/routes/users.routes.ts
-- [ ] T138 [US6] Implement PATCH /api/users/me route in apps/admin-api/src/infrastructure/http/routes/users.routes.ts
-- [ ] T139 [US6] Implement GET /api/users route (admin-only) in apps/admin-api/src/infrastructure/http/routes/users.routes.ts
-- [ ] T140 [P] [US6] Add OpenAPI schema for GET /api/users/me in apps/admin-api/src/infrastructure/http/routes/users.routes.ts
-- [ ] T141 [P] [US6] Add OpenAPI schema for PATCH /api/users/me in apps/admin-api/src/infrastructure/http/routes/users.routes.ts
-- [ ] T142 [P] [US6] Add OpenAPI schema for GET /api/users in apps/admin-api/src/infrastructure/http/routes/users.routes.ts
+- [x] T133 [US6] Write unit test for UserRepository.update in apps/admin-api/src/infrastructure/database/repositories/mongo-user-repository.spec.ts
+- [x] T134 [US6] Implement UserRepository.update in apps/admin-api/src/infrastructure/database/repositories/mongo-user-repository.ts
+- [x] T135 [US6] Write unit test for UserRepository.findAll in apps/admin-api/src/infrastructure/database/repositories/mongo-user-repository.spec.ts
+- [x] T136 [US6] Implement UserRepository.findAll (pagination, filtering) in apps/admin-api/src/infrastructure/database/repositories/mongo-user-repository.ts
+- [x] T137 [US6] Implement GET /api/users/me route in apps/admin-api/src/infrastructure/http/routes/users.routes.ts
+- [x] T138 [US6] Implement PATCH /api/users/me route in apps/admin-api/src/infrastructure/http/routes/users.routes.ts
+- [x] T139 [US6] Implement GET /api/users route (admin-only) in apps/admin-api/src/infrastructure/http/routes/users.routes.ts
+- [x] T140 [P] [US6] Add OpenAPI schema for GET /api/users/me in apps/admin-api/src/infrastructure/http/routes/users.routes.ts
+- [x] T141 [P] [US6] Add OpenAPI schema for PATCH /api/users/me in apps/admin-api/src/infrastructure/http/routes/users.routes.ts
+- [x] T142 [P] [US6] Add OpenAPI schema for GET /api/users in apps/admin-api/src/infrastructure/http/routes/users.routes.ts
 
 ### Frontend (US6)
 
-- [ ] T143 [P] [US6] Create user profile page in apps/admin/src/app/profile/page.tsx
-- [ ] T144 [P] [US6] Create profile update form component in apps/admin/src/app/profile/components/ProfileForm.tsx
-- [ ] T145 [P] [US6] Implement users API client in apps/admin/src/lib/api-client/users-client.ts
-- [ ] T146 [P] [US6] Write unit test for users-client in apps/admin/src/lib/api-client/users-client.spec.ts
+- [x] T143 [P] [US6] Create user profile page in apps/admin/src/app/profile/page.tsx
+- [x] T144 [P] [US6] Create profile update form component in apps/admin/src/app/components/profile/personal-section/index.tsx
+- [x] T145 [P] [US6] Implement users API client in apps/admin/src/lib/api-client/users-client.ts
+- [x] T146 [P] [US6] Write unit test for users-client in apps/admin/src/lib/api-client/users-client.spec.ts
 
 ### Component Tests (US6)
 
-- [ ] T147 [P] [US6] Write component test for GET /api/users/me in apps/admin-api-component-tests/src/tests/users.component.spec.ts
-- [ ] T148 [P] [US6] Write component test for PATCH /api/users/me in apps/admin-api-component-tests/src/tests/users.component.spec.ts
-- [ ] T149 [P] [US6] Write component test for GET /api/users (admin) in apps/admin-api-component-tests/src/tests/users.component.spec.ts
-- [ ] T150 [P] [US6] Write component test for GET /api/users (user role, 403) in apps/admin-api-component-tests/src/tests/users.component.spec.ts
+- [x] T147 [P] [US6] Write component test for GET /api/users/me in apps/admin-api-component-tests/src/tests/users.component.spec.ts
+- [x] T148 [P] [US6] Write component test for PATCH /api/users/me in apps/admin-api-component-tests/src/tests/users.component.spec.ts
+- [x] T149 [P] [US6] Write component test for GET /api/users (admin) in apps/admin-api-component-tests/src/tests/users.component.spec.ts
+- [x] T150 [P] [US6] Write component test for GET /api/users (user role, 403) in apps/admin-api-component-tests/src/tests/users.component.spec.ts
 
 ### E2E Tests (US6)
 
-- [ ] T151 [US6] Create profile page model in apps/admin-e2e/src/page-models/profile-page-model.ts
-- [ ] T152 [US6] Write E2E test for viewing profile in apps/admin-e2e/src/profile/view-profile.spec.ts
-- [ ] T153 [US6] Write E2E test for updating profile in apps/admin-e2e/src/profile/update-profile.spec.ts
+- [x] T151 [US6] Create profile page model in apps/admin-e2e/src/page-models/profile-page-model.ts
+- [x] T152 [US6] Write E2E test for viewing profile in apps/admin-e2e/src/profile.e2e-spec.ts
+- [x] T153 [US6] Write E2E test for updating profile in apps/admin-e2e/src/profile.e2e-spec.ts
 
 **Checkpoint**: Users can manage their profiles, admins can list all users
 

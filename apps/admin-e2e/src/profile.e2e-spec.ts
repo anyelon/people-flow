@@ -29,7 +29,7 @@ test.describe('US6: User Profile Management', () => {
   });
 
   // Helper to sign up and get to profile page
-  async function setupAuthenticatedUser(page) {
+  async function setupAuthenticatedUser(page: any) {
     const testUser = generateTestUser();
     const signUpPage = new SignUpPageModel(page, baseUrl);
 
@@ -141,7 +141,7 @@ test.describe('US6: User Profile Management', () => {
     });
 
     test('updates both first and last name successfully', async ({ page }) => {
-      const testUser = await setupAuthenticatedUser(page);
+      await setupAuthenticatedUser(page);
       const profilePage = new ProfilePageModel(page, baseUrl);
 
       await profilePage.goto();
@@ -179,7 +179,7 @@ test.describe('US6: User Profile Management', () => {
     });
 
     test('shows message when no changes to save', async ({ page }) => {
-      const testUser = await setupAuthenticatedUser(page);
+      await setupAuthenticatedUser(page);
       const profilePage = new ProfilePageModel(page, baseUrl);
 
       await profilePage.goto();
