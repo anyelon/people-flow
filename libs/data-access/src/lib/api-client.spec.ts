@@ -1,4 +1,5 @@
 import { get, post, ApiClientError } from './api-client.js';
+import { API_BASE_URL } from '@my-workspace/shared';
 
 // Mock fetch globally
 global.fetch = jest.fn();
@@ -23,7 +24,7 @@ describe('data-access/api-client', () => {
 
       expect(result).toEqual(mockData);
       expect(global.fetch).toHaveBeenCalledWith(
-        '/api/hello',
+        `${API_BASE_URL}/hello`,
         expect.objectContaining({
           method: 'GET',
           headers: expect.objectContaining({
@@ -59,7 +60,7 @@ describe('data-access/api-client', () => {
 
       expect(result).toEqual(mockData);
       expect(global.fetch).toHaveBeenCalledWith(
-        '/api/users',
+        `${API_BASE_URL}/users`,
         expect.objectContaining({
           method: 'POST',
           body: JSON.stringify({ name: 'Test' }),
