@@ -182,3 +182,232 @@ Mocks that can be reused by multiple tests go in `src/__tests__/fixtures.ts`.
 ## Testing Behavior
 
 Test through the public API, not implementation. Validation code gets 100% coverage by testing through the processor that uses it. Never test internal methods directly.
+
+## CI/CD Testing Configuration
+
+### Critical Requirements for CI Success
+
+**All tests (unit, component, E2E) must pass in CI before merging.** The CI environment differs from local development and requires specific configuration.
+
+### Required Environment Variables
+
+#### Admin API (apps/admin-api/.env)
+
+**CRITICAL**: The admin-api requires these environment variables in CI. Missing variables cause silent failures.
+
+```bash
+# Firebase Configuration (Required for REST API calls)
+FIREBASE_PROJECT_ID=test-project
+FIREBASE_CLIENT_EMAIL=test@test-project.iam.gserviceaccount.com
+FIREBASE_PRIVATE_KEY=fake-key-for-emulator
+FIREBASE_API_KEY=fake-api-key-for-testing  # ← CRITICAL: Required for Firebase REST API
+FIREBASE_AUTH_EMULATOR_HOST=localhost:9099
+
+# MongoDB Configuration
+MONGODB_URI=mongodb://localhost:27017/test_db
+MONGODB_DATABASE=test_db
+
+# Server Configuration
+PORT=3002
+NODE_ENV=test
+LOG_LEVEL=info
+```
+
+**Why FIREBASE_API_KEY is critical**: The AuthService uses Firebase REST API for user creation and authentication. Even with the emulator, the code constructs REST API URLs using this key (apps/admin-api/src/application/services/auth-service.ts:27). Without it, all authentication operations fail with generic "Failed to create account" errors.
+
+#### Frontend Apps (apps/admin/.env, apps/web/.env)
+
+```bash
+# Firebase Client Configuration
+NEXT_PUBLIC_FIREBASE_API_KEY=fake-api-key-for-testing
+NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN=test-project.firebaseapp.com
+NEXT_PUBLIC_FIREBASE_PROJECT_ID=test-project
+NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET=test-project.appspot.com
+NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID=123456789
+NEXT_PUBLIC_FIREBASE_APP_ID=1:123456789:web:abcdef
+
+# App URLs
+NEXT_PUBLIC_WEB_URL=http://localhost:3000
+NEXT_PUBLIC_ADMIN_URL=http://localhost:3001
+NEXT_PUBLIC_API_URL=http://localhost:3002
+NEXT_PUBLIC_ADMIN_API_URL=http://localhost:3002
+```
+
+### Common CI Testing Issues and Solutions
+
+#### Issue 1: E2E Tests Hang Indefinitely
+
+**Symptom**: Tests run for 1+ hour with no output, eventually timeout.
+
+**Root Cause**: Playwright `reuseExistingServer: true` waits for pre-existing servers that don't exist in CI.
+
+**Solution**: Use environment-aware configuration in playwright.config.ts:
+
+```typescript
+const isCI = !!process.env.CI;
+
+webServer: {
+  command: 'npx nx run @my-workspace/admin:dev',
+  url: 'http://localhost:3001',
+  reuseExistingServer: !isCI, // ← Always start fresh in CI
+  timeout: 180000,
+}
+```
+
+#### Issue 2: Unit Tests Fail with URL Mismatches
+
+**Symptom**: Tests expect `/api/hello` but receive `http://localhost:3002/hello`.
+
+**Root Cause**: Environment variables affect URL construction differently in test vs runtime contexts. Importing constants causes timing mismatches.
+
+**Solution**: Calculate expected URLs dynamically in tests:
+
+```typescript
+// ❌ Bad: Static import causes timing issues
+import { API_BASE_URL } from '@my-workspace/shared';
+expect(fetch).toHaveBeenCalledWith(`${API_BASE_URL}/hello`);
+
+// ✅ Good: Dynamic calculation matches runtime behavior
+const getExpectedUrl = (path: string): string => {
+  const baseUrl = process.env['NEXT_PUBLIC_API_URL'] || '/api';
+  return `${baseUrl}${path}`;
+};
+expect(fetch).toHaveBeenCalledWith(getExpectedUrl('/hello'));
+```
+
+#### Issue 3: E2E Tests Have No Output for 5+ Minutes
+
+**Symptom**: CI shows no output during E2E test execution, appears hung.
+
+**Root Cause**: Output buffering prevents logs from appearing in real-time.
+
+**Solution**: Configure streaming output and heartbeat messages:
+
+```yaml
+# .github/workflows/test.yml
+- name: Run E2E tests
+  env:
+    DEBUG: pw:webserver # Enable Playwright debug output
+    FORCE_COLOR: 1 # Preserve colored output
+    CI: true
+  run: |
+    # Heartbeat background job for status updates
+    (
+      while true; do
+        sleep 45
+        echo "[$(date +%H:%M:%S)] Status check..."
+        ss -tlnp 2>/dev/null | grep -q ':3000' && echo "  ✓ Web server running"
+      done
+    ) &
+
+    # Stream output immediately (unbuffered)
+    stdbuf -oL -eL npx nx affected -t e2e --output-style=stream
+```
+
+#### Issue 4: Parallel Tests Cause Data Collisions
+
+**Symptom**: Random test failures with "email already exists" errors.
+
+**Root Cause**: Tests running in parallel generate the same email addresses using `Date.now()`.
+
+**Solution**: Add random component to test data generation:
+
+```typescript
+// ❌ Bad: Collision risk in parallel execution
+email: `test.user.${Date.now()}@example.com`;
+
+// ✅ Good: Guaranteed uniqueness with random component
+email: `test.user.${Date.now()}.${Math.random().toString(36).substring(2, 9)}@example.com`;
+```
+
+### Playwright Configuration Best Practices
+
+#### CI vs Local Configuration
+
+```typescript
+const isCI = !!process.env.CI;
+
+export default defineConfig({
+  // CI needs more time for cold starts
+  globalTimeout: isCI ? 15 * 60 * 1000 : undefined,
+  timeout: isCI ? 60000 : 30000,
+
+  // Parallel execution for faster CI runs
+  workers: isCI ? 2 : 1,
+
+  // More retries in CI for flakiness
+  retries: isCI ? 2 : 1,
+
+  // Comprehensive CI reporting
+  reporter: isCI ? [['list'], ['html', { outputFolder: 'test-output/html-report', open: 'never' }], ['junit', { outputFile: 'test-output/junit-results.xml' }]] : [['list']],
+
+  // Capture artifacts on failure
+  use: {
+    trace: isCI ? 'retain-on-failure' : 'on-first-retry',
+    screenshot: isCI ? 'only-on-failure' : 'off',
+    video: isCI ? 'retain-on-failure' : 'off',
+  },
+});
+```
+
+### Docker Services for Testing
+
+Component tests and E2E tests require MongoDB and Firebase Emulator:
+
+```yaml
+# Start services in CI
+- name: Start Docker services
+  run: |
+    cd apps/admin-api-component-tests
+    docker compose -f docker-compose.test.yml up -d --wait
+
+# Always cleanup
+- name: Stop Docker services
+  if: always()
+  run: |
+    cd apps/admin-api-component-tests
+    docker compose -f docker-compose.test.yml down -v
+```
+
+### Timeouts and Resource Limits
+
+Set aggressive timeouts to prevent hung tests from blocking CI:
+
+```yaml
+jobs:
+  unit-tests:
+    timeout-minutes: 15
+
+  component-tests:
+    timeout-minutes: 20
+
+  e2e-tests:
+    timeout-minutes: 25
+    steps:
+      - name: Run E2E tests
+        timeout-minutes: 15
+```
+
+### Debugging Failed CI Tests
+
+When tests fail in CI but pass locally:
+
+1. **Check environment variables**: Compare local `.env` files with CI configuration
+2. **Review Playwright artifacts**: Download `playwright-report.zip` and `playwright-traces.zip` from CI
+3. **Check error context**: Look at `error-context.md` files in test results for page snapshots
+4. **Verify service health**: Ensure MongoDB and Firebase Emulator started successfully
+5. **Check server logs**: Review stdout/stderr from webServer configuration
+
+### Performance Optimization
+
+**E2E Test Execution Time**:
+
+- Single worker: ~15-20 minutes
+- 2 workers (parallel): ~8-10 minutes (40-50% improvement)
+
+**Best practices**:
+
+- Use 2 workers in CI for balance between speed and resource usage
+- Use 1 worker locally for easier debugging
+- Keep Docker services running between test retries
+- Cache Nx task results to skip unchanged projects

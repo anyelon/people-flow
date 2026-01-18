@@ -7,6 +7,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 Nx monorepo with Next.js 16, React 19, and TypeScript. Testing setup includes Jest for unit tests and Playwright for e2e tests.
 
 **Current Apps:**
+
 - `web`: Next.js marketing website (apps/web) - localhost:3000
 - `web-e2e`: Playwright e2e tests for web app
 - `admin`: Next.js admin dashboard (apps/admin) - localhost:3002
@@ -45,6 +46,7 @@ Apps go under the /apps directory
   - Separate from unit tests for infrastructure validation
 
 ### Technology Stack
+
 - **Nx 22.3.3**: Monorepo tooling with plugin-based task inference
 - **Next.js 16**: React framework with App Router (web, admin apps)
 - **Fastify**: Fast, low-overhead web framework (admin-api)
@@ -110,9 +112,9 @@ interface User {
 }
 
 const users: User[] = [
-  { id: 1, name: "Alice", isActive: true, score: 85 },
-  { id: 2, name: "Bob", isActive: false, score: 92 },
-  { id: 3, name: "Charlie", isActive: true, score: 78 },
+  { id: 1, name: 'Alice', isActive: true, score: 85 },
+  { id: 2, name: 'Bob', isActive: false, score: 92 },
+  { id: 3, name: 'Charlie', isActive: true, score: 78 },
 ];
 
 // ✅ Pure function for transformation (no side effects, no mutation)
@@ -337,9 +339,7 @@ Use Result types (`{ success: true; data: T } | { success: false; error: E }`) o
 
 ```typescript
 // Result pattern
-export type Result<TData, TError = Error> =
-  | { success: true; data: TData }
-  | { success: false; error: TError };
+export type Result<TData, TError = Error> = { success: true; data: TData } | { success: false; error: TError };
 
 // Example usage
 async function getUser(userId: string): Promise<Result<User>> {
@@ -388,6 +388,7 @@ export type SignUpFormInput = z.infer<typeof signUpFormSchema>;
 ```
 
 **Key principles:**
+
 - **Single source of truth**: All apps use same validation rules
 - **Type safety**: Zod schemas provide TypeScript types via `z.infer<>`
 - **Data normalization**: Use `.trim()`, `.toLowerCase()` transforms
@@ -469,6 +470,7 @@ For detailed technology-specific guidelines, refer to these skill files in `.cla
 ## Active Technologies
 
 **Backend Stack:**
+
 - Fastify web framework for admin-api REST API
 - Firebase Admin SDK for session validation
 - MongoDB native driver for data persistence
@@ -477,6 +479,7 @@ For detailed technology-specific guidelines, refer to these skill files in `.cla
 - GCP Cloud Logging (production) / Console (development)
 
 **Frontend Stack:**
+
 - Next.js 16 with App Router for web and admin apps
 - React 19
 - Firebase Authentication client SDK
@@ -484,19 +487,33 @@ For detailed technology-specific guidelines, refer to these skill files in `.cla
 - Tailwind CSS 3 + shadcn/ui
 
 **Infrastructure:**
+
 - Docker Compose for MongoDB and Firebase Emulator
 - OpenAPI 3.1 with Scalar for API documentation
 - testcontainers for component testing
 - GitHub Actions CI/CD with Dependabot
 
 **Authorization:**
+
 - Role-Based Access Control (RBAC)
 - MongoDB stores users, roles, and permissions
 - Permission checks in middleware (frontend and backend)
 
 ## Recent Changes
 
+**2026-01-18** - CI/CD Testing Infrastructure Complete:
+
+- Fixed critical E2E test failures (12 tests) by adding missing FIREBASE_API_KEY to admin-api CI configuration
+- Resolved unit test failures in data-access by making API URL tests environment-agnostic
+- Enabled parallel E2E test execution (2 workers) for 40-50% performance improvement (15 min → 8-10 min)
+- Added comprehensive CI debugging: verbose logging, heartbeat messages, streaming output
+- Documented all CI testing requirements in testing-skill.md: environment variables, common issues, solutions
+- Fixed test data collision issues in parallel execution by adding random component to email generation
+- **All tests now passing in CI/CD**: unit tests (9 projects, 158 tests), component tests, E2E tests (22 tests)
+- Key learnings: FIREBASE_API_KEY required for REST API even with emulator, environment variables must be explicit in CI, Playwright needs `reuseExistingServer: !isCI`
+
 **2026-01-16** - Shared Zod Validation Library:
+
 - Created libs/validation shared library with comprehensive Zod schemas
 - Implemented FR-004 password validation (8 chars, uppercase, lowercase, number, special)
 - Implemented FR-003 name validation (1-50 chars, alphabetic + spaces/hyphens/apostrophes)
@@ -510,6 +527,7 @@ For detailed technology-specific guidelines, refer to these skill files in `.cla
 - All tests passing with full coverage of validation rules
 
 **2026-01-16** - Complete Development Environment:
+
 - Added component test infrastructure with MongoDB and Firebase helpers
 - Implemented RBAC entities and repositories with full test coverage
 - Added HTTP middlewares for authentication, error handling, and RBAC
@@ -520,6 +538,7 @@ For detailed technology-specific guidelines, refer to these skill files in `.cla
 - Added RBAC seed script for initial role/permission setup
 
 **2026-01-15** - Firebase Auth & Admin API Foundation:
+
 - Created admin-api Fastify application with Firebase Admin SDK
 - Implemented MongoDB connection with testcontainers support
 - Added domain value objects (Email, Password) for validation
@@ -531,12 +550,14 @@ For detailed technology-specific guidelines, refer to these skill files in `.cla
 - Added environment variable templates for all apps
 
 **2026-01-15** - Documentation & Specifications:
+
 - Refactored CLAUDE.md into modular skill-based architecture (9 skill files)
 - Added comprehensive Firebase auth specification (001-firebase-auth-flow)
 - Created OpenAPI contracts, TypeScript types, and data models
 - Documented implementation plan and task breakdown
 
 **2026-01-14** - Initial Platform:
+
 - Created initial PeopleFlow platform with web and admin Next.js apps
 - Implemented shared UI component library with shadcn/ui
 - Added GitHub Actions CI/CD workflow
