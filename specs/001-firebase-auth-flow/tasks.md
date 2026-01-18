@@ -335,19 +335,19 @@ Frontend simply imports them via `@my-workspace/validation`.
 
 - [x] T079M [US4] Add OpenAPI schema for GET /api/auth/session
 
-- [ ] T079N [US4] Write component test for GET /api/auth/session in apps/admin-api-component-tests/src/tests/auth.component.spec.ts
+- [x] T079N [US4] Write component test for GET /api/auth/session in apps/admin-api-component-tests/src/tests/auth.component.spec.ts
 
 ### E2E Tests (Admin App Auth)
 
-- [ ] T079O [US4] Create sign-in page model for admin app in apps/admin-e2e/src/page-models/sign-in-page-model.ts
+- [x] T079O [US4] Create sign-in page model for admin app in apps/admin-e2e/src/page-models/sign-in-page-model.ts
 
-- [ ] T079P [US4] Create sign-up page model for admin app in apps/admin-e2e/src/page-models/sign-up-page-model.ts
+- [x] T079P [US4] Create sign-up page model for admin app in apps/admin-e2e/src/page-models/sign-up-page-model.ts
 
-- [ ] T079Q [US4] Write E2E test for admin app sign-in flow in apps/admin-e2e/src/auth/sign-in.spec.ts
+- [x] T079Q [US4] Write E2E test for admin app sign-in flow in apps/admin-e2e/src/auth-flow.spec.ts
 
-- [ ] T079R [US4] Write E2E test for admin app sign-up flow in apps/admin-e2e/src/auth/sign-up.spec.ts
+- [x] T079R [US4] Write E2E test for admin app sign-up flow in apps/admin-e2e/src/auth-flow.spec.ts
 
-- [ ] T079S [US4] Write E2E test for session sharing (register on web, access admin) in apps/admin-e2e/src/auth/session-sharing.spec.ts
+- [x] T079S [US4] Write E2E test for session sharing (register on web, access admin) in apps/admin-e2e/src/session-sharing.spec.ts
 
 **Checkpoint**: Admin app properly integrated with admin-api using Firebase session cookies - FR-022 and FR-040 compliance achieved
 

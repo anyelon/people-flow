@@ -789,4 +789,80 @@ describe('US1: New User Registration - Component Tests', () => {
       expect(userCount).toBe(1);
     });
   });
+
+  describe('Session Validation (T079N)', () => {
+    test('GET /api/auth/session returns 401 when session cookie is missing', async () => {
+      // Act: Request without session cookie
+      const response = await testServer.get('/api/auth/session');
+
+      // Assert
+      expect(response.statusCode).toBe(401);
+      const errorResponse = JSON.parse(response.body);
+      expect(errorResponse.error).toBeDefined();
+      expect(errorResponse.error.code).toBe('NOT_AUTHENTICATED');
+    });
+
+    test('GET /api/auth/session returns user profile when valid session cookie present', async () => {
+      // Arrange: Create user first
+      const signUpData = {
+        firstName: 'SessionTest',
+        lastName: 'User',
+        email: `session.test.${Date.now()}@example.com`,
+        password: 'ValidPass123!',
+      };
+
+      const signUpResponse = await testServer.post('/api/auth/sign-up', {
+        body: signUpData,
+      });
+      expect(signUpResponse.statusCode).toBe(201);
+
+      // Sign in to get session cookie (sign-up doesn't auto-login)
+      const signInResponse = await testServer.post('/api/auth/sign-in', {
+        body: {
+          email: signUpData.email,
+          password: signUpData.password,
+        },
+      });
+      expect(signInResponse.statusCode).toBe(200);
+
+      // Extract session cookie from sign-in response
+      const cookies = signInResponse.headers['set-cookie'];
+      if (!cookies) {
+        throw new Error('No session cookie returned from sign-in');
+      }
+      const sessionCookie = Array.isArray(cookies) ? cookies[0] : cookies;
+
+      // Act: Request with session cookie
+      const response = await testServer.get('/api/auth/session', {
+        headers: {
+          cookie: sessionCookie,
+        },
+      });
+
+      // Assert: Returns 200 with user profile
+      expect(response.statusCode).toBe(200);
+      const profile = JSON.parse(response.body);
+      expect(profile.email).toBe(signUpData.email);
+      expect(profile.firstName).toBe(signUpData.firstName);
+      expect(profile.lastName).toBe(signUpData.lastName);
+      expect(profile.firebaseUid).toBeDefined();
+      expect(profile.role).toBe('user');
+      expect(profile.status).toBe('active');
+    });
+
+    test('GET /api/auth/session returns 401 when session cookie is invalid', async () => {
+      // Act: Request with fake session cookie
+      const response = await testServer.get('/api/auth/session', {
+        headers: {
+          cookie: 'session=invalid-token-value',
+        },
+      });
+
+      // Assert
+      expect(response.statusCode).toBe(401);
+      const errorResponse = JSON.parse(response.body);
+      expect(errorResponse.error).toBeDefined();
+      expect(errorResponse.error.code).toBe('SESSION_INVALID');
+    });
+  });
 });
