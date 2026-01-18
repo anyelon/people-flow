@@ -25,6 +25,8 @@ describe('AuthService', () => {
     mockFirebaseAuth = {
       createUser: jest.fn(),
       getUserByEmail: jest.fn(),
+      verifySessionCookie: jest.fn(),
+      revokeRefreshTokens: jest.fn(),
     } as unknown as jest.Mocked<Auth>;
 
     mockUserRepository = {
@@ -487,6 +489,93 @@ describe('AuthService', () => {
       if (!result.success) {
         expect(result.error.message).toContain('Invalid or expired session');
       }
+    });
+  });
+
+  describe('signOut', () => {
+    it('should successfully sign out user and revoke refresh tokens', async () => {
+      const mockSessionCookie = 'valid-session-cookie';
+      const firebaseUID = 'firebase-uid-123';
+
+      mockFirebaseAuth.verifySessionCookie = jest.fn().mockResolvedValue({
+        uid: firebaseUID,
+        email: 'test@example.com',
+      });
+
+      mockFirebaseAuth.revokeRefreshTokens = jest.fn().mockResolvedValue();
+
+      const result = await authService.signOut(mockSessionCookie);
+
+      expect(result.success).toBe(true);
+      expect(mockFirebaseAuth.verifySessionCookie).toHaveBeenCalledWith(
+        mockSessionCookie,
+        false, // Don't check if revoked since we're about to revoke
+      );
+      expect(mockFirebaseAuth.revokeRefreshTokens).toHaveBeenCalledWith(
+        firebaseUID,
+      );
+    });
+
+    it('should return success even if session cookie is invalid', async () => {
+      mockFirebaseAuth.verifySessionCookie = jest
+        .fn()
+        .mockRejectedValue(new Error('Invalid session cookie'));
+
+      const result = await authService.signOut('invalid-cookie');
+
+      // Sign-out should succeed even if cookie is invalid
+      // The cookie will be cleared client-side anyway
+      expect(result.success).toBe(true);
+      expect(mockFirebaseAuth.revokeRefreshTokens).not.toHaveBeenCalled();
+    });
+
+    it('should return success even if revokeRefreshTokens fails', async () => {
+      const mockSessionCookie = 'valid-session-cookie';
+      const firebaseUID = 'firebase-uid-123';
+
+      mockFirebaseAuth.verifySessionCookie = jest.fn().mockResolvedValue({
+        uid: firebaseUID,
+        email: 'test@example.com',
+      });
+
+      mockFirebaseAuth.revokeRefreshTokens = jest
+        .fn()
+        .mockRejectedValue(new Error('Firebase error'));
+
+      const result = await authService.signOut(mockSessionCookie);
+
+      // Sign-out should succeed even if revocation fails
+      // This ensures users can always sign out from the UI
+      expect(result.success).toBe(true);
+      expect(mockFirebaseAuth.verifySessionCookie).toHaveBeenCalled();
+      expect(mockFirebaseAuth.revokeRefreshTokens).toHaveBeenCalledWith(
+        firebaseUID,
+      );
+    });
+
+    it('should log successful sign-out', async () => {
+      const consoleSpy = jest.spyOn(console, 'log').mockImplementation();
+      const mockSessionCookie = 'valid-session-cookie';
+      const firebaseUID = 'firebase-uid-123';
+
+      mockFirebaseAuth.verifySessionCookie = jest.fn().mockResolvedValue({
+        uid: firebaseUID,
+        email: 'test@example.com',
+      });
+
+      mockFirebaseAuth.revokeRefreshTokens = jest.fn().mockResolvedValue();
+
+      await authService.signOut(mockSessionCookie);
+
+      expect(consoleSpy).toHaveBeenCalledWith(
+        '[AuthService] Sign-out successful',
+        expect.objectContaining({
+          userId: firebaseUID,
+          timestamp: expect.any(String),
+        }),
+      );
+
+      consoleSpy.mockRestore();
     });
   });
 });

@@ -409,25 +409,29 @@ Frontend simply imports them via `@my-workspace/validation`.
 
 ### Frontend (US2)
 
-- [ ] T115 [P] [US2] Create sign-in page component in apps/web/src/app/(auth)/sign-in/page.tsx
-- [ ] T116 [P] [US2] Create sign-in form component in apps/web/src/app/(auth)/sign-in/components/SignInForm.tsx
-- [ ] T117 [P] [US2] Implement auth API client for sign-in in apps/web/src/lib/api-client/auth-client.ts
-- [ ] T118 [P] [US2] Write unit test for auth-client.signIn in apps/web/src/lib/api-client/auth-client.spec.ts
+**NOTE**: Web app is pure marketing (no auth). Admin app already has sign-in pages (Phase 4.5, T079E-T079F).
+
+- [x] T115 [P] [US2] ~~Create sign-in page component in apps/web/~~ - NOT NEEDED (web is marketing only)
+- [x] T116 [P] [US2] ~~Create sign-in form component in apps/web/~~ - NOT NEEDED (web is marketing only)
+- [x] T117 [P] [US2] Implement auth API client for sign-in in apps/web/src/lib/api-client/auth-client.ts (kept for future use)
+- [x] T118 [P] [US2] Write unit test for auth-client.signIn in apps/web/src/lib/api-client/auth-client.spec.ts
 
 ### Component Tests (US2)
 
-- [ ] T119 [US2] Write component test for successful sign-in in apps/admin-api-component-tests/src/tests/auth.component.spec.ts
-- [ ] T120 [US2] Write component test for invalid credentials (401) in apps/admin-api-component-tests/src/tests/auth.component.spec.ts
-- [ ] T121 [US2] Write component test for session cookie creation in apps/admin-api-component-tests/src/tests/session.component.spec.ts
+- [x] T119 [US2] Write component test for successful sign-in in apps/admin-api-component-tests/src/tests/auth.component.spec.ts
+- [x] T120 [US2] Write component test for invalid credentials (401) in apps/admin-api-component-tests/src/tests/auth.component.spec.ts
+- [x] T121 [US2] Write component test for session cookie creation in apps/admin-api-component-tests/src/tests/session.component.spec.ts
 
 ### E2E Tests (US2)
 
-- [ ] T122 [US2] Create sign-in page model in apps/web-e2e/src/page-models/sign-in-page-model.ts
-- [ ] T123 [US2] Write E2E test for successful sign-in flow in apps/web-e2e/src/auth/sign-in.spec.ts
-- [ ] T124 [US2] Write E2E test for invalid credentials error in apps/web-e2e/src/auth/sign-in.spec.ts
-- [ ] T125 [US2] Write E2E test for session sharing across apps (web → admin) in apps/web-e2e/src/auth/session-sharing.spec.ts
+**NOTE**: Web app is pure marketing (no auth). Admin app already has comprehensive E2E auth tests (Phase 4.5, T079Q-T079S).
 
-**Checkpoint**: Users can sign in and access platform with shared session
+- [x] T122 [US2] ~~Create sign-in page model in apps/web-e2e/~~ - NOT NEEDED (web is marketing only)
+- [x] T123 [US2] ~~Write E2E test for successful sign-in flow in apps/web-e2e/~~ - NOT NEEDED (admin-e2e covers this)
+- [x] T124 [US2] ~~Write E2E test for invalid credentials error in apps/web-e2e/~~ - NOT NEEDED (admin-e2e covers this)
+- [x] T125 [US2] ~~Write E2E test for session sharing~~ - NOT NEEDED (admin-e2e T079S covers session sharing)
+
+**Checkpoint**: ✅ Users can sign in via admin app and access platform - Phase 6 COMPLETE
 
 ---
 
@@ -439,46 +443,46 @@ Frontend simply imports them via `@my-workspace/validation`.
 
 ### Application Layer (US6)
 
-- [ ] T126 [P] [US6] Create UpdateProfileRequest DTO in apps/admin-api/src/application/dtos/user-profile.dto.ts
-- [ ] T127 [US6] Write unit test for UserService.getProfile in apps/admin-api/src/application/services/user-service.spec.ts
-- [ ] T128 [US6] Implement UserService.getProfile in apps/admin-api/src/application/services/user-service.ts
-- [ ] T129 [US6] Write unit test for UserService.updateProfile in apps/admin-api/src/application/services/user-service.spec.ts
-- [ ] T130 [US6] Implement UserService.updateProfile in apps/admin-api/src/application/services/user-service.ts
-- [ ] T131 [US6] Write unit test for UserService.listUsers in apps/admin-api/src/application/services/user-service.spec.ts
-- [ ] T132 [US6] Implement UserService.listUsers (pagination, filtering) in apps/admin-api/src/application/services/user-service.ts
+- [x] T126 [P] [US6] Create UpdateProfileRequest DTO in apps/admin-api/src/application/dtos/user-profile.dto.ts
+- [x] T127 [US6] Write unit test for UserService.getProfile in apps/admin-api/src/application/services/user-service.spec.ts (implemented as getUserById)
+- [x] T128 [US6] Implement UserService.getProfile in apps/admin-api/src/application/services/user-service.ts (implemented as getUserById)
+- [x] T129 [US6] Write unit test for UserService.updateProfile in apps/admin-api/src/application/services/user-service.spec.ts (implemented as updateUserProfile)
+- [x] T130 [US6] Implement UserService.updateProfile in apps/admin-api/src/application/services/user-service.ts (implemented as updateUserProfile)
+- [x] T131 [US6] Write unit test for UserService.listUsers in apps/admin-api/src/application/services/user-service.spec.ts
+- [x] T132 [US6] Implement UserService.listUsers (pagination, filtering) in apps/admin-api/src/application/services/user-service.ts
 
 ### Infrastructure Layer (US6)
 
-- [ ] T133 [US6] Write unit test for UserRepository.update in apps/admin-api/src/infrastructure/database/user-repository.spec.ts
-- [ ] T134 [US6] Implement UserRepository.update in apps/admin-api/src/infrastructure/database/user-repository.ts
-- [ ] T135 [US6] Write unit test for UserRepository.findAll in apps/admin-api/src/infrastructure/database/user-repository.spec.ts
-- [ ] T136 [US6] Implement UserRepository.findAll (pagination, filtering) in apps/admin-api/src/infrastructure/database/user-repository.ts
-- [ ] T137 [US6] Implement GET /api/users/me route in apps/admin-api/src/infrastructure/http/routes/users.routes.ts
-- [ ] T138 [US6] Implement PATCH /api/users/me route in apps/admin-api/src/infrastructure/http/routes/users.routes.ts
-- [ ] T139 [US6] Implement GET /api/users route (admin-only) in apps/admin-api/src/infrastructure/http/routes/users.routes.ts
-- [ ] T140 [P] [US6] Add OpenAPI schema for GET /api/users/me in apps/admin-api/src/infrastructure/http/routes/users.routes.ts
-- [ ] T141 [P] [US6] Add OpenAPI schema for PATCH /api/users/me in apps/admin-api/src/infrastructure/http/routes/users.routes.ts
-- [ ] T142 [P] [US6] Add OpenAPI schema for GET /api/users in apps/admin-api/src/infrastructure/http/routes/users.routes.ts
+- [x] T133 [US6] Write unit test for UserRepository.update in apps/admin-api/src/infrastructure/database/repositories/mongo-user-repository.spec.ts
+- [x] T134 [US6] Implement UserRepository.update in apps/admin-api/src/infrastructure/database/repositories/mongo-user-repository.ts
+- [x] T135 [US6] Write unit test for UserRepository.findAll in apps/admin-api/src/infrastructure/database/repositories/mongo-user-repository.spec.ts
+- [x] T136 [US6] Implement UserRepository.findAll (pagination, filtering) in apps/admin-api/src/infrastructure/database/repositories/mongo-user-repository.ts
+- [x] T137 [US6] Implement GET /api/users/me route in apps/admin-api/src/infrastructure/http/routes/users.routes.ts
+- [x] T138 [US6] Implement PATCH /api/users/me route in apps/admin-api/src/infrastructure/http/routes/users.routes.ts
+- [x] T139 [US6] Implement GET /api/users route (admin-only) in apps/admin-api/src/infrastructure/http/routes/users.routes.ts
+- [x] T140 [P] [US6] Add OpenAPI schema for GET /api/users/me in apps/admin-api/src/infrastructure/http/routes/users.routes.ts
+- [x] T141 [P] [US6] Add OpenAPI schema for PATCH /api/users/me in apps/admin-api/src/infrastructure/http/routes/users.routes.ts
+- [x] T142 [P] [US6] Add OpenAPI schema for GET /api/users in apps/admin-api/src/infrastructure/http/routes/users.routes.ts
 
 ### Frontend (US6)
 
-- [ ] T143 [P] [US6] Create user profile page in apps/admin/src/app/profile/page.tsx
-- [ ] T144 [P] [US6] Create profile update form component in apps/admin/src/app/profile/components/ProfileForm.tsx
-- [ ] T145 [P] [US6] Implement users API client in apps/admin/src/lib/api-client/users-client.ts
-- [ ] T146 [P] [US6] Write unit test for users-client in apps/admin/src/lib/api-client/users-client.spec.ts
+- [x] T143 [P] [US6] Create user profile page in apps/admin/src/app/profile/page.tsx
+- [x] T144 [P] [US6] Create profile update form component in apps/admin/src/app/components/profile/personal-section/index.tsx
+- [x] T145 [P] [US6] Implement users API client in apps/admin/src/lib/api-client/users-client.ts
+- [x] T146 [P] [US6] Write unit test for users-client in apps/admin/src/lib/api-client/users-client.spec.ts
 
 ### Component Tests (US6)
 
-- [ ] T147 [P] [US6] Write component test for GET /api/users/me in apps/admin-api-component-tests/src/tests/users.component.spec.ts
-- [ ] T148 [P] [US6] Write component test for PATCH /api/users/me in apps/admin-api-component-tests/src/tests/users.component.spec.ts
-- [ ] T149 [P] [US6] Write component test for GET /api/users (admin) in apps/admin-api-component-tests/src/tests/users.component.spec.ts
-- [ ] T150 [P] [US6] Write component test for GET /api/users (user role, 403) in apps/admin-api-component-tests/src/tests/users.component.spec.ts
+- [x] T147 [P] [US6] Write component test for GET /api/users/me in apps/admin-api-component-tests/src/tests/users.component.spec.ts
+- [x] T148 [P] [US6] Write component test for PATCH /api/users/me in apps/admin-api-component-tests/src/tests/users.component.spec.ts
+- [x] T149 [P] [US6] Write component test for GET /api/users (admin) in apps/admin-api-component-tests/src/tests/users.component.spec.ts
+- [x] T150 [P] [US6] Write component test for GET /api/users (user role, 403) in apps/admin-api-component-tests/src/tests/users.component.spec.ts
 
 ### E2E Tests (US6)
 
-- [ ] T151 [US6] Create profile page model in apps/admin-e2e/src/page-models/profile-page-model.ts
-- [ ] T152 [US6] Write E2E test for viewing profile in apps/admin-e2e/src/profile/view-profile.spec.ts
-- [ ] T153 [US6] Write E2E test for updating profile in apps/admin-e2e/src/profile/update-profile.spec.ts
+- [x] T151 [US6] Create profile page model in apps/admin-e2e/src/page-models/profile-page-model.ts
+- [x] T152 [US6] Write E2E test for viewing profile in apps/admin-e2e/src/profile.e2e-spec.ts
+- [x] T153 [US6] Write E2E test for updating profile in apps/admin-e2e/src/profile.e2e-spec.ts
 
 **Checkpoint**: Users can manage their profiles, admins can list all users
 
@@ -547,7 +551,7 @@ Frontend simply imports them via `@my-workspace/validation`.
 
 ### Application Layer (US3)
 
-- [ ] T184 [US3] Write unit test for AuthService.signOut in apps/admin-api/src/application/services/auth-service.spec.ts
+- [x] T184 [US3] Write unit test for AuthService.signOut in apps/admin-api/src/application/services/auth-service.spec.ts
 - [x] T185 [US3] Implement AuthService.signOut (revoke session cookie) in apps/admin-api/src/application/services/auth-service.ts
 
 ### Infrastructure Layer (US3)
@@ -561,20 +565,22 @@ Frontend simply imports them via `@my-workspace/validation`.
 
 ### Frontend (US3)
 
-- [ ] T189 [P] [US3] Create sign-out button component in apps/web/src/components/SignOutButton.tsx
-- [ ] T190 [P] [US3] Add sign-out button to admin layout in apps/admin/src/app/layout.tsx
-- [ ] T191 [P] [US3] Implement auth API client for sign-out in apps/web/src/lib/api-client/auth-client.ts
+**Note**: Web app is pure marketing (no auth). Sign-out functionality exists only in admin app.
+
+- [x] T189 [P] [US3] ~~Create sign-out button component~~ - NOT NEEDED (already exists in LeftNav component)
+- [x] T190 [P] [US3] ~~Add sign-out button to admin layout~~ - ALREADY EXISTS in apps/admin/src/app/components/left-nav/index.tsx
+- [x] T191 [P] [US3] ~~Implement auth API client for sign-out~~ - ALREADY EXISTS in apps/admin/src/lib/api-client/auth-client.ts
 
 ### Component Tests (US3)
 
-- [ ] T192 [US3] Write component test for POST /api/auth/sign-out in apps/admin-api-component-tests/src/tests/auth.component.spec.ts
-- [ ] T193 [US3] Write component test for session cookie invalidation in apps/admin-api-component-tests/src/tests/session.component.spec.ts
+- [x] T192 [US3] Write component test for POST /api/auth/sign-out in apps/admin-api-component-tests/src/tests/auth.component.spec.ts
+- [x] T193 [US3] Write component test for session cookie invalidation in apps/admin-api-component-tests/src/tests/session.component.spec.ts
 
 ### E2E Tests (US3)
 
-- [ ] T194 [US3] Write E2E test for sign-out from web app in apps/web-e2e/src/auth/sign-out.spec.ts
-- [ ] T195 [US3] Write E2E test for sign-out from admin app in apps/admin-e2e/src/auth/sign-out.spec.ts
-- [ ] T196 [US3] Write E2E test for session termination across apps in apps/web-e2e/src/auth/session-termination.spec.ts
+- [x] T194 [US3] ~~Write E2E test for sign-out from web app~~ - NOT NEEDED (web is marketing only, no authentication)
+- [x] T195 [US3] Write E2E test for sign-out from admin app in apps/admin-e2e/src/auth/sign-out.spec.ts
+- [x] T196 [US3] Write E2E test for session termination in apps/admin-e2e/src/session-termination.spec.ts
 
 **Checkpoint**: Users can sign out and sessions are terminated across all apps
 

@@ -315,6 +315,211 @@ export async function registerUsersRoutes(
   );
 
   /**
+   * GET /api/users/me
+   *
+   * Get current user's profile
+   * Returns the authenticated user's own profile data.
+   */
+  fastify.get(
+    '/api/users/me',
+    {
+      preHandler: [authMiddleware],
+      schema: {
+        tags: ['users'],
+        summary: 'Get current user profile',
+        description: "Returns the authenticated user's profile.",
+        security: [{ bearerAuth: [] }],
+        response: {
+          200: {
+            description: 'User profile',
+            ...userResponseSchema,
+          },
+          401: {
+            description: 'Unauthorized',
+            ...errorResponseSchema,
+          },
+          404: {
+            description: 'User profile not found',
+            ...errorResponseSchema,
+          },
+          500: {
+            description: 'Internal server error',
+            ...errorResponseSchema,
+          },
+        },
+      },
+    },
+    async (request, reply) => {
+      const authRequest = request as AuthenticatedRequest;
+      const authUser = authRequest.user;
+
+      if (!authUser) {
+        return reply.code(401).send({
+          error: {
+            message: 'User not authenticated',
+            code: 'UNAUTHORIZED',
+            statusCode: 401,
+          },
+          timestamp: new Date().toISOString(),
+          path: request.url,
+          requestId: request.id,
+        });
+      }
+
+      // Get current user's profile using their Firebase UID
+      const result = await userService.getUserById(authUser.firebaseUID);
+
+      if (!result.success) {
+        if (result.error.message.includes('not found')) {
+          throw new NotFoundError('User profile not found');
+        }
+        return reply.code(500).send({
+          error: {
+            message: 'Failed to retrieve user profile',
+            code: 'INTERNAL_SERVER_ERROR',
+            statusCode: 500,
+          },
+          timestamp: new Date().toISOString(),
+          path: request.url,
+          requestId: request.id,
+        });
+      }
+
+      return reply.code(200).send(result.data);
+    },
+  );
+
+  /**
+   * PATCH /api/users/me
+   *
+   * Update current user's profile
+   * Users can only update their own firstName and lastName.
+   */
+  fastify.patch<{ Body: UpdateUserBody }>(
+    '/api/users/me',
+    {
+      preHandler: [authMiddleware],
+      schema: {
+        tags: ['users'],
+        summary: 'Update current user profile',
+        description:
+          "Updates the authenticated user's profile. Only firstName and lastName can be updated.",
+        security: [{ bearerAuth: [] }],
+        body: {
+          type: 'object',
+          properties: {
+            firstName: { type: 'string' },
+            lastName: { type: 'string' },
+          },
+        },
+        response: {
+          200: {
+            description: 'Updated user profile',
+            ...userResponseSchema,
+          },
+          400: {
+            description: 'Validation error',
+            ...errorResponseSchema,
+          },
+          401: {
+            description: 'Unauthorized',
+            ...errorResponseSchema,
+          },
+          404: {
+            description: 'User profile not found',
+            ...errorResponseSchema,
+          },
+          500: {
+            description: 'Internal server error',
+            ...errorResponseSchema,
+          },
+        },
+      },
+    },
+    async (request, reply) => {
+      const authRequest = request as AuthenticatedRequest;
+      const authUser = authRequest.user;
+
+      if (!authUser) {
+        return reply.code(401).send({
+          error: {
+            message: 'User not authenticated',
+            code: 'UNAUTHORIZED',
+            statusCode: 401,
+          },
+          timestamp: new Date().toISOString(),
+          path: request.url,
+          requestId: request.id,
+        });
+      }
+
+      const updates = request.body;
+
+      // Validate firstName if provided
+      if (updates.firstName !== undefined) {
+        const firstNameResult = firstNameSchema.safeParse(updates.firstName);
+        if (!firstNameResult.success) {
+          return sendErrorResponse(
+            reply,
+            request,
+            400,
+            ErrorCode.VALIDATION_ERROR,
+            firstNameResult.error.issues[0].message,
+          );
+        }
+      }
+
+      // Validate lastName if provided
+      if (updates.lastName !== undefined) {
+        const lastNameResult = lastNameSchema.safeParse(updates.lastName);
+        if (!lastNameResult.success) {
+          return sendErrorResponse(
+            reply,
+            request,
+            400,
+            ErrorCode.VALIDATION_ERROR,
+            lastNameResult.error.issues[0].message,
+          );
+        }
+      }
+
+      // Users can only update firstName and lastName via /me endpoint
+      // Other fields (displayName, avatarURL, metadata) are ignored
+      const allowedUpdates: UpdateUserBody = {};
+      if (updates.firstName !== undefined) {
+        allowedUpdates.firstName = updates.firstName;
+      }
+      if (updates.lastName !== undefined) {
+        allowedUpdates.lastName = updates.lastName;
+      }
+
+      // Update user profile
+      const result = await userService.updateUserProfile(
+        authUser.firebaseUID,
+        allowedUpdates,
+      );
+
+      if (!result.success) {
+        if (result.error.message.includes('not found')) {
+          throw new NotFoundError('User profile not found');
+        }
+        return reply.code(500).send({
+          error: {
+            message: 'Failed to update user profile',
+            code: 'INTERNAL_SERVER_ERROR',
+            statusCode: 500,
+          },
+          timestamp: new Date().toISOString(),
+          path: request.url,
+          requestId: request.id,
+        });
+      }
+
+      return reply.code(200).send(result.data);
+    },
+  );
+
+  /**
    * GET /api/users/:id
    *
    * Get user by Firebase UID (own profile or admin)

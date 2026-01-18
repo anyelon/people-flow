@@ -10,13 +10,13 @@ import { Page, Locator, expect } from '@playwright/test';
 export class ProfilePageModel {
   readonly page: Page;
   readonly heading: Locator;
-  readonly emailDisplay: Locator;
-  readonly firstNameDisplay: Locator;
-  readonly lastNameDisplay: Locator;
-  readonly displayNameDisplay: Locator;
-  readonly roleDisplay: Locator;
-  readonly editButton: Locator;
+  readonly firstNameInput: Locator;
+  readonly lastNameInput: Locator;
+  readonly emailInput: Locator;
+  readonly roleInput: Locator;
+  readonly statusInput: Locator;
   readonly saveButton: Locator;
+  readonly cancelButton: Locator;
 
   constructor(
     page: Page,
@@ -24,17 +24,16 @@ export class ProfilePageModel {
   ) {
     this.page = page;
     this.heading = page.getByRole('heading', {
-      name: /user profile|my profile/i,
+      name: /user profile/i,
+      level: 1,
     });
-    this.emailDisplay = page.locator('[data-testid="profile-email"]');
-    this.firstNameDisplay = page.locator('[data-testid="profile-first-name"]');
-    this.lastNameDisplay = page.locator('[data-testid="profile-last-name"]');
-    this.displayNameDisplay = page.locator(
-      '[data-testid="profile-display-name"]',
-    );
-    this.roleDisplay = page.locator('[data-testid="profile-role"]');
-    this.editButton = page.getByRole('button', { name: /edit/i });
-    this.saveButton = page.getByRole('button', { name: /save/i });
+    this.firstNameInput = page.getByLabel(/first name/i);
+    this.lastNameInput = page.getByLabel(/last name/i);
+    this.emailInput = page.getByLabel(/email/i);
+    this.roleInput = page.getByLabel(/role/i);
+    this.statusInput = page.getByLabel(/account status/i);
+    this.saveButton = page.getByRole('button', { name: /save changes/i });
+    this.cancelButton = page.getByRole('button', { name: /cancel/i });
   }
 
   async goto() {
@@ -51,24 +50,62 @@ export class ProfilePageModel {
     await expect(this.heading).toBeVisible();
   }
 
-  async expectEmail(email: string) {
-    // Email can be displayed in various ways, check for text content
-    await expect(this.page.getByText(email)).toBeVisible();
+  async expectFirstName(firstName: string) {
+    await expect(this.firstNameInput).toHaveValue(firstName);
   }
 
-  async expectDisplayName(name: string) {
-    await expect(this.page.getByText(name)).toBeVisible();
+  async expectLastName(lastName: string) {
+    await expect(this.lastNameInput).toHaveValue(lastName);
+  }
+
+  async expectEmail(email: string) {
+    await expect(this.emailInput).toHaveValue(email);
   }
 
   async expectRole(role: string) {
-    await expect(this.page.getByText(new RegExp(role, 'i'))).toBeVisible();
+    await expect(this.roleInput).toHaveValue(role);
   }
 
-  async startEdit() {
-    await this.editButton.click();
+  async expectStatus(status: string) {
+    await expect(this.statusInput).toHaveValue(status);
   }
 
-  async save() {
+  async updateFirstName(firstName: string) {
+    await this.firstNameInput.clear();
+    await this.firstNameInput.fill(firstName);
+  }
+
+  async updateLastName(lastName: string) {
+    await this.lastNameInput.clear();
+    await this.lastNameInput.fill(lastName);
+  }
+
+  async clickSave() {
     await this.saveButton.click();
+  }
+
+  async clickCancel() {
+    await this.cancelButton.click();
+  }
+
+  async expectSuccessMessage() {
+    await expect(
+      this.page.getByText(/profile updated successfully/i),
+    ).toBeVisible();
+  }
+
+  async expectErrorMessage(message?: string) {
+    if (message) {
+      await expect(this.page.getByText(new RegExp(message, 'i'))).toBeVisible();
+    } else {
+      // Just check for any error message
+      await expect(
+        this.page.locator('.border-destructive, .text-destructive'),
+      ).toBeVisible();
+    }
+  }
+
+  async expectLoadingState() {
+    await expect(this.page.getByText(/loading/i)).toBeVisible();
   }
 }
