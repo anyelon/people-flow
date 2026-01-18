@@ -23,7 +23,7 @@ import {
 import { cn } from '@/lib/utils';
 import { logout } from '@/lib/auth';
 import type { User } from '@/lib/auth-types';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Button, PeopleFlowLogo } from '@my-workspace/ui';
 
 const navItems = [
@@ -82,6 +82,20 @@ export function LeftNav({ user }: LeftNavProps) {
     setIsMobileOpen(!isMobileOpen);
   };
 
+  // Keyboard navigation: Close mobile menu with Escape key
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && isMobileOpen) {
+        setIsMobileOpen(false);
+      }
+    };
+
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [isMobileOpen]);
+
   return (
     <>
       {/* Mobile menu button */}
@@ -90,6 +104,8 @@ export function LeftNav({ user }: LeftNavProps) {
         size="icon"
         className="fixed top-4 left-4 z-50 lg:hidden"
         onClick={toggleMobile}
+        aria-label={isMobileOpen ? 'Close menu' : 'Open menu'}
+        title={isMobileOpen ? 'Close menu (Esc)' : 'Open menu'}
       >
         {isMobileOpen ? (
           <X className="h-5 w-5" />
@@ -124,7 +140,11 @@ export function LeftNav({ user }: LeftNavProps) {
         </div>
 
         {/* Navigation items */}
-        <nav className="flex-1 overflow-y-auto p-4">
+        <nav
+          className="flex-1 overflow-y-auto p-4"
+          role="navigation"
+          aria-label="Main navigation"
+        >
           <div className="space-y-1">
             {navItems
               .filter((item) => {
@@ -164,6 +184,7 @@ export function LeftNav({ user }: LeftNavProps) {
             onClick={handleLogout}
             disabled={isLoggingOut}
             className="flex items-center gap-3 px-3 py-2 rounded-md text-sm font-medium text-destructive hover:bg-destructive/10 w-full transition-colors disabled:opacity-50"
+            aria-label="Logout from account"
           >
             <LogOut className="h-5 w-5" />
             {isLoggingOut ? 'Logging out...' : 'Logout'}

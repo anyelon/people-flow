@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { X, Plus, Trash2 } from 'lucide-react';
 import { Button, Card, Input, Label } from '@my-workspace/ui';
 import {
@@ -40,12 +40,73 @@ export function CreateRoleForm({ onSuccess, onCancel }: CreateRoleFormProps) {
     Record<string, string>
   >({});
 
+  // Refs for keyboard navigation
+  const firstInputRef = useRef<HTMLInputElement>(null);
+  const modalRef = useRef<HTMLDivElement>(null);
+
   const availableOperations: Array<'read' | 'write' | 'list' | 'delete'> = [
     'read',
     'write',
     'list',
     'delete',
   ];
+
+  // Keyboard navigation: Focus first input on mount
+  useEffect(() => {
+    if (firstInputRef.current) {
+      firstInputRef.current.focus();
+    }
+  }, []);
+
+  // Keyboard navigation: Handle Escape key to close modal
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !isSubmitting) {
+        onCancel();
+      }
+    };
+
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [isSubmitting, onCancel]);
+
+  // Focus trap: Keep focus within modal
+  useEffect(() => {
+    const handleFocusTrap = (e: KeyboardEvent) => {
+      if (e.key !== 'Tab' || !modalRef.current) {
+        return;
+      }
+
+      const focusableElements = modalRef.current.querySelectorAll<HTMLElement>(
+        'button:not([disabled]), input:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"]):not([disabled])',
+      );
+
+      const firstElement = focusableElements[0];
+      const lastElement = focusableElements[focusableElements.length - 1];
+
+      if (e.shiftKey && document.activeElement === firstElement) {
+        e.preventDefault();
+        lastElement.focus();
+      } else if (!e.shiftKey && document.activeElement === lastElement) {
+        e.preventDefault();
+        firstElement.focus();
+      }
+    };
+
+    document.addEventListener('keydown', handleFocusTrap);
+    return () => {
+      document.removeEventListener('keydown', handleFocusTrap);
+    };
+  }, [isSubmitting]);
+
+  // Handle background click to close modal
+  const handleBackgroundClick = (e: React.MouseEvent) => {
+    if (e.target === e.currentTarget && !isSubmitting) {
+      onCancel();
+    }
+  };
 
   const validateForm = (): boolean => {
     const errors: Record<string, string> = {};
@@ -167,8 +228,12 @@ export function CreateRoleForm({ onSuccess, onCancel }: CreateRoleFormProps) {
       role="dialog"
       aria-modal="true"
       aria-labelledby="create-role-title"
+      onClick={handleBackgroundClick}
     >
-      <Card className="w-full max-w-2xl max-h-[90vh] overflow-y-auto">
+      <Card
+        ref={modalRef}
+        className="w-full max-w-2xl max-h-[90vh] overflow-y-auto"
+      >
         <div className="flex items-center justify-between border-b p-6">
           <h2 id="create-role-title" className="text-2xl font-bold">
             Create New Role
@@ -179,6 +244,7 @@ export function CreateRoleForm({ onSuccess, onCancel }: CreateRoleFormProps) {
             onClick={onCancel}
             disabled={isSubmitting}
             aria-label="Close create role dialog"
+            title="Close (Esc)"
           >
             <X className="h-4 w-4" />
           </Button>
@@ -205,6 +271,7 @@ export function CreateRoleForm({ onSuccess, onCancel }: CreateRoleFormProps) {
               Role Name <span className="text-destructive">*</span>
             </Label>
             <Input
+              ref={firstInputRef}
               id="roleName"
               type="text"
               value={roleName}
