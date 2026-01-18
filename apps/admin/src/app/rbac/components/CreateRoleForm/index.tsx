@@ -162,23 +162,39 @@ export function CreateRoleForm({ onSuccess, onCancel }: CreateRoleFormProps) {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="create-role-title"
+    >
       <Card className="w-full max-w-2xl max-h-[90vh] overflow-y-auto">
         <div className="flex items-center justify-between border-b p-6">
-          <h2 className="text-2xl font-bold">Create New Role</h2>
+          <h2 id="create-role-title" className="text-2xl font-bold">
+            Create New Role
+          </h2>
           <Button
             variant="outline"
             size="icon"
             onClick={onCancel}
             disabled={isSubmitting}
+            aria-label="Close create role dialog"
           >
             <X className="h-4 w-4" />
           </Button>
         </div>
 
-        <form onSubmit={handleSubmit} className="p-6 space-y-6">
+        <form
+          onSubmit={handleSubmit}
+          className="p-6 space-y-6"
+          aria-busy={isSubmitting}
+        >
           {error && (
-            <div className="p-4 text-sm text-destructive bg-destructive/10 rounded-md">
+            <div
+              role="alert"
+              aria-live="polite"
+              className="p-4 text-sm text-destructive bg-destructive/10 rounded-md"
+            >
               {error}
             </div>
           )}
@@ -196,13 +212,23 @@ export function CreateRoleForm({ onSuccess, onCancel }: CreateRoleFormProps) {
               placeholder="e.g., content_editor"
               disabled={isSubmitting}
               className={validationErrors.roleName ? 'border-destructive' : ''}
+              aria-invalid={!!validationErrors.roleName}
+              aria-describedby={
+                validationErrors.roleName
+                  ? 'roleName-error role-name-hint'
+                  : 'role-name-hint'
+              }
             />
             {validationErrors.roleName && (
-              <p className="text-sm text-destructive">
+              <p
+                id="roleName-error"
+                className="text-sm text-destructive"
+                role="alert"
+              >
                 {validationErrors.roleName}
               </p>
             )}
-            <p className="text-sm text-muted-foreground">
+            <p id="role-name-hint" className="text-sm text-muted-foreground">
               Lowercase alphanumeric with underscores (3-50 chars)
             </p>
           </div>
@@ -222,9 +248,17 @@ export function CreateRoleForm({ onSuccess, onCancel }: CreateRoleFormProps) {
               className={
                 validationErrors.displayName ? 'border-destructive' : ''
               }
+              aria-invalid={!!validationErrors.displayName}
+              aria-describedby={
+                validationErrors.displayName ? 'displayName-error' : undefined
+              }
             />
             {validationErrors.displayName && (
-              <p className="text-sm text-destructive">
+              <p
+                id="displayName-error"
+                className="text-sm text-destructive"
+                role="alert"
+              >
                 {validationErrors.displayName}
               </p>
             )}
@@ -243,13 +277,27 @@ export function CreateRoleForm({ onSuccess, onCancel }: CreateRoleFormProps) {
               className={`w-full px-3 py-2 rounded-md border bg-background ${
                 validationErrors.description ? 'border-destructive' : ''
               }`}
+              aria-invalid={!!validationErrors.description}
+              aria-describedby={
+                validationErrors.description
+                  ? 'description-error description-hint'
+                  : 'description-hint'
+              }
             />
             {validationErrors.description && (
-              <p className="text-sm text-destructive">
+              <p
+                id="description-error"
+                className="text-sm text-destructive"
+                role="alert"
+              >
                 {validationErrors.description}
               </p>
             )}
-            <p className="text-sm text-muted-foreground">
+            <p
+              id="description-hint"
+              className="text-sm text-muted-foreground"
+              aria-live="polite"
+            >
               {description.length}/500 characters
             </p>
           </div>
@@ -266,6 +314,7 @@ export function CreateRoleForm({ onSuccess, onCancel }: CreateRoleFormProps) {
                 size="sm"
                 onClick={handleAddPermission}
                 disabled={isSubmitting}
+                aria-label="Add a new permission to this role"
               >
                 <Plus className="h-4 w-4 mr-2" />
                 Add Permission
@@ -273,7 +322,7 @@ export function CreateRoleForm({ onSuccess, onCancel }: CreateRoleFormProps) {
             </div>
 
             {validationErrors.permissions && (
-              <p className="text-sm text-destructive">
+              <p className="text-sm text-destructive" role="alert">
                 {validationErrors.permissions}
               </p>
             )}
@@ -304,6 +353,7 @@ export function CreateRoleForm({ onSuccess, onCancel }: CreateRoleFormProps) {
                           onClick={() => handleRemovePermission(index)}
                           disabled={isSubmitting}
                           className="mt-6"
+                          aria-label={`Remove permission ${index + 1}`}
                         >
                           <Trash2 className="h-4 w-4" />
                         </Button>
@@ -311,8 +361,12 @@ export function CreateRoleForm({ onSuccess, onCancel }: CreateRoleFormProps) {
                     </div>
 
                     <div>
-                      <Label>Operations</Label>
-                      <div className="flex gap-2 mt-2">
+                      <Label id={`operations-label-${index}`}>Operations</Label>
+                      <div
+                        className="flex gap-2 mt-2"
+                        role="group"
+                        aria-labelledby={`operations-label-${index}`}
+                      >
                         {availableOperations.map((op) => (
                           <label
                             key={op}
@@ -324,6 +378,7 @@ export function CreateRoleForm({ onSuccess, onCancel }: CreateRoleFormProps) {
                               onChange={() => handleOperationToggle(index, op)}
                               disabled={isSubmitting}
                               className="rounded"
+                              aria-label={`${op} operation for permission ${index + 1}`}
                             />
                             <span className="text-sm">{op}</span>
                           </label>
@@ -346,7 +401,11 @@ export function CreateRoleForm({ onSuccess, onCancel }: CreateRoleFormProps) {
             >
               Cancel
             </Button>
-            <Button type="submit" disabled={isSubmitting}>
+            <Button
+              type="submit"
+              disabled={isSubmitting}
+              aria-busy={isSubmitting}
+            >
               {isSubmitting ? 'Creating...' : 'Create Role'}
             </Button>
           </div>

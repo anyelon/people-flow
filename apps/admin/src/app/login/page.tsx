@@ -57,13 +57,21 @@ export default function LoginPage() {
 
       <Card className="w-full max-w-md">
         <CardHeader className="space-y-1">
-          <CardTitle className="text-2xl font-bold">Welcome back</CardTitle>
-          <CardDescription>
+          <CardTitle id="login-title" className="text-2xl font-bold">
+            Welcome back
+          </CardTitle>
+          <CardDescription id="login-description">
             Enter your credentials to access your account
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <form onSubmit={handleSubmit} className="space-y-4">
+          <form
+            onSubmit={handleSubmit}
+            className="space-y-4"
+            aria-labelledby="login-title"
+            aria-describedby="login-description"
+            aria-busy={isLoading}
+          >
             <div className="space-y-2">
               <Label htmlFor="email">Email</Label>
               <Input
@@ -76,6 +84,8 @@ export default function LoginPage() {
                 }
                 required
                 disabled={isLoading}
+                aria-invalid={!!error}
+                aria-describedby={error ? 'login-error' : undefined}
               />
             </div>
 
@@ -91,16 +101,28 @@ export default function LoginPage() {
                 }
                 required
                 disabled={isLoading}
+                aria-invalid={!!error}
+                aria-describedby={error ? 'login-error' : undefined}
               />
             </div>
 
             {error && (
-              <div className="text-sm text-destructive bg-destructive/10 p-3 rounded-md">
+              <div
+                id="login-error"
+                role="alert"
+                aria-live="polite"
+                className="text-sm text-destructive bg-destructive/10 p-3 rounded-md"
+              >
                 {error}
               </div>
             )}
 
-            <Button type="submit" className="w-full" disabled={isLoading}>
+            <Button
+              type="submit"
+              className="w-full"
+              disabled={isLoading}
+              aria-busy={isLoading}
+            >
               {isLoading ? 'Signing in...' : 'Sign in'}
             </Button>
 
