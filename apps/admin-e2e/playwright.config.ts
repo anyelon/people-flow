@@ -20,6 +20,9 @@ const isCI = !!process.env.CI;
 export default defineConfig({
   ...nxE2EPreset(__filename, { testDir: './src' }),
 
+  /* Global setup - seeds test users in Firebase emulator before tests */
+  globalSetup: './src/global-setup.ts',
+
   /* Global timeout for the entire test suite (CI needs more time) */
   globalTimeout: isCI ? 15 * 60 * 1000 : undefined, // 15 min in CI
 
