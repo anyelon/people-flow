@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
+import { LoginPageModel } from './page-models/login-page-model';
 import { TEST_USERS } from './helpers/firebase-test-utils';
 
 /**
@@ -19,7 +20,8 @@ import { TEST_USERS } from './helpers/firebase-test-utils';
 
 test.describe('Accessibility - Public Pages', () => {
   test('login page should have no WCAG 2.2 AA violations', async ({ page }) => {
-    await page.goto('/login');
+    const loginPage = new LoginPageModel(page, '');
+    await loginPage.goto();
 
     const accessibilityScanResults = await new AxeBuilder({ page })
       .withTags(['wcag2a', 'wcag2aa', 'wcag22aa'])
