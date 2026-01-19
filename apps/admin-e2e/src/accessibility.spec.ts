@@ -1,5 +1,10 @@
 import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
+import {
+  LoginPageModel,
+  type LoginCredentials,
+} from './page-models/login-page-model';
+import { TEST_USERS } from './helpers/firebase-test-utils';
 
 /**
  * Accessibility Testing Suite
@@ -12,11 +17,14 @@ import AxeBuilder from '@axe-core/playwright';
  * - Form labels
  * - Semantic HTML
  * - Focus management
+ *
+ * Uses Page Object Model pattern for maintainable selectors.
  */
 
 test.describe('Accessibility - Public Pages', () => {
   test('login page should have no WCAG 2.2 AA violations', async ({ page }) => {
-    await page.goto('/login');
+    const loginPage = new LoginPageModel(page, '');
+    await loginPage.goto();
 
     const accessibilityScanResults = await new AxeBuilder({ page })
       .withTags(['wcag2a', 'wcag2aa', 'wcag22aa'])
@@ -40,12 +48,17 @@ test.describe('Accessibility - Public Pages', () => {
 
 test.describe('Accessibility - Authenticated Pages', () => {
   test.beforeEach(async ({ page }) => {
-    // Sign in before each test
-    await page.goto('/login');
-    await page.fill('input[type="email"]', 'admin@example.com');
-    await page.fill('input[type="password"]', 'Admin@1234');
-    await page.click('button[type="submit"]');
-    await page.waitForURL('/');
+    // Sign in before each test using Page Object Model
+    const loginPage = new LoginPageModel(page, '');
+    await loginPage.goto();
+
+    const credentials: LoginCredentials = {
+      email: TEST_USERS.ADMIN.email,
+      password: TEST_USERS.ADMIN.password,
+    };
+
+    await loginPage.login(credentials);
+    await page.waitForURL('/', { timeout: 10000 });
   });
 
   test('dashboard page should have no WCAG 2.2 AA violations', async ({

@@ -8,6 +8,7 @@
 import { getAuth } from 'firebase-admin/auth';
 import { initializeApp, getApps } from 'firebase-admin/app';
 import { MongoClient } from 'mongodb';
+import { createConnection } from 'net';
 
 /**
  * Test user data structure
@@ -29,13 +30,13 @@ export function initializeFirebaseAdmin() {
     return getApps()[0];
   }
 
+  // Set emulator env vars BEFORE initialization - SDK reads these during init
+  process.env.FIRESTORE_EMULATOR_HOST = 'localhost:8080';
+  process.env.FIREBASE_AUTH_EMULATOR_HOST = 'localhost:9099';
+
   const app = initializeApp({
     projectId: 'demo-test-project',
   });
-
-  // Connect to emulator
-  process.env.FIRESTORE_EMULATOR_HOST = 'localhost:8080';
-  process.env.FIREBASE_AUTH_EMULATOR_HOST = 'localhost:9099';
 
   return app;
 }
@@ -50,8 +51,6 @@ export function initializeFirebaseAdmin() {
 export async function createTestUser(
   userData: TestUser,
 ): Promise<{ uid: string; email: string }> {
-  const auth = getAuth();
-
   // MongoDB connection
   const mongoUri =
     process.env.MONGODB_URI || 'mongodb://localhost:27017/peopleflow-dev';
@@ -73,50 +72,60 @@ export async function createTestUser(
     let isNewUser = false;
 
     // Try to create user in Firebase Auth using REST API (for emulator compatibility)
-    try {
-      const baseUrl = `http://${emulatorHost}/identitytoolkit.googleapis.com/v1`;
-      const url = `${baseUrl}/accounts:signUp?key=${firebaseApiKey}`;
+    const baseUrl = `http://${emulatorHost}/identitytoolkit.googleapis.com/v1`;
+    const url = `${baseUrl}/accounts:signUp?key=${firebaseApiKey}`;
 
-      const response = await fetch(url, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          email: userData.email,
-          password: userData.password,
-          returnSecureToken: true,
-        }),
-      });
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        email: userData.email,
+        password: userData.password,
+        returnSecureToken: true,
+      }),
+    });
 
-      if (!response.ok) {
-        const errorData = await response.json();
+    if (!response.ok) {
+      const errorData = await response.json();
 
-        // Check if user already exists
-        if (errorData.error?.message?.includes('EMAIL_EXISTS')) {
-          // User exists in Firebase, get existing user
-          const existingUser = await auth.getUserByEmail(userData.email);
-          userUID = existingUser.uid;
-          userEmail = existingUser.email || userData.email;
+      // Check if user already exists
+      if (errorData.error?.message?.includes('EMAIL_EXISTS')) {
+        // User exists in Firebase, use sign-in REST API to get the UID
+        const signInUrl = `${baseUrl}/accounts:signInWithPassword?key=${firebaseApiKey}`;
+        const signInResponse = await fetch(signInUrl, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            email: userData.email,
+            password: userData.password,
+            returnSecureToken: true,
+          }),
+        });
+
+        if (signInResponse.ok) {
+          const signInData = await signInResponse.json();
+          userUID = signInData.localId;
+          userEmail = signInData.email;
         } else {
+          const signInError = await signInResponse.json();
           throw new Error(
-            `Firebase REST API error: ${errorData.error?.message || 'Unknown error'}`,
+            `User exists but sign-in failed: ${signInError.error?.message || 'Unknown error'}`,
           );
         }
       } else {
-        const data = await response.json();
-        userUID = data.localId;
-        userEmail = data.email;
-        isNewUser = true;
+        throw new Error(
+          `Firebase REST API error: ${errorData.error?.message || 'Unknown error'}`,
+        );
       }
-    } catch (error) {
-      if (error instanceof Error && error.message.includes('EMAIL_EXISTS')) {
-        const existingUser = await auth.getUserByEmail(userData.email);
-        userUID = existingUser.uid;
-        userEmail = existingUser.email || userData.email;
-      } else {
-        throw error;
-      }
+    } else {
+      const data = await response.json();
+      userUID = data.localId;
+      userEmail = data.email;
+      isNewUser = true;
     }
 
     // Ensure user profile exists in MongoDB
@@ -159,20 +168,37 @@ export async function createTestUser(
 }
 
 /**
- * Delete all test users from Firebase Auth emulator
+ * Delete all test users from Firebase Auth emulator and MongoDB
  */
 export async function cleanupTestUsers() {
   const auth = getAuth();
+  const mongoUri =
+    process.env.MONGODB_URI || 'mongodb://localhost:27017/peopleflow-dev';
+  const mongoClient = new MongoClient(mongoUri);
 
   try {
+    // Clean up Firebase Auth
     const listUsersResult = await auth.listUsers();
     const deletePromises = listUsersResult.users.map((user) =>
       auth.deleteUser(user.uid),
     );
     await Promise.all(deletePromises);
-    console.log(`✓ Deleted ${listUsersResult.users.length} test users`);
+    console.log(
+      `✓ Deleted ${listUsersResult.users.length} test users from Firebase`,
+    );
+
+    // Clean up MongoDB user profiles
+    await mongoClient.connect();
+    const db = mongoClient.db();
+    const usersCollection = db.collection('users');
+    const deleteResult = await usersCollection.deleteMany({});
+    console.log(
+      `✓ Deleted ${deleteResult.deletedCount} user profiles from MongoDB`,
+    );
   } catch (error) {
     console.error('Failed to cleanup test users:', error);
+  } finally {
+    await mongoClient.close();
   }
 }
 
@@ -195,3 +221,98 @@ export const TEST_USERS = {
     role: 'user',
   },
 } as const;
+
+/**
+ * Verify that required services are ready and accessible
+ * Retries with exponential backoff to handle startup timing
+ */
+export async function verifyServicesReady(): Promise<void> {
+  const services = {
+    'Firebase Auth Emulator': {
+      port: 9099,
+      name: 'firebase',
+    },
+    MongoDB: {
+      uri: 'mongodb://localhost:27017/admin',
+      port: 27017,
+      name: 'mongodb',
+    },
+  };
+
+  console.log('\n🏥 Verifying service health...\n');
+
+  for (const [displayName, config] of Object.entries(services)) {
+    await verifyServiceReady(displayName, config);
+  }
+
+  console.log('✅ All services are ready\n');
+}
+
+async function verifyServiceReady(
+  displayName: string,
+  config: { uri?: string; port: number; name: string },
+): Promise<void> {
+  const maxRetries = 30; // 30 seconds @ 1s intervals
+  const retryInterval = 1000;
+  let lastError: Error | null = null;
+
+  process.stdout.write(`⏳ Waiting for ${displayName}...`);
+
+  for (let i = 0; i < maxRetries; i++) {
+    try {
+      if (config.name === 'mongodb' && config.uri) {
+        const mongoClient = new MongoClient(config.uri);
+        await mongoClient.connect();
+        await mongoClient.close();
+      } else if (config.name === 'firebase') {
+        // For Firebase, just check if port is open using TCP connection
+        await checkPortOpen('localhost', config.port);
+      }
+
+      console.log(` ✓ Ready (${i > 0 ? i + 1 : 'immediate'})`);
+      return;
+    } catch (error) {
+      lastError = error as Error;
+
+      if (i < maxRetries - 1) {
+        process.stdout.write('.');
+        await new Promise((resolve) => setTimeout(resolve, retryInterval));
+      }
+    }
+  }
+
+  const errorMsg = lastError?.message || 'Unknown error';
+  const serviceLocation =
+    config.name === 'firebase' ? `localhost:${config.port}` : config.uri;
+  throw new Error(
+    `Failed to connect to ${displayName} at ${serviceLocation}\n` +
+      `Error: ${errorMsg}\n\n` +
+      `Make sure the following services are running:\n` +
+      `  - Firebase Emulator: firebase emulators:start --only auth --project demo-test-project\n` +
+      `  - MongoDB: docker-compose up -d mongodb\n`,
+  );
+}
+
+/**
+ * Check if a port is open and accepting connections
+ */
+function checkPortOpen(host: string, port: number): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const socket = createConnection({ port, host });
+    const timeoutId = setTimeout(() => {
+      socket.destroy();
+      reject(new Error(`Connection timeout on port ${port}`));
+    }, 5000);
+
+    socket.on('connect', () => {
+      clearTimeout(timeoutId);
+      socket.destroy();
+      resolve();
+    });
+
+    socket.on('error', (err) => {
+      clearTimeout(timeoutId);
+      reject(err);
+    });
+  });
+}

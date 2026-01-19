@@ -27,7 +27,7 @@ export class LoginPageModel {
     private readonly baseUrl: string,
   ) {
     this.page = page;
-    this.heading = page.getByRole('heading', { name: /sign in/i });
+    this.heading = page.getByRole('heading', { name: /welcome back/i });
     this.emailInput = page.getByLabel(/email/i);
     this.passwordInput = page.getByLabel(/password/i);
     this.submitButton = page.getByRole('button', { name: /sign in|log in/i });

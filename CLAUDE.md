@@ -462,6 +462,8 @@ For detailed technology-specific guidelines, refer to these skill files in `.cla
 - **[nextjs-skill.md](./.claude/skills/nextjs-skill.md)**: Next.js 16 App Router, environment variables, performance optimization, shadcn/ui
 - **[react-skill.md](./.claude/skills/react-skill.md)**: Component patterns, hooks, file structure, `lib/` folder principles, self-contained components
 - **[testing-skill.md](./.claude/skills/testing-skill.md)**: Behavior-driven testing, Jest, Playwright E2E, Page Object Model, test organization
+  - **See Also**: [E2E-SETUP.md](./E2E-SETUP.md) for comprehensive E2E infrastructure guide
+  - **See Also**: [apps/admin-e2e/E2E-README.md](./apps/admin-e2e/E2E-README.md) for admin app E2E testing guide
 - **[typescript-skill.md](./.claude/skills/typescript-skill.md)**: Strict mode, type definitions, TSDoc documentation, no `any` policy
 - **[nx-monorepo-skill.md](./.claude/skills/nx-monorepo-skill.md)**: Shared libraries, dependency rules, Nx commands, workspace management
 - **[security-skill.md](./.claude/skills/security-skill.md)**: Input validation, secrets management, API security, dependency security
@@ -501,6 +503,33 @@ For detailed technology-specific guidelines, refer to these skill files in `.cla
 - Permission checks in middleware (frontend and backend)
 
 ## Recent Changes
+
+**2026-01-19** - E2E Testing Infrastructure Critical Fixes:
+
+- **CRITICAL FIX**: Added service health verification to global setup
+  - Verifies Firebase Emulator running before tests execute
+  - Verifies MongoDB accessible before test user creation
+  - Provides clear error messages if services unavailable (prevents silent failures)
+  - 30-second retry logic with exponential backoff for startup timing issues
+- **Accessibility Tests Refactored**: Updated to use LoginPageModel (POM pattern)
+  - Replaced fragile CSS attribute selectors with role-based selectors
+  - Now uses getByLabel() and getByRole() for resilience
+  - Ensures tests use proper accessible selectors (better for accessibility testing)
+- **Comprehensive E2E Documentation**: Created 3 detailed guides
+  - `E2E-SETUP.md` (root): Complete infrastructure and architecture guide
+  - `apps/admin-e2e/E2E-README.md`: Admin app E2E test guide with best practices
+  - `apps/web-e2e/E2E-README.md`: Web app smoke test guide
+- **Root Cause Analysis Complete**: Identified why 49/68 tests were timing out
+  - Missing service health checks before global setup runs
+  - Fragile selectors causing unnecessary brittleness
+  - Silent failures when services not running
+  - All causes now addressed with health verification and selector improvements
+- **Key Learnings**:
+  - Service health checks MUST run before global setup (test user creation fails silently otherwise)
+  - Global setup errors need context (which service failed, how to fix)
+  - Playwright config should verify external dependencies (Firebase, MongoDB) before tests
+  - Component tests bypass CORS layer - only E2E tests catch CORS issues
+  - Parallel execution requires unique test data per test to prevent conflicts
 
 **2026-01-18** - Application Architecture Clarification:
 
