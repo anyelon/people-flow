@@ -89,7 +89,7 @@ export default defineConfig({
       // In CI, build and run admin-api directly to avoid Nx serve complexity
       // Locally, use the Nx serve target for easier development
       command: isCI
-        ? `npx nx build @my-workspace/admin-api --configuration=production && FIREBASE_AUTH_EMULATOR_HOST=${process.env.FIREBASE_AUTH_EMULATOR_HOST} FIREBASE_PROJECT_ID=${process.env.FIREBASE_PROJECT_ID} FIREBASE_CLIENT_EMAIL=${process.env.FIREBASE_CLIENT_EMAIL} FIREBASE_PRIVATE_KEY=${process.env.FIREBASE_PRIVATE_KEY} MONGODB_URI=${process.env.MONGODB_URI} MONGODB_DATABASE=${process.env.MONGODB_DATABASE} node apps/admin-api/dist/main.js`
+        ? `npx nx build @my-workspace/admin-api --configuration=production && FIREBASE_AUTH_EMULATOR_HOST=localhost:9099 FIREBASE_PROJECT_ID=test-project FIREBASE_CLIENT_EMAIL=test@test-project.iam.gserviceaccount.com FIREBASE_PRIVATE_KEY=fake-key-for-emulator MONGODB_URI=mongodb://localhost:27017/test_db MONGODB_DATABASE=test_db node apps/admin-api/dist/main.js`
         : 'npx nx run @my-workspace/admin-api:serve',
       url: 'http://localhost:3002/health',
       reuseExistingServer: !isCI,
