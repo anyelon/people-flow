@@ -149,8 +149,11 @@ export async function createTestUser(
         email: userData.email,
         firstName: userData.firstName,
         lastName: userData.lastName,
+        displayName: `${userData.firstName} ${userData.lastName}`,
+        avatarURL: '',
         role: userData.role || 'user',
         status: 'active',
+        metadata: {},
         createdAt: new Date(),
         updatedAt: new Date(),
       };
