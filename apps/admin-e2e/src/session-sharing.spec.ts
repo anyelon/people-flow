@@ -41,12 +41,12 @@ test.describe('Session Sharing Across Apps', () => {
     await adminPage.getByLabel(/confirm password/i).fill(testUser.password);
     await adminPage.getByRole('button', { name: /create account/i }).click();
 
-    // Step 2: Verify successful signup and redirect to dashboard
-    await expect(adminPage).toHaveURL('http://localhost:3001/', {
+    // Step 2: Verify successful signup and redirect to profile
+    await expect(adminPage).toHaveURL('http://localhost:3001/profile', {
       timeout: 10000,
     });
     await expect(
-      adminPage.getByRole('heading', { name: /dashboard/i }),
+      adminPage.getByRole('heading', { name: /user profile/i }),
     ).toBeVisible();
 
     // Step 3: Open web app in a new page within same context (shares cookies)
@@ -93,11 +93,11 @@ test.describe('Session Sharing Across Apps', () => {
     await adminPage1.getByRole('button', { name: /create account/i }).click();
 
     // Step 2: Verify successful signup
-    await expect(adminPage1).toHaveURL('http://localhost:3001/', {
+    await expect(adminPage1).toHaveURL('http://localhost:3001/profile', {
       timeout: 10000,
     });
     await expect(
-      adminPage1.getByRole('heading', { name: /dashboard/i }),
+      adminPage1.getByRole('heading', { name: /user profile/i }),
     ).toBeVisible();
 
     // Step 3: Open admin app in a different page within same context
@@ -136,7 +136,7 @@ test.describe('Session Sharing Across Apps', () => {
       .fill(testUser.password);
     await adminPage.getByLabel(/confirm password/i).fill(testUser.password);
     await adminPage.getByRole('button', { name: /create account/i }).click();
-    await expect(adminPage).toHaveURL('http://localhost:3001/', {
+    await expect(adminPage).toHaveURL('http://localhost:3001/profile', {
       timeout: 10000,
     });
 
@@ -190,7 +190,7 @@ test.describe('Session Sharing Across Apps', () => {
       .fill(testUser.password);
     await adminPage.getByLabel(/confirm password/i).fill(testUser.password);
     await adminPage.getByRole('button', { name: /create account/i }).click();
-    await expect(adminPage).toHaveURL('http://localhost:3001/', {
+    await expect(adminPage).toHaveURL('http://localhost:3001/profile', {
       timeout: 10000,
     });
 

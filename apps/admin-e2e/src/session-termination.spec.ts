@@ -43,11 +43,11 @@ test.describe('Session Termination', () => {
     await tab1.getByRole('button', { name: /create account/i }).click();
 
     // Step 3: Verify tab1 is authenticated
-    await expect(tab1).toHaveURL('http://localhost:3001/', {
+    await expect(tab1).toHaveURL('http://localhost:3001/profile', {
       timeout: 10000,
     });
     await expect(
-      tab1.getByRole('heading', { name: /dashboard/i }),
+      tab1.getByRole('heading', { name: /user profile/i }),
     ).toBeVisible();
 
     // Step 4: Navigate to dashboard in tab2 (should be authenticated via shared session)
@@ -89,7 +89,7 @@ test.describe('Session Termination', () => {
     await page.getByLabel('Password', { exact: true }).fill(testUser.password);
     await page.getByLabel(/confirm password/i).fill(testUser.password);
     await page.getByRole('button', { name: /create account/i }).click();
-    await expect(page).toHaveURL('http://localhost:3001/', {
+    await expect(page).toHaveURL('http://localhost:3001/profile', {
       timeout: 10000,
     });
 
@@ -142,9 +142,12 @@ test.describe('Session Termination', () => {
     await page.getByLabel('Password', { exact: true }).fill(testUser.password);
     await page.getByLabel(/confirm password/i).fill(testUser.password);
     await page.getByRole('button', { name: /create account/i }).click();
-    await expect(page).toHaveURL('http://localhost:3001/', {
+    await expect(page).toHaveURL('http://localhost:3001/profile', {
       timeout: 10000,
     });
+
+    // Step 2: Navigate to dashboard to test profile access
+    await page.goto('http://localhost:3001/');
 
     // Step 2: Sign out
     await page.getByRole('button', { name: /logout/i }).click();
@@ -193,33 +196,36 @@ test.describe('Session Termination', () => {
       timeout: 10000,
     });
 
-    // Step 2: Sign in from device2 (same user)
+    // Step 2: Navigate to dashboard on device1 to be at dashboard before login on device2
+    await device1.goto('http://localhost:3001/');
+
+    // Step 3: Sign in from device2 (same user)
     await device2.goto('http://localhost:3001/login');
     await device2.getByLabel('Email').fill(testUser.email);
     await device2.getByLabel('Password').fill(testUser.password);
     await device2.getByRole('button', { name: /sign in/i }).click();
-    await expect(device2).toHaveURL('http://localhost:3001/', {
+    await expect(device2).toHaveURL('http://localhost:3001/profile', {
       timeout: 10000,
     });
 
-    // Step 3: Verify both devices are authenticated
+    // Step 4: Verify both devices are authenticated
     await expect(
       device1.getByRole('heading', { name: /dashboard/i }),
     ).toBeVisible();
     await expect(
-      device2.getByRole('heading', { name: /dashboard/i }),
+      device2.getByRole('heading', { name: /user profile/i }),
     ).toBeVisible();
 
-    // Step 4: Sign out from device1
+    // Step 5: Sign out from device1
     await device1.getByRole('button', { name: /logout/i }).click();
     await expect(device1).toHaveURL('http://localhost:3001/login', {
       timeout: 5000,
     });
 
-    // Step 5: Wait a moment for Firebase token revocation to propagate
+    // Step 6: Wait a moment for Firebase token revocation to propagate
     await device2.waitForTimeout(1000);
 
-    // Step 6: Verify device2 session is also terminated
+    // Step 7: Verify device2 session is also terminated
     // Reload device2 to trigger middleware check
     await device2.reload();
 
@@ -247,7 +253,7 @@ test.describe('Session Termination', () => {
     await page.getByLabel('Password', { exact: true }).fill(testUser.password);
     await page.getByLabel(/confirm password/i).fill(testUser.password);
     await page.getByRole('button', { name: /create account/i }).click();
-    await expect(page).toHaveURL('http://localhost:3001/', {
+    await expect(page).toHaveURL('http://localhost:3001/profile', {
       timeout: 10000,
     });
 
@@ -263,14 +269,11 @@ test.describe('Session Termination', () => {
     await page.getByRole('button', { name: /sign in/i }).click();
 
     // Step 4: Verify successful sign-in with new session
-    await expect(page).toHaveURL('http://localhost:3001/', {
+    await expect(page).toHaveURL('http://localhost:3001/profile', {
       timeout: 10000,
     });
     await expect(
-      page.getByRole('heading', { name: /dashboard/i }),
-    ).toBeVisible();
-    await expect(
-      page.getByText(`${testUser.firstName} ${testUser.lastName}`),
+      page.getByRole('heading', { name: /user profile/i }),
     ).toBeVisible();
 
     // Step 5: Verify new session cookie exists
