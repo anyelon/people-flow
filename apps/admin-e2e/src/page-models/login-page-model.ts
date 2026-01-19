@@ -56,7 +56,8 @@ export class LoginPageModel {
 
   async login(credentials: LoginCredentials) {
     await this.fillCredentials(credentials);
-    await this.submit();
+    // Wait for navigation after form submission
+    await Promise.all([this.page.waitForNavigation(), this.submit()]);
   }
 
   async expectError(message?: string) {

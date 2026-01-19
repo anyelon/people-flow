@@ -109,14 +109,12 @@ export class RBACPageModel {
     // The table structure has headers for each entity:operation combination
     // and checkboxes in the corresponding cells
     const columnIndex = this.getColumnIndex(entity, operation);
-    return row.locator(
-      `td:nth-child(${columnIndex + 1}) input[type="checkbox"]`,
-    );
+    return row.locator(`td:nth-child(${columnIndex}) input[type="checkbox"]`);
   }
 
   /**
    * Helper to calculate column index for entity:operation
-   * Column 0 is the Role column, then each entity has 4 operations
+   * td:nth-child(1) is the Role column, then each entity has 4 operations starting at td:nth-child(2)
    */
   private getColumnIndex(entity: string, operation: string): number {
     const entities = ['users', 'profiles', 'rbac'];
@@ -129,8 +127,9 @@ export class RBACPageModel {
       throw new Error(`Invalid entity "${entity}" or operation "${operation}"`);
     }
 
-    // Role column + (entity_index * 4 operations) + operation_index
-    return entityIndex * 4 + operationIndex;
+    // td:nth-child(1) = Role, so start permissions at td:nth-child(2)
+    // 2 + (entity_index * 4 operations) + operation_index
+    return 2 + entityIndex * 4 + operationIndex;
   }
 
   /**

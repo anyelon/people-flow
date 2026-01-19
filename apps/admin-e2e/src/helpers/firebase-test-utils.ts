@@ -208,6 +208,57 @@ export async function cleanupTestUsers() {
 }
 
 /**
+ * Default RBAC roles with permissions
+ */
+const DEFAULT_RBAC_ROLES = [
+  {
+    roleName: 'admin',
+    displayName: 'Administrator',
+    description:
+      'Full system access, can modify all entities and manage permissions',
+    permissions: [
+      { entity: 'users', operations: ['read', 'write', 'list', 'delete'] },
+      { entity: 'profiles', operations: ['read', 'write', 'list', 'delete'] },
+      { entity: 'rbac', operations: ['read', 'write', 'list', 'delete'] },
+      { entity: 'jobs', operations: ['read', 'write', 'list', 'delete'] },
+      { entity: 'people', operations: ['read', 'write', 'list', 'delete'] },
+    ],
+    createdAt: new Date(),
+    updatedAt: new Date(),
+  },
+  {
+    roleName: 'user',
+    displayName: 'Standard User',
+    description: 'Can view all data and modify own profile',
+    permissions: [
+      { entity: 'users', operations: ['read', 'list'] },
+      {
+        entity: 'profiles',
+        operations: ['read', 'list', 'write'],
+        conditions: { ownProfile: true },
+      },
+      { entity: 'jobs', operations: ['read', 'list'] },
+      { entity: 'people', operations: ['read', 'list'] },
+    ],
+    createdAt: new Date(),
+    updatedAt: new Date(),
+  },
+  {
+    roleName: 'guest',
+    displayName: 'Guest',
+    description: 'View-only access to public data',
+    permissions: [
+      { entity: 'users', operations: ['read', 'list'] },
+      { entity: 'profiles', operations: ['read', 'list'] },
+      { entity: 'jobs', operations: ['read', 'list'] },
+      { entity: 'people', operations: ['read', 'list'] },
+    ],
+    createdAt: new Date(),
+    updatedAt: new Date(),
+  },
+];
+
+/**
  * Standard test users for E2E tests
  */
 export const TEST_USERS = {
@@ -226,6 +277,43 @@ export const TEST_USERS = {
     role: 'user',
   },
 } as const;
+
+/**
+ * Seed RBAC roles into MongoDB
+ */
+export async function seedRBACRoles(): Promise<void> {
+  const mongoUri =
+    process.env.MONGODB_URI || 'mongodb://localhost:27017/peopleflow-dev';
+  const mongoClient = new MongoClient(mongoUri);
+
+  try {
+    await mongoClient.connect();
+    const db = mongoClient.db();
+    const rolesCollection = db.collection('rbac_roles');
+
+    // Check for existing roles
+    const existingCount = await rolesCollection.countDocuments();
+
+    if (existingCount === 0) {
+      // Seed default roles
+      await rolesCollection.insertMany(DEFAULT_RBAC_ROLES);
+      console.log(
+        `✓ Seeded ${DEFAULT_RBAC_ROLES.length} RBAC roles to MongoDB`,
+      );
+    } else {
+      console.log(`⚠ RBAC roles already exist (${existingCount} roles)`);
+    }
+  } catch (error) {
+    if (error instanceof Error && error.message.includes('ECONNREFUSED')) {
+      throw new Error(
+        'Failed to connect to MongoDB. Make sure MongoDB is running.',
+      );
+    }
+    throw error;
+  } finally {
+    await mongoClient.close();
+  }
+}
 
 /**
  * Verify that required services are ready and accessible

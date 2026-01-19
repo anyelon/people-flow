@@ -13,6 +13,7 @@ import {
   cleanupTestUsers,
   TEST_USERS,
   verifyServicesReady,
+  seedRBACRoles,
 } from './helpers/firebase-test-utils';
 
 export default async function globalSetup() {
@@ -29,6 +30,10 @@ export default async function globalSetup() {
     // Clean up any previous test users from the emulator
     console.log('🧹 Cleaning up previous test data...');
     await cleanupTestUsers();
+
+    // Seed RBAC roles (must be done before creating test users)
+    console.log('🔐 Seeding RBAC roles and permissions...');
+    await seedRBACRoles();
 
     // Create standard test users
     console.log('👥 Creating test users in Firebase emulator...');
