@@ -79,15 +79,18 @@ export class RBACPageModel {
    */
   async expectPermissionsTableVisible() {
     await expect(this.permissionsTable).toBeVisible();
-    // Check table headers
-    await expect(this.page.getByText('Role')).toBeVisible();
+    // Check table headers - specifically the Role column header
+    await expect(
+      this.page.getByRole('columnheader', { name: 'Role' }),
+    ).toBeVisible();
   }
 
   /**
    * Assert specific role is displayed in the table
    */
   async expectRoleVisible(roleName: string) {
-    const row = this.page.locator('tr', { hasText: roleName });
+    // Look in tbody to avoid header rows
+    const row = this.page.locator('tbody tr', { hasText: roleName });
     await expect(row).toBeVisible();
   }
 
@@ -102,8 +105,8 @@ export class RBACPageModel {
     entity: string,
     operation: string,
   ): Locator {
-    // Find the row for the role
-    const row = this.page.locator('tr', { hasText: roleName });
+    // Find the row for the role in tbody (not header)
+    const row = this.page.locator('tbody tr', { hasText: roleName });
 
     // Find the checkbox in the column for entity:operation
     // The table structure has headers for each entity:operation combination

@@ -15,57 +15,27 @@
  */
 
 import { test, expect } from '@playwright/test';
-import { SignUpPageModel } from '../page-models/sign-up-page-model';
+import { LoginPageModel } from '../page-models/login-page-model';
 import { RBACPageModel } from '../page-models/rbac-page-model';
 
 const ADMIN_URL = process.env.NEXT_PUBLIC_ADMIN_URL || 'http://localhost:3001';
-const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3002';
 
-// Test data
+// Use pre-seeded admin user from global setup
 const TEST_ADMIN_USER = {
-  firstName: 'RBAC',
-  lastName: 'Admin',
-  email: `rbac-view-admin-${Date.now()}-${Math.random().toString(36).substring(7)}@test.com`,
-  password: 'AdminPass123!',
+  email: 'admin@example.com',
+  password: 'Admin@1234',
 };
 
 test.describe('RBAC: View Permissions Matrix', () => {
   test('should display RBAC permissions matrix for admin user', async ({
     page,
   }) => {
-    const signUpPage = new SignUpPageModel(page, ADMIN_URL);
+    const loginPage = new LoginPageModel(page, ADMIN_URL);
     const rbacPage = new RBACPageModel(page, ADMIN_URL);
 
-    // GIVEN an authenticated user with 'admin' role
-    await signUpPage.goto();
-    await signUpPage.signUp({
-      firstName: TEST_ADMIN_USER.firstName,
-      lastName: TEST_ADMIN_USER.lastName,
-      email: TEST_ADMIN_USER.email,
-      password: TEST_ADMIN_USER.password,
-    });
-
-    // Wait for successful registration
-    await page.waitForURL(/\/(dashboard|profile)/);
-
-    // Update user role to 'admin' via API
-    const cookies = await page.context().cookies();
-    const sessionCookie = cookies.find((c) => c.name === 'session');
-    expect(sessionCookie).toBeDefined();
-
-    if (!sessionCookie) {
-      throw new Error('Session cookie not found after registration');
-    }
-
-    const updateRoleResponse = await page.request.patch(
-      `${API_URL}/api/users/profile`,
-      {
-        headers: { Cookie: `session=${sessionCookie.value}` },
-        data: { role: 'admin' },
-      },
-    );
-
-    expect(updateRoleResponse.ok()).toBeTruthy();
+    // GIVEN an authenticated admin user (pre-seeded in global setup)
+    await loginPage.goto();
+    await loginPage.login(TEST_ADMIN_USER);
 
     // WHEN they navigate to RBAC management page
     await rbacPage.goto();
@@ -88,32 +58,12 @@ test.describe('RBAC: View Permissions Matrix', () => {
   test('should display all entities and operations in the matrix', async ({
     page,
   }) => {
-    const signUpPage = new SignUpPageModel(page, ADMIN_URL);
+    const loginPage = new LoginPageModel(page, ADMIN_URL);
     const rbacPage = new RBACPageModel(page, ADMIN_URL);
 
-    // GIVEN an authenticated admin user
-    await signUpPage.goto();
-    await signUpPage.signUp({
-      firstName: TEST_ADMIN_USER.firstName,
-      lastName: TEST_ADMIN_USER.lastName,
-      email: `entities-${TEST_ADMIN_USER.email}`,
-      password: TEST_ADMIN_USER.password,
-    });
-
-    await page.waitForURL(/\/(dashboard|profile)/);
-
-    // Update to admin role
-    const cookies = await page.context().cookies();
-    const sessionCookie = cookies.find((c) => c.name === 'session');
-
-    if (!sessionCookie) {
-      throw new Error('Session cookie not found');
-    }
-
-    await page.request.patch(`${API_URL}/api/users/profile`, {
-      headers: { Cookie: `session=${sessionCookie.value}` },
-      data: { role: 'admin' },
-    });
+    // GIVEN an authenticated admin user (pre-seeded in global setup)
+    await loginPage.goto();
+    await loginPage.login(TEST_ADMIN_USER);
 
     // WHEN they navigate to RBAC page
     await rbacPage.goto();
@@ -124,12 +74,16 @@ test.describe('RBAC: View Permissions Matrix', () => {
     const operations = ['read', 'write', 'list', 'delete'];
 
     for (const entity of entities) {
-      // Check entity headers are visible
-      await expect(page.getByText(entity, { exact: false })).toBeVisible();
+      // Check entity headers are visible in table header
+      await expect(
+        page.locator(`th:has-text("${entity}")`).first(),
+      ).toBeVisible();
 
       for (const operation of operations) {
         // Check operation headers are visible
-        await expect(page.getByText(operation, { exact: false })).toBeVisible();
+        await expect(
+          page.locator(`th:has-text("${operation}")`).first(),
+        ).toBeVisible();
       }
     }
   });
@@ -137,31 +91,12 @@ test.describe('RBAC: View Permissions Matrix', () => {
   test('should display correct default permissions for each role', async ({
     page,
   }) => {
-    const signUpPage = new SignUpPageModel(page, ADMIN_URL);
+    const loginPage = new LoginPageModel(page, ADMIN_URL);
     const rbacPage = new RBACPageModel(page, ADMIN_URL);
 
-    // GIVEN an authenticated admin user
-    await signUpPage.goto();
-    await signUpPage.signUp({
-      firstName: TEST_ADMIN_USER.firstName,
-      lastName: TEST_ADMIN_USER.lastName,
-      email: `defaults-${TEST_ADMIN_USER.email}`,
-      password: TEST_ADMIN_USER.password,
-    });
-
-    await page.waitForURL(/\/(dashboard|profile)/);
-
-    const cookies = await page.context().cookies();
-    const sessionCookie = cookies.find((c) => c.name === 'session');
-
-    if (!sessionCookie) {
-      throw new Error('Session cookie not found');
-    }
-
-    await page.request.patch(`${API_URL}/api/users/profile`, {
-      headers: { Cookie: `session=${sessionCookie.value}` },
-      data: { role: 'admin' },
-    });
+    // GIVEN an authenticated admin user (pre-seeded in global setup)
+    await loginPage.goto();
+    await loginPage.login(TEST_ADMIN_USER);
 
     // WHEN they view the RBAC matrix
     await rbacPage.goto();
@@ -220,31 +155,12 @@ test.describe('RBAC: View Permissions Matrix', () => {
   });
 
   test('should display role descriptions in the table', async ({ page }) => {
-    const signUpPage = new SignUpPageModel(page, ADMIN_URL);
+    const loginPage = new LoginPageModel(page, ADMIN_URL);
     const rbacPage = new RBACPageModel(page, ADMIN_URL);
 
-    // GIVEN an authenticated admin user
-    await signUpPage.goto();
-    await signUpPage.signUp({
-      firstName: TEST_ADMIN_USER.firstName,
-      lastName: TEST_ADMIN_USER.lastName,
-      email: `descriptions-${TEST_ADMIN_USER.email}`,
-      password: TEST_ADMIN_USER.password,
-    });
-
-    await page.waitForURL(/\/(dashboard|profile)/);
-
-    const cookies = await page.context().cookies();
-    const sessionCookie = cookies.find((c) => c.name === 'session');
-
-    if (!sessionCookie) {
-      throw new Error('Session cookie not found');
-    }
-
-    await page.request.patch(`${API_URL}/api/users/profile`, {
-      headers: { Cookie: `session=${sessionCookie.value}` },
-      data: { role: 'admin' },
-    });
+    // GIVEN an authenticated admin user (pre-seeded in global setup)
+    await loginPage.goto();
+    await loginPage.login(TEST_ADMIN_USER);
 
     // WHEN they view the RBAC matrix
     await rbacPage.goto();
@@ -255,10 +171,10 @@ test.describe('RBAC: View Permissions Matrix', () => {
       page.getByText(/full system access/i, { exact: false }),
     ).toBeVisible();
     await expect(
-      page.getByText(/standard user access/i, { exact: false }),
+      page.getByText(/can view all data/i, { exact: false }),
     ).toBeVisible();
     await expect(
-      page.getByText(/read-only access/i, { exact: false }),
+      page.getByText(/view-only access/i, { exact: false }),
     ).toBeVisible();
   });
 });
