@@ -227,7 +227,7 @@ export function PermissionsMatrix() {
         <Card className="border-green-600 bg-green-50 p-4">
           <div className="flex items-center text-green-700">
             <AlertCircle className="h-5 w-5 mr-2" />
-            <span>Changes saved successfully!</span>
+            <span>Permissions updated successfully!</span>
           </div>
         </Card>
       )}

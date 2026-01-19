@@ -198,10 +198,11 @@ export class RBACPageModel {
     if (message) {
       await expect(this.page.getByText(new RegExp(message, 'i'))).toBeVisible();
     } else {
-      // Check for generic error indicators
-      await expect(
-        this.page.locator('.border-destructive, .text-destructive'),
-      ).toBeVisible();
+      // Check for error card in the main content area
+      const errorCard = this.page.locator(
+        'main .border-destructive.bg-destructive\\/10',
+      );
+      await expect(errorCard).toBeVisible();
     }
   }
 
