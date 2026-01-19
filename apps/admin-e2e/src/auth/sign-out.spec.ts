@@ -43,8 +43,8 @@ test.describe('Sign Out Flow', () => {
     await page.getByLabel(/confirm password/i).fill(testUser.password);
     await page.getByRole('button', { name: /create account/i }).click();
 
-    // Wait for redirect to dashboard
-    await expect(page).toHaveURL('http://localhost:3001/', {
+    // Wait for redirect to profile
+    await expect(page).toHaveURL('http://localhost:3001/profile', {
       timeout: 10000,
     });
 
@@ -64,7 +64,7 @@ test.describe('Sign Out Flow', () => {
     await page.getByLabel('Password', { exact: true }).fill(testUser.password);
     await page.getByLabel(/confirm password/i).fill(testUser.password);
     await page.getByRole('button', { name: /create account/i }).click();
-    await expect(page).toHaveURL('http://localhost:3001/', {
+    await expect(page).toHaveURL('http://localhost:3001/profile', {
       timeout: 10000,
     });
 
@@ -91,7 +91,7 @@ test.describe('Sign Out Flow', () => {
     await page.getByLabel('Password', { exact: true }).fill(testUser.password);
     await page.getByLabel(/confirm password/i).fill(testUser.password);
     await page.getByRole('button', { name: /create account/i }).click();
-    await expect(page).toHaveURL('http://localhost:3001/', {
+    await expect(page).toHaveURL('http://localhost:3001/profile', {
       timeout: 10000,
     });
 
@@ -125,7 +125,7 @@ test.describe('Sign Out Flow', () => {
     await page.getByLabel('Password', { exact: true }).fill(testUser.password);
     await page.getByLabel(/confirm password/i).fill(testUser.password);
     await page.getByRole('button', { name: /create account/i }).click();
-    await expect(page).toHaveURL('http://localhost:3001/', {
+    await expect(page).toHaveURL('http://localhost:3001/profile', {
       timeout: 10000,
     });
 
@@ -163,7 +163,7 @@ test.describe('Sign Out Flow', () => {
     await page.getByLabel('Password', { exact: true }).fill(testUser.password);
     await page.getByLabel(/confirm password/i).fill(testUser.password);
     await page.getByRole('button', { name: /create account/i }).click();
-    await expect(page).toHaveURL('http://localhost:3001/', {
+    await expect(page).toHaveURL('http://localhost:3001/profile', {
       timeout: 10000,
     });
 

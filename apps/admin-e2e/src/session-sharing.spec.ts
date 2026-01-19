@@ -105,6 +105,8 @@ test.describe('Session Sharing Across Apps', () => {
     await adminPage2.goto('http://localhost:3001/');
 
     // Step 4: Verify user is still authenticated (no redirect to login)
+    // After signup, the initial page should be dashboard for login flows
+    // But the user remains authenticated across the session
     await expect(adminPage2).toHaveURL('http://localhost:3001/', {
       timeout: 5000,
     });
@@ -194,9 +196,9 @@ test.describe('Session Sharing Across Apps', () => {
       timeout: 10000,
     });
 
-    // Step 2: Verify authenticated
+    // Step 2: Verify authenticated on profile page
     await expect(
-      adminPage.getByRole('heading', { name: /dashboard/i }),
+      adminPage.getByRole('heading', { name: /user profile/i }),
     ).toBeVisible();
     await expect(
       adminPage.getByText(`${testUser.firstName} ${testUser.lastName}`),
@@ -206,11 +208,12 @@ test.describe('Session Sharing Across Apps', () => {
     await adminPage.reload();
 
     // Step 4: Verify still authenticated after reload (session persisted)
-    await expect(adminPage).toHaveURL('http://localhost:3001/', {
+    // After reload, should return to profile page
+    await expect(adminPage).toHaveURL('http://localhost:3001/profile', {
       timeout: 5000,
     });
     await expect(
-      adminPage.getByRole('heading', { name: /dashboard/i }),
+      adminPage.getByRole('heading', { name: /user profile/i }),
     ).toBeVisible();
     await expect(
       adminPage.getByText(`${testUser.firstName} ${testUser.lastName}`),

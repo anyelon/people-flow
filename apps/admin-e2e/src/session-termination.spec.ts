@@ -192,12 +192,15 @@ test.describe('Session Termination', () => {
       .fill(testUser.password);
     await device1.getByLabel(/confirm password/i).fill(testUser.password);
     await device1.getByRole('button', { name: /create account/i }).click();
-    await expect(device1).toHaveURL('http://localhost:3001/', {
+    await expect(device1).toHaveURL('http://localhost:3001/profile', {
       timeout: 10000,
     });
 
     // Step 2: Navigate to dashboard on device1 to be at dashboard before login on device2
     await device1.goto('http://localhost:3001/');
+    await expect(
+      device1.getByRole('heading', { name: /dashboard/i }),
+    ).toBeVisible();
 
     // Step 3: Sign in from device2 (same user)
     await device2.goto('http://localhost:3001/login');
