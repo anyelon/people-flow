@@ -56,8 +56,19 @@ export class LoginPageModel {
 
   async login(credentials: LoginCredentials) {
     await this.fillCredentials(credentials);
-    // Wait for navigation after form submission
-    await Promise.all([this.page.waitForNavigation(), this.submit()]);
+    // Submit form and wait for navigation or page load
+    // Some authentication flows may not trigger a navigation event
+    const navigationPromise = this.page
+      .waitForNavigation({ timeout: 5000 })
+      .catch(() => {
+        // Navigation might not occur, that's ok
+      });
+    await this.submit();
+    // Wait for either navigation or page to finish loading
+    await Promise.race([
+      navigationPromise,
+      this.page.waitForLoadState('networkidle'),
+    ]);
   }
 
   async expectError(message?: string) {

@@ -96,7 +96,7 @@ export class RBACPageModel {
 
   /**
    * Get checkbox for a specific role and permission
-   * @param roleName - Role name (e.g., 'admin', 'user')
+   * @param roleName - Role display name (e.g., 'Administrator', 'User', 'Guest')
    * @param entity - Entity name (e.g., 'users', 'profiles', 'rbac')
    * @param operation - Operation name (e.g., 'read', 'write', 'list', 'delete')
    */
@@ -105,34 +105,20 @@ export class RBACPageModel {
     entity: string,
     operation: string,
   ): Locator {
-    // Find the row for the role in tbody (not header)
-    const row = this.page.locator('tbody tr', { hasText: roleName });
+    // Convert display name to role name for aria-label matching
+    const roleNameMap: { [key: string]: string } = {
+      Administrator: 'admin',
+      User: 'user',
+      'Standard User': 'user',
+      Guest: 'guest',
+    };
 
-    // Find the checkbox in the column for entity:operation
-    // The table structure has headers for each entity:operation combination
-    // and checkboxes in the corresponding cells
-    const columnIndex = this.getColumnIndex(entity, operation);
-    return row.locator(`td:nth-child(${columnIndex}) input[type="checkbox"]`);
-  }
+    const actualRoleName = roleNameMap[roleName] || roleName.toLowerCase();
 
-  /**
-   * Helper to calculate column index for entity:operation
-   * td:nth-child(1) is the Role column, then each entity has 4 operations starting at td:nth-child(2)
-   */
-  private getColumnIndex(entity: string, operation: string): number {
-    const entities = ['users', 'profiles', 'rbac'];
-    const operations = ['read', 'write', 'list', 'delete'];
-
-    const entityIndex = entities.indexOf(entity);
-    const operationIndex = operations.indexOf(operation);
-
-    if (entityIndex === -1 || operationIndex === -1) {
-      throw new Error(`Invalid entity "${entity}" or operation "${operation}"`);
-    }
-
-    // td:nth-child(1) = Role, so start permissions at td:nth-child(2)
-    // 2 + (entity_index * 4 operations) + operation_index
-    return 2 + entityIndex * 4 + operationIndex;
+    // Use aria-label to find the checkbox
+    // aria-label format: "roleName - entity operation"
+    const ariaLabelPattern = `${actualRoleName} - ${entity} ${operation}`;
+    return this.page.locator(`input[aria-label="${ariaLabelPattern}"]`);
   }
 
   /**
@@ -144,7 +130,15 @@ export class RBACPageModel {
     operation: string,
   ): Promise<boolean> {
     const checkbox = this.getPermissionCheckbox(roleName, entity, operation);
-    return await checkbox.isChecked();
+    const count = await checkbox.count();
+
+    if (count === 0) {
+      throw new Error(
+        `Permission checkbox not found for ${roleName} - ${entity} ${operation}`,
+      );
+    }
+
+    return await checkbox.first().isChecked();
   }
 
   /**
