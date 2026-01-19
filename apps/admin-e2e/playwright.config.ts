@@ -72,7 +72,7 @@ export default defineConfig({
       url: 'http://localhost:3000',
       reuseExistingServer: !isCI, // Start fresh in CI
       cwd: workspaceRoot,
-      timeout: 180000, // 3 min timeout for server startup
+      timeout: isCI ? 300000 : 180000, // 5 min in CI, 3 min locally
       stdout: isCI ? 'pipe' : 'ignore',
       stderr: isCI ? 'pipe' : 'ignore',
     },
@@ -81,7 +81,7 @@ export default defineConfig({
       url: 'http://localhost:3001',
       reuseExistingServer: !isCI, // Start fresh in CI
       cwd: workspaceRoot,
-      timeout: 180000,
+      timeout: isCI ? 300000 : 180000,
       stdout: isCI ? 'pipe' : 'ignore',
       stderr: isCI ? 'pipe' : 'ignore',
     },
@@ -90,7 +90,7 @@ export default defineConfig({
       url: 'http://localhost:3002/health',
       reuseExistingServer: !isCI, // Start fresh in CI
       cwd: workspaceRoot,
-      timeout: 180000,
+      timeout: isCI ? 300000 : 180000, // 5 min in CI, 3 min locally
       stdout: isCI ? 'pipe' : 'ignore',
       stderr: isCI ? 'pipe' : 'ignore',
     },
