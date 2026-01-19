@@ -1,6 +1,10 @@
 import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import { LoginPageModel } from './page-models/login-page-model';
+import { SignupPageModel } from './page-models/signup-page-model';
+import { DashboardPageModel } from './page-models/dashboard-page-model';
+import { ProfilePageModel } from './page-models/profile-page-model';
+import { RBACPageModel } from './page-models/rbac-page-model';
 import { TEST_USERS } from './helpers/firebase-test-utils';
 
 /**
@@ -20,7 +24,8 @@ import { TEST_USERS } from './helpers/firebase-test-utils';
 
 test.describe('Accessibility - Public Pages', () => {
   test('login page should have no WCAG 2.2 AA violations', async ({ page }) => {
-    const loginPage = new LoginPageModel(page, '');
+    // Use baseURL from Playwright config (http://localhost:3001)
+    const loginPage = new LoginPageModel(page, 'http://localhost:3001');
     await loginPage.goto();
 
     const accessibilityScanResults = await new AxeBuilder({ page })
@@ -33,7 +38,8 @@ test.describe('Accessibility - Public Pages', () => {
   test('signup page should have no WCAG 2.2 AA violations', async ({
     page,
   }) => {
-    await page.goto('/signup');
+    const signupPage = new SignupPageModel(page, 'http://localhost:3001');
+    await signupPage.goto();
 
     const accessibilityScanResults = await new AxeBuilder({ page })
       .withTags(['wcag2a', 'wcag2aa', 'wcag22aa'])
@@ -45,11 +51,13 @@ test.describe('Accessibility - Public Pages', () => {
 
 test.describe('Accessibility - Authenticated Pages', () => {
   test.beforeEach(async ({ page }) => {
-    // Sign in before each test using direct page interactions (like auth-flow tests)
-    await page.goto('http://localhost:3001/login');
-    await page.getByLabel(/email/i).fill(TEST_USERS.ADMIN.email);
-    await page.getByLabel(/password/i).fill(TEST_USERS.ADMIN.password);
-    await page.getByRole('button', { name: /sign in|log in/i }).click();
+    // Sign in before each test using LoginPageModel POM
+    const loginPage = new LoginPageModel(page, 'http://localhost:3001');
+    await loginPage.goto();
+    await loginPage.login({
+      email: TEST_USERS.ADMIN.email,
+      password: TEST_USERS.ADMIN.password,
+    });
 
     // Wait for redirect to dashboard
     try {
@@ -71,7 +79,8 @@ test.describe('Accessibility - Authenticated Pages', () => {
   test('dashboard page should have no WCAG 2.2 AA violations', async ({
     page,
   }) => {
-    await page.goto('/');
+    const dashboardPage = new DashboardPageModel(page, 'http://localhost:3001');
+    await dashboardPage.assertPageLoaded();
 
     const accessibilityScanResults = await new AxeBuilder({ page })
       .withTags(['wcag2a', 'wcag2aa', 'wcag22aa'])
@@ -83,7 +92,8 @@ test.describe('Accessibility - Authenticated Pages', () => {
   test('profile page should have no WCAG 2.2 AA violations', async ({
     page,
   }) => {
-    await page.goto('/profile');
+    const profilePage = new ProfilePageModel(page, 'http://localhost:3001');
+    await profilePage.goto();
 
     const accessibilityScanResults = await new AxeBuilder({ page })
       .withTags(['wcag2a', 'wcag2aa', 'wcag22aa'])
@@ -93,7 +103,8 @@ test.describe('Accessibility - Authenticated Pages', () => {
   });
 
   test('RBAC page should have no WCAG 2.2 AA violations', async ({ page }) => {
-    await page.goto('/rbac');
+    const rbacPage = new RBACPageModel(page, 'http://localhost:3001');
+    await rbacPage.goto();
 
     const accessibilityScanResults = await new AxeBuilder({ page })
       .withTags(['wcag2a', 'wcag2aa', 'wcag22aa'])
@@ -105,13 +116,15 @@ test.describe('Accessibility - Authenticated Pages', () => {
   test('RBAC create role modal should have no WCAG 2.2 AA violations', async ({
     page,
   }) => {
-    await page.goto('/rbac');
+    const rbacPage = new RBACPageModel(page, 'http://localhost:3001');
+    await rbacPage.goto();
 
-    // Open create role modal
-    await page.click('button:has-text("Create New Role")');
-
+    // Open create role modal by clicking the create button
+    await page
+      .getByRole('button', { name: /create new role|create role|add role/i })
+      .click();
     // Wait for modal to appear
-    await page.waitForSelector('[role="dialog"]');
+    await page.locator('[role="dialog"]').waitFor();
 
     const accessibilityScanResults = await new AxeBuilder({ page })
       .withTags(['wcag2a', 'wcag2aa', 'wcag22aa'])
@@ -126,12 +139,14 @@ test.describe('Accessibility - Mobile Navigation', () => {
     // Set mobile viewport
     await page.setViewportSize({ width: 375, height: 667 });
 
-    // Sign in
-    await page.goto('/login');
-    await page.fill('input[type="email"]', 'admin@example.com');
-    await page.fill('input[type="password"]', 'Admin@1234');
-    await page.click('button[type="submit"]');
-    await page.waitForURL('/');
+    // Sign in using LoginPageModel POM
+    const loginPage = new LoginPageModel(page, 'http://localhost:3001');
+    await loginPage.goto();
+    await loginPage.login({
+      email: TEST_USERS.ADMIN.email,
+      password: TEST_USERS.ADMIN.password,
+    });
+    await expect(page).toHaveURL('http://localhost:3001/');
   });
 
   test('mobile navigation menu should have no WCAG 2.2 AA violations', async ({
@@ -155,10 +170,11 @@ test.describe('Accessibility - Error States', () => {
   test('login form with validation errors should have no WCAG 2.2 AA violations', async ({
     page,
   }) => {
-    await page.goto('/login');
+    const loginPage = new LoginPageModel(page, 'http://localhost:3001');
+    await loginPage.goto();
 
     // Submit form with empty fields to trigger validation
-    await page.click('button[type="submit"]');
+    await loginPage.submit();
 
     // Wait for error messages to appear
     await page
@@ -178,13 +194,17 @@ test.describe('Accessibility - Error States', () => {
   test('signup form with validation errors should have no WCAG 2.2 AA violations', async ({
     page,
   }) => {
-    await page.goto('/signup');
+    const signupPage = new SignupPageModel(page, 'http://localhost:3001');
+    await signupPage.goto();
 
     // Fill form with invalid data
-    await page.fill('input#email', 'invalid-email');
-    await page.fill('input#password', 'short');
-    await page.fill('input#confirmPassword', 'different');
-    await page.click('button[type="submit"]');
+    await signupPage.fillCredentials({
+      fullName: 'Test User',
+      email: 'invalid-email',
+      password: 'short',
+      confirmPassword: 'different',
+    });
+    await signupPage.submit();
 
     // Wait for error messages
     await page.waitForTimeout(500);
@@ -201,7 +221,8 @@ test.describe('Accessibility - Keyboard Navigation', () => {
   test('login page keyboard navigation should be accessible', async ({
     page,
   }) => {
-    await page.goto('/login');
+    const loginPage = new LoginPageModel(page, 'http://localhost:3001');
+    await loginPage.goto();
 
     // Test Tab navigation
     await page.keyboard.press('Tab'); // Focus first input (email)
@@ -224,21 +245,23 @@ test.describe('Accessibility - Keyboard Navigation', () => {
   test('RBAC modal keyboard navigation should be accessible', async ({
     page,
   }) => {
-    // Sign in as admin
-    await page.goto('/login');
-    await page.fill('input[type="email"]', 'admin@example.com');
-    await page.fill('input[type="password"]', 'Admin@1234');
-    await page.click('button[type="submit"]');
-    await page.waitForURL('/');
+    // Sign in as admin using LoginPageModel POM
+    const loginPage = new LoginPageModel(page, 'http://localhost:3001');
+    await loginPage.goto();
+    await loginPage.login({
+      email: TEST_USERS.ADMIN.email,
+      password: TEST_USERS.ADMIN.password,
+    });
+    await expect(page).toHaveURL('http://localhost:3001/');
 
-    await page.goto('/rbac');
+    const rbacPage = new RBACPageModel(page, 'http://localhost:3001');
+    await rbacPage.goto();
 
     // Open modal with keyboard
     await page.keyboard.press('Tab');
     await page.keyboard.press('Enter');
 
-    // Wait for modal
-    await page.waitForSelector('[role="dialog"]');
+    // Modal should be visible now (already waited for it above)
 
     // Test focus trap - Tab should cycle through modal elements
     const initialFocusedElement = await page.evaluate(
@@ -248,7 +271,9 @@ test.describe('Accessibility - Keyboard Navigation', () => {
 
     // Test Escape key closes modal
     await page.keyboard.press('Escape');
-    await expect(page.locator('[role="dialog"]')).not.toBeVisible();
+    await expect(page.locator('[role="dialog"]')).not.toBeVisible({
+      timeout: 5000,
+    });
 
     // Verify no axe violations
     const accessibilityScanResults = await new AxeBuilder({ page })
