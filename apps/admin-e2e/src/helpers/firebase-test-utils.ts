@@ -52,8 +52,17 @@ export async function createTestUser(
   userData: TestUser,
 ): Promise<{ uid: string; email: string }> {
   // MongoDB connection
-  const mongoUri =
-    process.env.MONGODB_URI || 'mongodb://localhost:27017/peopleflow-dev';
+  // Use MONGODB_URI from environment, with database name appended if needed
+  let mongoUri = process.env.MONGODB_URI;
+
+  if (!mongoUri) {
+    // Default local development database
+    mongoUri = 'mongodb://localhost:27017/peopleflow-dev';
+  } else if (!mongoUri.includes('mongodb://')) {
+    // Handle case where only host:port is provided
+    mongoUri = `mongodb://${mongoUri}`;
+  }
+
   const mongoClient = new MongoClient(mongoUri);
 
   // Firebase API key for REST API (use dummy key for emulator)
@@ -177,8 +186,14 @@ export async function createTestUser(
  */
 export async function cleanupTestUsers() {
   const auth = getAuth();
-  const mongoUri =
-    process.env.MONGODB_URI || 'mongodb://localhost:27017/peopleflow-dev';
+  let mongoUri = process.env.MONGODB_URI;
+
+  if (!mongoUri) {
+    mongoUri = 'mongodb://localhost:27017/peopleflow-dev';
+  } else if (!mongoUri.includes('mongodb://')) {
+    mongoUri = `mongodb://${mongoUri}`;
+  }
+
   const mongoClient = new MongoClient(mongoUri);
 
   try {
@@ -282,8 +297,14 @@ export const TEST_USERS = {
  * Seed RBAC roles into MongoDB
  */
 export async function seedRBACRoles(): Promise<void> {
-  const mongoUri =
-    process.env.MONGODB_URI || 'mongodb://localhost:27017/peopleflow-dev';
+  let mongoUri = process.env.MONGODB_URI;
+
+  if (!mongoUri) {
+    mongoUri = 'mongodb://localhost:27017/peopleflow-dev';
+  } else if (!mongoUri.includes('mongodb://')) {
+    mongoUri = `mongodb://${mongoUri}`;
+  }
+
   const mongoClient = new MongoClient(mongoUri);
 
   try {
