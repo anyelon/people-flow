@@ -86,11 +86,15 @@ export default defineConfig({
       stderr: isCI ? 'pipe' : 'ignore',
     },
     {
-      command: 'npx nx run @my-workspace/admin-api:serve',
+      // In CI, build and run admin-api directly to avoid Nx serve complexity
+      // Locally, use the Nx serve target for easier development
+      command: isCI
+        ? 'npx nx build @my-workspace/admin-api --configuration=production && node apps/admin-api/dist/main.js'
+        : 'npx nx run @my-workspace/admin-api:serve',
       url: 'http://localhost:3002/health',
-      reuseExistingServer: !isCI, // Start fresh in CI
+      reuseExistingServer: !isCI,
       cwd: workspaceRoot,
-      timeout: isCI ? 600000 : 180000, // 10 min in CI, 3 min locally
+      timeout: isCI ? 600000 : 180000,
       stdout: isCI ? 'pipe' : 'ignore',
       stderr: isCI ? 'pipe' : 'ignore',
     },
