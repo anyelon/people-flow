@@ -236,6 +236,13 @@ export class AuthService {
         { expiresIn: SESSION_EXPIRATION_MS },
       );
 
+      // Log successful sign-in
+      console.log('[AuthService] Sign-in successful', {
+        email: request.email,
+        uid: idToken.data.uid,
+        timestamp: new Date().toISOString(),
+      });
+
       // Step 4: Return sign-in response
       return {
         success: true,

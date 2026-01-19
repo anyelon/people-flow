@@ -59,7 +59,9 @@ export class RBACPageModel {
    * Assert access denied message is shown
    */
   async expectAccessDenied() {
-    await expect(this.page.getByText(/access denied/i)).toBeVisible();
+    await expect(
+      this.page.getByRole('heading', { name: /access denied/i }),
+    ).toBeVisible();
     await expect(
       this.page.getByText(/only accessible to administrators/i),
     ).toBeVisible();
@@ -69,7 +71,7 @@ export class RBACPageModel {
    * Assert redirected to sign-in page
    */
   async expectRedirectedToSignIn() {
-    await expect(this.page).toHaveURL(/\/signin/, { timeout: 5000 });
+    await expect(this.page).toHaveURL(/\/login/, { timeout: 5000 });
   }
 
   /**
