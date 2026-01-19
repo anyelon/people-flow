@@ -1,9 +1,5 @@
 import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
-import {
-  LoginPageModel,
-  type LoginCredentials,
-} from './page-models/login-page-model';
 import { TEST_USERS } from './helpers/firebase-test-utils';
 
 /**
@@ -23,8 +19,7 @@ import { TEST_USERS } from './helpers/firebase-test-utils';
 
 test.describe('Accessibility - Public Pages', () => {
   test('login page should have no WCAG 2.2 AA violations', async ({ page }) => {
-    const loginPage = new LoginPageModel(page, '');
-    await loginPage.goto();
+    await page.goto('/login');
 
     const accessibilityScanResults = await new AxeBuilder({ page })
       .withTags(['wcag2a', 'wcag2aa', 'wcag22aa'])
@@ -48,17 +43,27 @@ test.describe('Accessibility - Public Pages', () => {
 
 test.describe('Accessibility - Authenticated Pages', () => {
   test.beforeEach(async ({ page }) => {
-    // Sign in before each test using Page Object Model
-    const loginPage = new LoginPageModel(page, '');
-    await loginPage.goto();
+    // Sign in before each test using direct page interactions (like auth-flow tests)
+    await page.goto('http://localhost:3001/login');
+    await page.getByLabel(/email/i).fill(TEST_USERS.ADMIN.email);
+    await page.getByLabel(/password/i).fill(TEST_USERS.ADMIN.password);
+    await page.getByRole('button', { name: /sign in|log in/i }).click();
 
-    const credentials: LoginCredentials = {
-      email: TEST_USERS.ADMIN.email,
-      password: TEST_USERS.ADMIN.password,
-    };
-
-    await loginPage.login(credentials);
-    await page.waitForURL('/', { timeout: 10000 });
+    // Wait for redirect to dashboard
+    try {
+      await expect(page).toHaveURL('http://localhost:3001/', {
+        timeout: 10000,
+      });
+    } catch (error) {
+      // If login failed, check for error messages
+      const errorMsg = await page
+        .locator('#login-error')
+        .textContent()
+        .catch(() => null);
+      throw new Error(
+        `Login failed. Error message: "${errorMsg}" URL: ${page.url()}`,
+      );
+    }
   });
 
   test('dashboard page should have no WCAG 2.2 AA violations', async ({

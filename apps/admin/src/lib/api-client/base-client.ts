@@ -6,8 +6,7 @@
  */
 
 // Admin-API base URL (port 3002 in development - admin Next.js runs on 3001)
-const API_BASE_URL =
-  process.env.NEXT_PUBLIC_ADMIN_API_URL || 'http://localhost:3002';
+const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3002';
 
 /**
  * API error response structure from admin-api

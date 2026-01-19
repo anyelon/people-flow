@@ -130,13 +130,13 @@ export async function createTestUser(
 
     // Ensure user profile exists in MongoDB
     const existingProfile = await usersCollection.findOne({
-      firebaseUid: userUID,
+      firebaseUID: userUID,
     });
 
     if (!existingProfile) {
       // Create user profile in MongoDB (matching admin-api schema)
-      await usersCollection.insertOne({
-        firebaseUid: userUID,
+      const profile = {
+        firebaseUID: userUID,
         email: userData.email,
         firstName: userData.firstName,
         lastName: userData.lastName,
@@ -144,9 +144,14 @@ export async function createTestUser(
         status: 'active',
         createdAt: new Date(),
         updatedAt: new Date(),
-      });
+      };
+      await usersCollection.insertOne(profile);
       console.log(
-        `✓ Created MongoDB profile for: ${userData.email} (${userData.role || 'user'})`,
+        `✓ Created MongoDB profile for: ${userData.email} (${userData.role || 'user'}) with firebaseUID: ${userUID}`,
+      );
+    } else {
+      console.log(
+        `⚠ MongoDB profile already exists for: ${userData.email} with firebaseUID: ${userUID}`,
       );
     }
 

@@ -200,14 +200,34 @@ export class AuthService {
       }
 
       // Step 2: Get user profile from MongoDB
+      console.log('[AuthService] Looking up user profile', {
+        firebaseUID: idToken.data.uid,
+        email: request.email,
+      });
       const userResult = await this.userRepository.findByFirebaseUID(
         idToken.data.uid,
       );
+
+      if (userResult.success) {
+        console.log('[AuthService] User profile lookup result', {
+          success: userResult.success,
+          hasData: !!userResult.data,
+          firebaseUID: idToken.data.uid,
+        });
+      } else {
+        console.log('[AuthService] User profile lookup failed', {
+          success: userResult.success,
+          firebaseUID: idToken.data.uid,
+          error: userResult.error?.message,
+        });
+      }
 
       if (!userResult.success) {
         console.warn('[AuthService] Sign-in failed', {
           email: request.email,
           reason: 'User profile not found',
+          firebaseUID: idToken.data.uid,
+          error: userResult.error?.message,
           timestamp: new Date().toISOString(),
         });
         return {

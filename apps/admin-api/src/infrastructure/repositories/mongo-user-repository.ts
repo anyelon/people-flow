@@ -73,17 +73,30 @@ export class MongoUserRepository implements UserRepository {
    */
   async findByFirebaseUID(firebaseUID: string): Promise<Result<User | null>> {
     try {
+      console.log(
+        '[MongoUserRepository] Finding user by firebaseUID:',
+        firebaseUID,
+      );
       const document = await this.collection.findOne(
         { firebaseUID },
         { projection: { _id: 0 } },
       );
 
       if (!document) {
+        console.log(
+          '[MongoUserRepository] User not found for firebaseUID:',
+          firebaseUID,
+        );
         return {
           success: true,
           data: null,
         };
       }
+
+      console.log('[MongoUserRepository] User found:', {
+        email: document.email,
+        firebaseUID,
+      });
 
       const userResult = this.mapDocumentToUser(document);
 
