@@ -36,7 +36,7 @@ export default function LoginPage() {
       const result = await login({ email, password });
 
       if (result.success) {
-        router.push('/profile');
+        router.push('/');
         router.refresh();
       } else {
         setError(result.error || 'Login failed');
