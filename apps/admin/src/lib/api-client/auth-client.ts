@@ -104,6 +104,15 @@ export async function signUp(data: SignUpData): Promise<AuthResult> {
       };
     }
 
+    if (!signInResult.user) {
+      console.error('[auth-client] Sign-in result missing user data');
+      return {
+        success: true,
+        user,
+        error: 'Account created but session user data unavailable.',
+      };
+    }
+
     console.log('[auth-client] Sign-up complete with session:', {
       userId: signInResult.user.id,
     });

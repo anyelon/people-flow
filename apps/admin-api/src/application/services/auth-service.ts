@@ -41,9 +41,15 @@ export class AuthService {
   async signUp(
     request: SignUpRequest,
   ): Promise<Result<UserProfileResponse, Error>> {
+    console.log('[AuthService] Sign-up started for email:', request.email);
+
     // Validate email using domain value object
     const emailResult = Email.create(request.email);
     if (!emailResult.success) {
+      console.error(
+        '[AuthService] Email validation failed:',
+        emailResult.error.message,
+      );
       return {
         success: false,
         error: emailResult.error,
@@ -52,6 +58,7 @@ export class AuthService {
 
     // Validate first name (basic validation, detailed in domain layer)
     if (!request.firstName || request.firstName.trim() === '') {
+      console.error('[AuthService] firstName validation failed');
       return {
         success: false,
         error: new Error('firstName is required and cannot be empty'),
@@ -60,6 +67,7 @@ export class AuthService {
 
     // Validate last name (basic validation, detailed in domain layer)
     if (!request.lastName || request.lastName.trim() === '') {
+      console.error('[AuthService] lastName validation failed');
       return {
         success: false,
         error: new Error('lastName is required and cannot be empty'),
@@ -72,59 +80,107 @@ export class AuthService {
       // Use Admin SDK for production (more secure, doesn't require API key exposure)
       let firebaseUID: string;
 
-      if (this.firebaseAuthEmulatorHost) {
-        const createResult = await this.createUserWithRestApi(
-          request.email,
-          request.password,
+      try {
+        if (this.firebaseAuthEmulatorHost) {
+          console.log(
+            '[AuthService] Creating user with Firebase REST API (emulator)',
+          );
+          const createResult = await this.createUserWithRestApi(
+            request.email,
+            request.password,
+          );
+          if (!createResult.success) {
+            console.error(
+              '[AuthService] Firebase REST API sign-up failed:',
+              createResult.error.message,
+            );
+            return {
+              success: false,
+              error: createResult.error,
+            };
+          }
+          firebaseUID = createResult.data.uid;
+          console.log('[AuthService] Firebase user created:', { firebaseUID });
+        } else {
+          console.log(
+            '[AuthService] Creating user with Firebase Admin SDK (production)',
+          );
+          const firebaseUser = await this.firebaseAuth.createUser({
+            email: request.email,
+            password: request.password,
+            emailVerified: false,
+          });
+          firebaseUID = firebaseUser.uid;
+          console.log('[AuthService] Firebase user created:', { firebaseUID });
+        }
+      } catch (firebaseError) {
+        console.error(
+          '[AuthService] Firebase user creation error:',
+          firebaseError instanceof Error
+            ? firebaseError.message
+            : String(firebaseError),
         );
+        throw firebaseError;
+      }
+
+      // Step 2: Create User entity
+      try {
+        console.log('[AuthService] Creating User entity');
+        const userResult = User.create({
+          firebaseUID: firebaseUID,
+          email: emailResult.data,
+          firstName: request.firstName.trim(),
+          lastName: request.lastName.trim(),
+          role: 'user', // Default role for new users
+        });
+
+        if (!userResult.success) {
+          console.error(
+            '[AuthService] User entity creation failed:',
+            userResult.error.message,
+          );
+          return {
+            success: false,
+            error: userResult.error,
+          };
+        }
+        console.log('[AuthService] User entity created successfully');
+
+        // Step 3: Persist to MongoDB
+        console.log('[AuthService] Persisting user to MongoDB');
+        const createResult = await this.userRepository.create(userResult.data);
+
         if (!createResult.success) {
+          console.error(
+            '[AuthService] MongoDB persistence failed:',
+            createResult.error.message,
+          );
           return {
             success: false,
             error: createResult.error,
           };
         }
-        firebaseUID = createResult.data.uid;
-      } else {
-        const firebaseUser = await this.firebaseAuth.createUser({
-          email: request.email,
-          password: request.password,
-          emailVerified: false,
-        });
-        firebaseUID = firebaseUser.uid;
-      }
+        console.log('[AuthService] User persisted to MongoDB successfully');
 
-      // Step 2: Create User entity
-      const userResult = User.create({
-        firebaseUID: firebaseUID,
-        email: emailResult.data,
-        firstName: request.firstName.trim(),
-        lastName: request.lastName.trim(),
-        role: 'user', // Default role for new users
-      });
-
-      if (!userResult.success) {
+        // Step 4: Return user profile response
+        const response = this.mapUserToResponse(createResult.data);
+        console.log('[AuthService] Sign-up completed successfully');
         return {
-          success: false,
-          error: userResult.error,
+          success: true,
+          data: response,
         };
+      } catch (entityError) {
+        console.error(
+          '[AuthService] User entity or persistence error:',
+          entityError instanceof Error
+            ? entityError.message
+            : String(entityError),
+        );
+        throw entityError;
       }
-
-      // Step 3: Persist to MongoDB
-      const createResult = await this.userRepository.create(userResult.data);
-
-      if (!createResult.success) {
-        return {
-          success: false,
-          error: createResult.error,
-        };
-      }
-
-      // Step 4: Return user profile response
-      return {
-        success: true,
-        data: this.mapUserToResponse(createResult.data),
-      };
     } catch (error) {
+      const errorMsg = error instanceof Error ? error.message : String(error);
+      console.error('[AuthService] Sign-up error (catch block):', errorMsg);
       return {
         success: false,
         error: error instanceof Error ? error : new Error(String(error)),
