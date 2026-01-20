@@ -33,7 +33,7 @@ export default function RBACPage() {
 
         if (!result.success || !result.user) {
           // Not authenticated - redirect to sign-in
-          router.push('/login');
+          router.push('/signin');
           return;
         }
 
