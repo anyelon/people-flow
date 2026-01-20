@@ -458,6 +458,10 @@ export class AuthService {
         : 'https://identitytoolkit.googleapis.com/v1';
 
       const url = `${baseUrl}/accounts:signUp?key=${this.firebaseApiKey}`;
+      console.log('[AuthService] Firebase REST API URL:', {
+        baseUrl,
+        url: url.replace(this.firebaseApiKey, 'API_KEY_REDACTED'),
+      });
 
       const response = await fetch(url, {
         method: 'POST',
@@ -471,22 +475,38 @@ export class AuthService {
         }),
       });
 
+      console.log(
+        '[AuthService] Firebase REST API response status:',
+        response.status,
+      );
+
       // Firebase REST API response type
       interface FirebaseSignUpResponse {
         idToken?: string;
         localId?: string;
         error?: {
           message?: string;
+          code?: string;
         };
       }
 
       const data = (await response.json()) as FirebaseSignUpResponse;
+      console.log('[AuthService] Firebase REST API response data:', {
+        ...data,
+        idToken: data.idToken ? 'present' : 'missing',
+      });
 
       if (!response.ok) {
         const errorMessage = data.error?.message || 'Failed to create account';
+        console.error('[AuthService] Firebase error response:', {
+          status: response.status,
+          error: data.error,
+          message: errorMessage,
+        });
 
         // Map Firebase error codes to user-friendly messages
         if (errorMessage.includes('EMAIL_EXISTS')) {
+          console.log('[AuthService] Email already exists');
           return {
             success: false,
             error: new Error('An account with this email already exists'),
@@ -494,6 +514,7 @@ export class AuthService {
         }
 
         if (errorMessage.includes('WEAK_PASSWORD')) {
+          console.log('[AuthService] Weak password');
           return {
             success: false,
             error: new Error(
@@ -503,26 +524,32 @@ export class AuthService {
         }
 
         if (errorMessage.includes('INVALID_EMAIL')) {
+          console.log('[AuthService] Invalid email');
           return {
             success: false,
             error: new Error('Invalid email address'),
           };
         }
 
+        console.error('[AuthService] Unknown Firebase error:', errorMessage);
         return {
           success: false,
-          error: new Error('Failed to create account. Please try again.'),
+          error: new Error(`Firebase error: ${errorMessage}`),
         };
       }
 
       // Validate required fields are present
       if (!data.localId) {
+        console.error('[AuthService] Firebase response missing localId');
         return {
           success: false,
-          error: new Error('Invalid sign-up response'),
+          error: new Error('Invalid sign-up response: missing user ID'),
         };
       }
 
+      console.log('[AuthService] Firebase user created successfully:', {
+        uid: data.localId,
+      });
       return {
         success: true,
         data: {
@@ -530,6 +557,10 @@ export class AuthService {
         },
       };
     } catch (error) {
+      console.error(
+        '[AuthService] Firebase REST API error:',
+        error instanceof Error ? error.message : String(error),
+      );
       return {
         success: false,
         error: error instanceof Error ? error : new Error(String(error)),
