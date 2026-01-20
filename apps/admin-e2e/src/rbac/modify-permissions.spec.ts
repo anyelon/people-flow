@@ -19,7 +19,7 @@ import { test, expect } from '@playwright/test';
 import { LoginPageModel } from '../page-models/login-page-model';
 import { RBACPageModel } from '../page-models/rbac-page-model';
 
-const ADMIN_URL = process.env.NEXT_PUBLIC_ADMIN_URL || 'http://localhost:3001';
+const ADMIN_URL = process.env.NEXT_PUBLIC_ADMIN_URL || 'http://localhost:3002';
 
 // Use pre-seeded admin user from global setup
 const TEST_ADMIN_USER = {
