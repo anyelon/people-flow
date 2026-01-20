@@ -50,6 +50,7 @@ export default function SignupPage() {
     }
 
     setIsLoading(true);
+    console.log('[signup-page] Form submitted:', { email: formData.email });
 
     try {
       const result = await signup({
@@ -59,18 +60,26 @@ export default function SignupPage() {
         password: formData.password,
       });
 
+      console.log('[signup-page] Signup result:', {
+        success: result.success,
+        error: result.error,
+      });
+
       if (result.success) {
         // Show warning if auto-signin failed but account was created
         if (result.error) {
           console.warn('Signup warning:', result.error);
         }
+        console.log('[signup-page] Redirecting to /profile');
         router.push('/profile');
         router.refresh();
       } else {
+        console.error('[signup-page] Signup failed:', result.error);
         setError(result.error || 'Signup failed');
         setIsLoading(false);
       }
     } catch (err) {
+      console.error('[signup-page] Signup exception:', err);
       setError(
         err instanceof Error ? err.message : 'An unexpected error occurred',
       );

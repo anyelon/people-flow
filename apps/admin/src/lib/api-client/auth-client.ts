@@ -68,16 +68,34 @@ export interface AuthResult {
  */
 export async function signUp(data: SignUpData): Promise<AuthResult> {
   try {
+    console.log('[auth-client] Starting sign-up for email:', data.email);
+    const startTime = Date.now();
+
     const user = await post<UserProfile>('/api/auth/sign-up', data);
+    console.log('[auth-client] Sign-up API response received:', {
+      duration: Date.now() - startTime,
+      userId: user.id,
+    });
 
     // After sign-up, sign in to get session cookie
+    console.log('[auth-client] Starting automatic sign-in after sign-up');
+    const signInStart = Date.now();
     const signInResult = await signIn({
       email: data.email,
       password: data.password,
     });
+    console.log('[auth-client] Sign-in API response received:', {
+      duration: Date.now() - signInStart,
+      success: signInResult.success,
+      hasSession: !!signInResult.user,
+    });
 
     if (!signInResult.success) {
       // Sign-up succeeded but sign-in failed - user exists but not authenticated
+      console.warn(
+        '[auth-client] Sign-up succeeded but auto sign-in failed:',
+        signInResult.error,
+      );
       return {
         success: true,
         user,
@@ -86,11 +104,18 @@ export async function signUp(data: SignUpData): Promise<AuthResult> {
       };
     }
 
+    console.log('[auth-client] Sign-up complete with session:', {
+      userId: signInResult.user.id,
+    });
     return {
       success: true,
       user: signInResult.user,
     };
   } catch (error) {
+    console.error(
+      '[auth-client] Sign-up error:',
+      error instanceof Error ? error.message : String(error),
+    );
     if (error instanceof ApiError) {
       return {
         success: false,

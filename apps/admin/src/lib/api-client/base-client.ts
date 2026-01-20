@@ -72,6 +72,11 @@ export async function apiRequest<T>(
   const { method = 'GET', body, headers = {} } = options;
 
   const url = `${API_BASE_URL}${endpoint}`;
+  const requestId = `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
+  console.log(
+    `[api-client] ${requestId} ${method} ${endpoint} starting at ${url}`,
+  );
+  const startTime = Date.now();
 
   const config: RequestInit = {
     method,
@@ -85,38 +90,60 @@ export async function apiRequest<T>(
 
   if (body && method !== 'GET') {
     config.body = JSON.stringify(body);
+    console.log(`[api-client] ${requestId} request body:`, body);
   }
 
-  const response = await fetch(url, config);
+  try {
+    const response = await fetch(url, config);
+    const duration = Date.now() - startTime;
+    console.log(
+      `[api-client] ${requestId} response received: ${response.status} (${duration}ms)`,
+    );
 
-  // Handle non-JSON responses
-  const contentType = response.headers.get('content-type');
-  if (!contentType?.includes('application/json')) {
+    // Handle non-JSON responses
+    const contentType = response.headers.get('content-type');
+    if (!contentType?.includes('application/json')) {
+      if (!response.ok) {
+        console.error(
+          `[api-client] ${requestId} non-JSON error response: ${response.status}`,
+        );
+        throw new ApiError(
+          `Request failed with status ${response.status}`,
+          response.status,
+          'REQUEST_FAILED',
+        );
+      }
+      return {} as T;
+    }
+
+    const data = await response.json();
+    console.log(
+      `[api-client] ${requestId} JSON data received, ok=${response.ok}`,
+    );
+
     if (!response.ok) {
+      // Handle API error response
+      console.error(`[api-client] ${requestId} error response:`, data);
+      if (data.error) {
+        throw ApiError.fromResponse(data as ApiErrorResponse);
+      }
       throw new ApiError(
-        `Request failed with status ${response.status}`,
+        data.message || 'Request failed',
         response.status,
         'REQUEST_FAILED',
       );
     }
-    return {} as T;
-  }
 
-  const data = await response.json();
-
-  if (!response.ok) {
-    // Handle API error response
-    if (data.error) {
-      throw ApiError.fromResponse(data as ApiErrorResponse);
-    }
-    throw new ApiError(
-      data.message || 'Request failed',
-      response.status,
-      'REQUEST_FAILED',
+    console.log(`[api-client] ${requestId} success`);
+    return data as T;
+  } catch (error) {
+    const duration = Date.now() - startTime;
+    console.error(
+      `[api-client] ${requestId} failed after ${duration}ms:`,
+      error instanceof Error ? error.message : String(error),
     );
+    throw error;
   }
-
-  return data as T;
 }
 
 /**
