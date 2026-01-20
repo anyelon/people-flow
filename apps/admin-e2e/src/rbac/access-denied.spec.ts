@@ -17,7 +17,7 @@ import { test, expect } from '@playwright/test';
 import { SignUpPageModel } from '../page-models/sign-up-page-model';
 import { RBACPageModel } from '../page-models/rbac-page-model';
 
-const ADMIN_URL = process.env.NEXT_PUBLIC_ADMIN_URL || 'http://localhost:3002';
+const ADMIN_URL = process.env.NEXT_PUBLIC_ADMIN_URL || 'http://localhost:3001';
 
 // Test data
 const TEST_REGULAR_USER = {

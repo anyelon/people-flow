@@ -34,7 +34,7 @@ test.describe('Session Termination', () => {
     const tab2 = await context.newPage();
 
     // Step 2: Sign up in tab1
-    await tab1.goto('http://localhost:3002/signup');
+    await tab1.goto('http://localhost:3001/signup');
     await tab1.getByLabel(/first name/i).fill(testUser.firstName);
     await tab1.getByLabel(/last name/i).fill(testUser.lastName);
     await tab1.getByLabel('Email').fill(testUser.email);
@@ -43,7 +43,7 @@ test.describe('Session Termination', () => {
     await tab1.getByRole('button', { name: /create account/i }).click();
 
     // Step 3: Verify tab1 is authenticated
-    await expect(tab1).toHaveURL('http://localhost:3002/profile', {
+    await expect(tab1).toHaveURL('http://localhost:3001/profile', {
       timeout: 10000,
     });
     await expect(
@@ -51,15 +51,15 @@ test.describe('Session Termination', () => {
     ).toBeVisible();
 
     // Step 4: Navigate to dashboard in tab2 (should be authenticated via shared session)
-    await tab2.goto('http://localhost:3002/');
-    await expect(tab2).toHaveURL('http://localhost:3002/', { timeout: 5000 });
+    await tab2.goto('http://localhost:3001/');
+    await expect(tab2).toHaveURL('http://localhost:3001/', { timeout: 5000 });
     await expect(
       tab2.getByRole('heading', { name: /dashboard/i }),
     ).toBeVisible();
 
     // Step 5: Sign out from tab1
     await tab1.getByRole('button', { name: /logout/i }).click();
-    await expect(tab1).toHaveURL('http://localhost:3002/login', {
+    await expect(tab1).toHaveURL('http://localhost:3001/login', {
       timeout: 5000,
     });
 
@@ -68,7 +68,7 @@ test.describe('Session Termination', () => {
     await tab2.reload();
 
     // Should redirect to login since session was revoked
-    await expect(tab2).toHaveURL('http://localhost:3002/login', {
+    await expect(tab2).toHaveURL('http://localhost:3001/login', {
       timeout: 5000,
     });
 
@@ -82,14 +82,14 @@ test.describe('Session Termination', () => {
     const page = await context.newPage();
 
     // Step 1: Create account
-    await page.goto('http://localhost:3002/signup');
+    await page.goto('http://localhost:3001/signup');
     await page.getByLabel(/first name/i).fill(testUser.firstName);
     await page.getByLabel(/last name/i).fill(testUser.lastName);
     await page.getByLabel('Email').fill(testUser.email);
     await page.getByLabel('Password', { exact: true }).fill(testUser.password);
     await page.getByLabel(/confirm password/i).fill(testUser.password);
     await page.getByRole('button', { name: /create account/i }).click();
-    await expect(page).toHaveURL('http://localhost:3002/profile', {
+    await expect(page).toHaveURL('http://localhost:3001/profile', {
       timeout: 10000,
     });
 
@@ -103,7 +103,7 @@ test.describe('Session Termination', () => {
 
     // Step 3: Sign out
     await page.getByRole('button', { name: /logout/i }).click();
-    await expect(page).toHaveURL('http://localhost:3002/login', {
+    await expect(page).toHaveURL('http://localhost:3001/login', {
       timeout: 5000,
     });
 
@@ -135,23 +135,23 @@ test.describe('Session Termination', () => {
     const page = await context.newPage();
 
     // Step 1: Create account
-    await page.goto('http://localhost:3002/signup');
+    await page.goto('http://localhost:3001/signup');
     await page.getByLabel(/first name/i).fill(testUser.firstName);
     await page.getByLabel(/last name/i).fill(testUser.lastName);
     await page.getByLabel('Email').fill(testUser.email);
     await page.getByLabel('Password', { exact: true }).fill(testUser.password);
     await page.getByLabel(/confirm password/i).fill(testUser.password);
     await page.getByRole('button', { name: /create account/i }).click();
-    await expect(page).toHaveURL('http://localhost:3002/profile', {
+    await expect(page).toHaveURL('http://localhost:3001/profile', {
       timeout: 10000,
     });
 
     // Step 2: Navigate to dashboard to test profile access
-    await page.goto('http://localhost:3002/');
+    await page.goto('http://localhost:3001/');
 
     // Step 2: Sign out
     await page.getByRole('button', { name: /logout/i }).click();
-    await expect(page).toHaveURL('http://localhost:3002/login', {
+    await expect(page).toHaveURL('http://localhost:3001/login', {
       timeout: 5000,
     });
 
@@ -159,9 +159,9 @@ test.describe('Session Termination', () => {
     const protectedRoutes = ['/', '/profile', '/people', '/jobs', '/system'];
 
     for (const route of protectedRoutes) {
-      await page.goto(`http://localhost:3002${route}`);
+      await page.goto(`http://localhost:3001${route}`);
       // Should redirect to login for all protected routes
-      await expect(page).toHaveURL('http://localhost:3002/login', {
+      await expect(page).toHaveURL('http://localhost:3001/login', {
         timeout: 5000,
       });
     }
@@ -183,7 +183,7 @@ test.describe('Session Termination', () => {
     const device2 = await context2.newPage();
 
     // Step 1: Sign up from device1
-    await device1.goto('http://localhost:3002/signup');
+    await device1.goto('http://localhost:3001/signup');
     await device1.getByLabel(/first name/i).fill(testUser.firstName);
     await device1.getByLabel(/last name/i).fill(testUser.lastName);
     await device1.getByLabel('Email').fill(testUser.email);
@@ -192,22 +192,22 @@ test.describe('Session Termination', () => {
       .fill(testUser.password);
     await device1.getByLabel(/confirm password/i).fill(testUser.password);
     await device1.getByRole('button', { name: /create account/i }).click();
-    await expect(device1).toHaveURL('http://localhost:3002/profile', {
+    await expect(device1).toHaveURL('http://localhost:3001/profile', {
       timeout: 10000,
     });
 
     // Step 2: Navigate to dashboard on device1 to be at dashboard before login on device2
-    await device1.goto('http://localhost:3002/');
+    await device1.goto('http://localhost:3001/');
     await expect(
       device1.getByRole('heading', { name: /dashboard/i }),
     ).toBeVisible();
 
     // Step 3: Sign in from device2 (same user)
-    await device2.goto('http://localhost:3002/login');
+    await device2.goto('http://localhost:3001/login');
     await device2.getByLabel('Email').fill(testUser.email);
     await device2.getByLabel('Password').fill(testUser.password);
     await device2.getByRole('button', { name: /sign in/i }).click();
-    await expect(device2).toHaveURL('http://localhost:3002/', {
+    await expect(device2).toHaveURL('http://localhost:3001/', {
       timeout: 10000,
     });
 
@@ -221,7 +221,7 @@ test.describe('Session Termination', () => {
 
     // Step 5: Sign out from device1
     await device1.getByRole('button', { name: /logout/i }).click();
-    await expect(device1).toHaveURL('http://localhost:3002/login', {
+    await expect(device1).toHaveURL('http://localhost:3001/login', {
       timeout: 5000,
     });
 
@@ -233,7 +233,7 @@ test.describe('Session Termination', () => {
     await device2.reload();
 
     // Should redirect to login since all refresh tokens were revoked
-    await expect(device2).toHaveURL('http://localhost:3002/login', {
+    await expect(device2).toHaveURL('http://localhost:3001/login', {
       timeout: 5000,
     });
 
@@ -249,20 +249,20 @@ test.describe('Session Termination', () => {
     const page = await context.newPage();
 
     // Step 1: Create account
-    await page.goto('http://localhost:3002/signup');
+    await page.goto('http://localhost:3001/signup');
     await page.getByLabel(/first name/i).fill(testUser.firstName);
     await page.getByLabel(/last name/i).fill(testUser.lastName);
     await page.getByLabel('Email').fill(testUser.email);
     await page.getByLabel('Password', { exact: true }).fill(testUser.password);
     await page.getByLabel(/confirm password/i).fill(testUser.password);
     await page.getByRole('button', { name: /create account/i }).click();
-    await expect(page).toHaveURL('http://localhost:3002/profile', {
+    await expect(page).toHaveURL('http://localhost:3001/profile', {
       timeout: 10000,
     });
 
     // Step 2: Sign out
     await page.getByRole('button', { name: /logout/i }).click();
-    await expect(page).toHaveURL('http://localhost:3002/login', {
+    await expect(page).toHaveURL('http://localhost:3001/login', {
       timeout: 5000,
     });
 
@@ -272,7 +272,7 @@ test.describe('Session Termination', () => {
     await page.getByRole('button', { name: /sign in/i }).click();
 
     // Step 4: Verify successful sign-in with new session
-    await expect(page).toHaveURL('http://localhost:3002/', {
+    await expect(page).toHaveURL('http://localhost:3001/', {
       timeout: 10000,
     });
     await expect(
