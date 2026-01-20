@@ -207,7 +207,7 @@ test.describe('Session Termination', () => {
     await device2.getByLabel('Email').fill(testUser.email);
     await device2.getByLabel('Password').fill(testUser.password);
     await device2.getByRole('button', { name: /sign in/i }).click();
-    await expect(device2).toHaveURL('http://localhost:3001/profile', {
+    await expect(device2).toHaveURL('http://localhost:3001/', {
       timeout: 10000,
     });
 
@@ -272,11 +272,11 @@ test.describe('Session Termination', () => {
     await page.getByRole('button', { name: /sign in/i }).click();
 
     // Step 4: Verify successful sign-in with new session
-    await expect(page).toHaveURL('http://localhost:3001/profile', {
+    await expect(page).toHaveURL('http://localhost:3001/', {
       timeout: 10000,
     });
     await expect(
-      page.getByRole('heading', { name: /user profile/i }),
+      page.getByRole('heading', { name: /dashboard/i }),
     ).toBeVisible();
 
     // Step 5: Verify new session cookie exists

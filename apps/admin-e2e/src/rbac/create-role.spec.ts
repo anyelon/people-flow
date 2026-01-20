@@ -40,7 +40,8 @@ test.describe('RBAC: Create New Role via UI', () => {
 
     await signUpPage.goto();
     await signUpPage.signUp(adminUser);
-    await page.waitForURL(/\/(dashboard|profile|\/)/);
+    // Wait for sign-up redirect to either profile (sign-up) or root/dashboard
+    await page.waitForURL(/\/(profile|$)/);
 
     // Set admin role
     await page.evaluate(
@@ -126,7 +127,8 @@ test.describe('RBAC: Create New Role via UI', () => {
 
     await signUpPage.goto();
     await signUpPage.signUp(adminUser);
-    await page.waitForURL(/\/(dashboard|profile|\/)/);
+    // Wait for sign-up redirect to profile
+    await page.waitForURL(/\/profile/);
 
     await page.evaluate(
       async ({ apiUrl, email }) => {
@@ -181,7 +183,8 @@ test.describe('RBAC: Create New Role via UI', () => {
 
     await signUpPage.goto();
     await signUpPage.signUp(adminUser);
-    await page.waitForURL(/\/(dashboard|profile|\/)/);
+    // Wait for sign-up redirect to profile
+    await page.waitForURL(/\/profile/);
 
     await page.evaluate(
       async ({ apiUrl, email }) => {
@@ -230,7 +233,8 @@ test.describe('RBAC: Create New Role via UI', () => {
 
     await signUpPage.goto();
     await signUpPage.signUp(adminUser);
-    await page.waitForURL(/\/(dashboard|profile|\/)/);
+    // Wait for sign-up redirect to profile
+    await page.waitForURL(/\/profile/);
 
     await page.evaluate(
       async ({ apiUrl, email }) => {
@@ -280,7 +284,8 @@ test.describe('RBAC: Create New Role via UI', () => {
 
     await signUpPage.goto();
     await signUpPage.signUp(adminUser);
-    await page.waitForURL(/\/(dashboard|profile|\/)/);
+    // Wait for sign-up redirect to profile
+    await page.waitForURL(/\/profile/);
 
     await page.evaluate(
       async ({ apiUrl, email }) => {
@@ -366,7 +371,8 @@ test.describe('RBAC: Create New Role via UI', () => {
 
     await signUpPage.goto();
     await signUpPage.signUp(adminUser);
-    await page.waitForURL(/\/(dashboard|profile|\/)/);
+    // Wait for sign-up redirect to profile
+    await page.waitForURL(/\/profile/);
 
     await page.evaluate(
       async ({ apiUrl, email }) => {
