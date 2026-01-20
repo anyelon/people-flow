@@ -24,8 +24,18 @@ export class AuthService {
     private readonly firebaseAuth: Auth,
     private readonly userRepository: UserRepository,
   ) {
-    this.firebaseApiKey = process.env.FIREBASE_API_KEY || '';
+    // For emulator, use a placeholder key since emulator doesn't validate it
+    // For production, FIREBASE_API_KEY must be set
     this.firebaseAuthEmulatorHost = process.env.FIREBASE_AUTH_EMULATOR_HOST;
+    this.firebaseApiKey = this.firebaseAuthEmulatorHost
+      ? process.env.FIREBASE_API_KEY || 'emulator-key'
+      : process.env.FIREBASE_API_KEY || '';
+
+    if (!this.firebaseApiKey && !this.firebaseAuthEmulatorHost) {
+      console.warn(
+        '[AuthService] FIREBASE_API_KEY is not set for production environment',
+      );
+    }
   }
 
   /**
