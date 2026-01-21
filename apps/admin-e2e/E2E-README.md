@@ -68,17 +68,19 @@ CI=true nx e2e admin-e2e
 ### Run Specific Test Files
 
 ```bash
-# Authentication flow tests
-nx e2e admin-e2e --testFile=auth-flow.spec.ts
+# Auth tests by feature
+nx e2e admin-e2e --testFile=auth/signup.spec.ts    # User registration
+nx e2e admin-e2e --testFile=auth/signin.spec.ts    # User login
+nx e2e admin-e2e --testFile=auth/signout.spec.ts   # User logout
+nx e2e admin-e2e --testFile=auth/session.spec.ts   # Session management
 
-# Accessibility tests
-nx e2e admin-e2e --testFile=accessibility.spec.ts
+# RBAC tests
+nx e2e admin-e2e --testFile=rbac/access-control.spec.ts     # Access control
+nx e2e admin-e2e --testFile=rbac/permissions-matrix.spec.ts # Permissions
+nx e2e admin-e2e --testFile=rbac/create-role.spec.ts        # Role creation
 
 # Profile management tests
 nx e2e admin-e2e --testFile=profile.e2e-spec.ts
-
-# Session management tests
-nx e2e admin-e2e --testFile=session-sharing.spec.ts
 ```
 
 ### Run Tests in Different Modes
@@ -112,24 +114,35 @@ nx e2e admin-e2e --grep-invert "accessibility"
 
 ```
 apps/admin-e2e/src/
-├── global-setup.ts                # Runs once before all tests
-│                                  # Seeds test users in Firebase
+├── global-setup.ts                # Runs once before all tests (seeds test users)
+│
+├── fixtures/
+│   └── auth-fixtures.ts           # Playwright fixtures for authenticated tests
+│
 ├── helpers/
-│   └── firebase-test-utils.ts     # Test user management utilities
+│   ├── index.ts                   # Re-exports + combined helper functions
+│   ├── firebase-helper.ts         # Firebase Auth operations only
+│   └── mongodb-helper.ts          # MongoDB database operations
 │
 ├── page-models/                   # Page Object Models (mandatory pattern)
-│   ├── login-page-model.ts       # Login page interactions
-│   ├── sign-up-page-model.ts     # Signup page interactions
-│   ├── dashboard-page-model.ts   # Dashboard page interactions
-│   ├── profile-page-model.ts     # Profile management interactions
-│   └── rbac-page-model.ts        # RBAC page interactions
+│   ├── login-page-model.ts        # Login page interactions
+│   ├── sign-up-page-model.ts      # Signup page interactions
+│   ├── dashboard-page-model.ts    # Dashboard page interactions
+│   ├── profile-page-model.ts      # Profile management interactions
+│   └── rbac-page-model.ts         # RBAC page interactions
 │
-└── spec files/
-    ├── accessibility.spec.ts      # WCAG 2.2 AA compliance
-    ├── auth-flow.spec.ts          # Authentication workflows
-    ├── profile.e2e-spec.ts        # Profile management
-    ├── session-sharing.spec.ts    # Session cookie sharing
-    └── session-termination.spec.ts # Session cleanup
+├── auth/                          # Authentication tests (US1-US3)
+│   ├── signup.spec.ts             # User registration
+│   ├── signin.spec.ts             # User login
+│   ├── signout.spec.ts            # User logout
+│   └── session.spec.ts            # Session management
+│
+├── rbac/                          # RBAC tests (US4-US7)
+│   ├── access-control.spec.ts     # Access control & navigation
+│   ├── permissions-matrix.spec.ts # View/modify permissions
+│   └── create-role.spec.ts        # Create new roles
+│
+└── profile.e2e-spec.ts            # Profile management tests
 ```
 
 ### Test Categories

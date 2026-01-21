@@ -215,8 +215,8 @@ export class RBACPageModel {
    */
   async waitForTableLoad() {
     await expect(this.permissionsTable).toBeVisible();
-    // Wait for at least one role row to appear
-    await expect(this.page.locator('tbody tr')).toHaveCount(3, {
+    // Wait for at least one role row to appear (don't assume exact count)
+    await expect(this.page.locator('tbody tr').first()).toBeVisible({
       timeout: 10000,
     });
   }
@@ -229,12 +229,11 @@ export class RBACPageModel {
     const roleNames: string[] = [];
 
     for (const row of rows) {
-      const roleCell = row.locator('td:first-child');
-      const text = await roleCell.textContent();
+      // The display name is in a div with font-medium class inside the first cell
+      const displayNameElement = row.locator('td:first-child .font-medium');
+      const text = await displayNameElement.textContent();
       if (text) {
-        // Extract just the role display name from the cell
-        const lines = text.split('\n').map((line) => line.trim());
-        roleNames.push(lines[0]);
+        roleNames.push(text.trim());
       }
     }
 

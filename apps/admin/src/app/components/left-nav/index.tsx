@@ -181,6 +181,7 @@ export function LeftNav({ user }: LeftNavProps) {
         {/* Logout button */}
         <div className="p-4 border-t">
           <button
+            name="logout"
             onClick={handleLogout}
             disabled={isLoggingOut}
             className="flex items-center gap-3 px-3 py-2 rounded-md text-sm font-medium text-destructive hover:bg-destructive/10 w-full transition-colors disabled:opacity-50"

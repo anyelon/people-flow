@@ -5,8 +5,11 @@
  * Handles error responses, credentials (cookies), and common headers.
  */
 
-// Admin-API base URL (port 3002 in development - admin Next.js runs on 3001)
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3002';
+import { getConfig } from '@my-workspace/config';
+
+// Get API base URL from centralized configuration
+const config = getConfig();
+const API_BASE_URL = config.urls.api;
 
 /**
  * API error response structure from admin-api

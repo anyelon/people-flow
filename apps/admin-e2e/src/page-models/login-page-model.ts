@@ -31,7 +31,8 @@ export class LoginPageModel {
     this.emailInput = page.getByLabel(/email/i);
     this.passwordInput = page.getByLabel(/password/i);
     this.submitButton = page.getByRole('button', { name: /sign in|log in/i });
-    this.errorMessage = page.getByRole('alert');
+    // Use specific ID to avoid ambiguity with Next.js route announcer
+    this.errorMessage = page.locator('#login-error');
     this.signUpLink = page.getByRole('link', {
       name: /sign up|create account/i,
     });

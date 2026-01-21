@@ -14,7 +14,8 @@ import {
   TEST_USERS,
   verifyServicesReady,
   seedRBACRoles,
-} from './helpers/firebase-test-utils';
+  closeMongoConnection,
+} from './helpers';
 
 export default async function globalSetup() {
   console.log('\n🔧 Running global setup...\n');
@@ -40,10 +41,17 @@ export default async function globalSetup() {
     await createTestUser(TEST_USERS.ADMIN);
     await createTestUser(TEST_USERS.REGULAR);
 
+    // Close MongoDB connection (important for clean teardown)
+    await closeMongoConnection();
+
     console.log('\n✅ Global setup complete\n');
   } catch (error) {
     console.error('\n❌ Global setup failed:');
     console.error(error instanceof Error ? error.message : String(error));
+    // Ensure connection is closed even on error
+    await closeMongoConnection().catch(() => {
+      // Ignore errors during cleanup - connection may already be closed
+    });
     throw error;
   }
 }

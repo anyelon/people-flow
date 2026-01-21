@@ -1,4 +1,4 @@
-import { initializeApp, cert, App } from 'firebase-admin/app';
+import { initializeApp, App } from 'firebase-admin/app';
 import { getAuth, Auth } from 'firebase-admin/auth';
 
 let app: App | null = null;
@@ -6,14 +6,22 @@ let auth: Auth | null = null;
 
 export interface FirebaseAdminConfig {
   projectId: string;
-  clientEmail: string;
-  privateKey: string;
-  emulatorHost?: string;
+  useEmulator: boolean;
+  emulatorAuthHost?: string;
+  emulatorFirestoreHost?: string;
 }
 
 /**
  * Initializes Firebase Admin SDK
- * Uses emulator when emulatorHost is provided
+ *
+ * For LOCAL/CI environments:
+ * - Uses Firebase Emulator (no authentication needed)
+ * - Sets FIREBASE_AUTH_EMULATOR_HOST and FIRESTORE_EMULATOR_HOST
+ *
+ * For DEV/PROD environments:
+ * - Uses Application Default Credentials (ADC)
+ * - No secrets needed - authenticates automatically via cloud environment
+ * - Requires GOOGLE_APPLICATION_CREDENTIALS env var or cloud environment
  */
 export function initializeFirebaseAdmin(config: FirebaseAdminConfig): Auth {
   if (auth) {
@@ -23,26 +31,35 @@ export function initializeFirebaseAdmin(config: FirebaseAdminConfig): Auth {
     return auth;
   }
 
-  const { projectId, clientEmail, privateKey, emulatorHost } = config;
+  const { projectId, useEmulator, emulatorAuthHost, emulatorFirestoreHost } =
+    config;
 
-  // Set emulator host BEFORE initializing app
-  if (emulatorHost) {
-    console.log('[Firebase Admin] Initializing for EMULATOR:', emulatorHost);
-    process.env.FIREBASE_AUTH_EMULATOR_HOST = emulatorHost;
+  // Set emulator hosts BEFORE initializing app
+  if (useEmulator) {
+    console.log(
+      `[Firebase Admin] Initializing for EMULATOR: Auth=${emulatorAuthHost}, Firestore=${emulatorFirestoreHost}`,
+    );
+    if (emulatorAuthHost) {
+      process.env.FIREBASE_AUTH_EMULATOR_HOST = emulatorAuthHost;
+    }
+    if (emulatorFirestoreHost) {
+      process.env.FIRESTORE_EMULATOR_HOST = emulatorFirestoreHost;
+    }
 
     // For emulator, initialize with project ID only (no credentials needed)
     app = initializeApp({
       projectId,
     });
   } else {
-    console.log('[Firebase Admin] Initializing for PRODUCTION');
-    // For production, use service account credentials
+    console.log(
+      '[Firebase Admin] Initializing for PRODUCTION with Application Default Credentials (ADC)',
+    );
+    // For production, use Application Default Credentials
+    // ADC automatically finds credentials from:
+    // - GOOGLE_APPLICATION_CREDENTIALS environment variable
+    // - Cloud environment (GCE, Cloud Run, etc.)
     app = initializeApp({
-      credential: cert({
-        projectId,
-        clientEmail,
-        privateKey: privateKey.replace(/\\n/g, '\n'),
-      }),
+      projectId,
     });
   }
 

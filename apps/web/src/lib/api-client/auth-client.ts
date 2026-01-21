@@ -5,7 +5,10 @@
  * Uses fetch with credentials to maintain session cookies across requests.
  */
 
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3002';
+import { getConfig } from '@my-workspace/config';
+
+const config = getConfig();
+const API_BASE_URL = config.urls.api;
 const API_PATH = '/api';
 
 interface ApiError {

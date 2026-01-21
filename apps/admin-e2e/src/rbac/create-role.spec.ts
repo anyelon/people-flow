@@ -19,9 +19,9 @@
 import { test, expect } from '@playwright/test';
 import { SignUpPageModel } from '../page-models/sign-up-page-model';
 import { RBACPageModel } from '../page-models/rbac-page-model';
+import { setUserRole } from '../helpers';
 
 const ADMIN_URL = process.env.NEXT_PUBLIC_ADMIN_URL || 'http://localhost:3001';
-const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3002';
 
 test.describe('RBAC: Create New Role via UI', () => {
   test('should successfully create a new role with valid data', async ({
@@ -43,21 +43,8 @@ test.describe('RBAC: Create New Role via UI', () => {
     // Wait for sign-up redirect to either profile (sign-up) or root/dashboard
     await page.waitForURL(/\/(profile|$)/);
 
-    // Set admin role
-    await page.evaluate(
-      async ({ apiUrl, email }) => {
-        const response = await fetch(`${apiUrl}/api/test/set-role`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ email, role: 'admin' }),
-          credentials: 'include',
-        });
-        if (!response.ok) {
-          throw new Error('Failed to set admin role');
-        }
-      },
-      { apiUrl: API_URL, email: adminUser.email },
-    );
+    // Set admin role via MongoDB helper
+    await setUserRole(adminUser.email, 'admin');
 
     await page.reload();
     await page.waitForLoadState('networkidle');
@@ -84,16 +71,19 @@ test.describe('RBAC: Create New Role via UI', () => {
     await page.getByLabel(/display name/i).fill('Content Editor');
     await page.getByLabel(/description/i).fill('Can edit and manage content');
 
-    // Add permissions - check operations for "posts" entity
-    await page.locator('input[placeholder*="posts"]').first().fill('posts');
+    // Add permissions - fill entity and check operations
+    // Entity input has placeholder "e.g., posts, users, files"
     await page
-      .locator('input[type="checkbox"]')
-      .filter({ hasText: 'read' })
+      .getByPlaceholder(/posts, users, files/i)
+      .first()
+      .fill('posts');
+    // Checkboxes have aria-label like "read operation for permission 1"
+    await page
+      .getByRole('checkbox', { name: /read operation/i })
       .first()
       .check();
     await page
-      .locator('input[type="checkbox"]')
-      .filter({ hasText: 'write' })
+      .getByRole('checkbox', { name: /write operation/i })
       .first()
       .check();
 
@@ -130,17 +120,7 @@ test.describe('RBAC: Create New Role via UI', () => {
     // Wait for sign-up redirect to profile
     await page.waitForURL(/\/profile/);
 
-    await page.evaluate(
-      async ({ apiUrl, email }) => {
-        await fetch(`${apiUrl}/api/test/set-role`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ email, role: 'admin' }),
-          credentials: 'include',
-        });
-      },
-      { apiUrl: API_URL, email: adminUser.email },
-    );
+    await setUserRole(adminUser.email, 'admin');
 
     await page.reload();
     await rbacPage.goto();
@@ -153,19 +133,21 @@ test.describe('RBAC: Create New Role via UI', () => {
     await page.getByLabel(/display name/i).fill('Content Editor');
 
     // Add at least one permission
-    await page.locator('input[placeholder*="posts"]').first().fill('posts');
     await page
-      .locator('input[type="checkbox"]')
-      .filter({ hasText: 'read' })
+      .getByPlaceholder(/posts, users, files/i)
+      .first()
+      .fill('posts');
+    await page
+      .getByRole('checkbox', { name: /read operation/i })
       .first()
       .check();
 
     // Try to submit
     await page.getByRole('button', { name: /^create role$/i }).click();
 
-    // THEN validation error should be shown
+    // THEN validation error should be shown (use role="alert" to distinguish from hint text)
     await expect(
-      page.getByText(/lowercase alphanumeric with underscores/i),
+      page.getByRole('alert').filter({ hasText: /lowercase alphanumeric/i }),
     ).toBeVisible();
   });
 
@@ -186,17 +168,7 @@ test.describe('RBAC: Create New Role via UI', () => {
     // Wait for sign-up redirect to profile
     await page.waitForURL(/\/profile/);
 
-    await page.evaluate(
-      async ({ apiUrl, email }) => {
-        await fetch(`${apiUrl}/api/test/set-role`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ email, role: 'admin' }),
-          credentials: 'include',
-        });
-      },
-      { apiUrl: API_URL, email: adminUser.email },
-    );
+    await setUserRole(adminUser.email, 'admin');
 
     await page.reload();
     await rbacPage.goto();
@@ -236,17 +208,7 @@ test.describe('RBAC: Create New Role via UI', () => {
     // Wait for sign-up redirect to profile
     await page.waitForURL(/\/profile/);
 
-    await page.evaluate(
-      async ({ apiUrl, email }) => {
-        await fetch(`${apiUrl}/api/test/set-role`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ email, role: 'admin' }),
-          credentials: 'include',
-        });
-      },
-      { apiUrl: API_URL, email: adminUser.email },
-    );
+    await setUserRole(adminUser.email, 'admin');
 
     await page.reload();
     await rbacPage.goto();
@@ -257,10 +219,12 @@ test.describe('RBAC: Create New Role via UI', () => {
     // WHEN attempting to create a role with existing name
     await page.getByLabel(/role name/i).fill('admin');
     await page.getByLabel(/display name/i).fill('Another Admin');
-    await page.locator('input[placeholder*="posts"]').first().fill('users');
     await page
-      .locator('input[type="checkbox"]')
-      .filter({ hasText: 'read' })
+      .getByPlaceholder(/posts, users, files/i)
+      .first()
+      .fill('users');
+    await page
+      .getByRole('checkbox', { name: /read operation/i })
       .first()
       .check();
 
@@ -287,17 +251,7 @@ test.describe('RBAC: Create New Role via UI', () => {
     // Wait for sign-up redirect to profile
     await page.waitForURL(/\/profile/);
 
-    await page.evaluate(
-      async ({ apiUrl, email }) => {
-        await fetch(`${apiUrl}/api/test/set-role`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ email, role: 'admin' }),
-          credentials: 'include',
-        });
-      },
-      { apiUrl: API_URL, email: adminUser.email },
-    );
+    await setUserRole(adminUser.email, 'admin');
 
     await page.reload();
     await rbacPage.goto();
@@ -305,45 +259,43 @@ test.describe('RBAC: Create New Role via UI', () => {
     // Open create form
     await page.getByRole('button', { name: /create new role/i }).click();
 
+    // Wait for modal to appear
+    await expect(
+      page.getByRole('heading', { name: /create new role/i }),
+    ).toBeVisible();
+
     // Fill basic info
     const uniqueRoleName = `moderator_${Date.now()}`;
     await page.getByLabel(/role name/i).fill(uniqueRoleName);
     await page.getByLabel(/display name/i).fill('Moderator');
 
     // Add first permission for "posts"
-    const firstEntityInput = page
-      .locator('input[placeholder*="posts"]')
-      .first();
-    await firstEntityInput.fill('posts');
+    await page
+      .getByPlaceholder(/posts, users, files/i)
+      .first()
+      .fill('posts');
 
-    // Get all checkboxes in first permission card
-    const firstPermCard = page.locator('[class*="p-4"]').first();
-    await firstPermCard
-      .locator('input[type="checkbox"]')
-      .filter({ hasText: 'read' })
+    // Check operations for first permission (aria-label: "X operation for permission 1")
+    await page
+      .getByRole('checkbox', { name: /read operation for permission 1/i })
       .check();
-    await firstPermCard
-      .locator('input[type="checkbox"]')
-      .filter({ hasText: 'delete' })
+    await page
+      .getByRole('checkbox', { name: /delete operation for permission 1/i })
       .check();
 
-    // WHEN clicking "Add Permission" button
-    const addPermButton = page.getByRole('button', { name: /add permission/i });
-    await addPermButton.click();
+    // WHEN clicking "Add Permission" button (aria-label: "Add a new permission to this role")
+    await page.getByRole('button', { name: /add a new permission/i }).click();
 
     // THEN second permission form should appear
-    const entityInputs = page.locator('input[placeholder*="posts"]');
+    const entityInputs = page.getByPlaceholder(/posts, users, files/i);
     await expect(entityInputs).toHaveCount(2);
 
     // Add second permission for "comments"
-    const secondEntityInput = entityInputs.nth(1);
-    await secondEntityInput.fill('comments');
+    await entityInputs.nth(1).fill('comments');
 
-    // Get second permission card
-    const secondPermCard = page.locator('[class*="p-4"]').nth(1);
-    await secondPermCard
-      .locator('input[type="checkbox"]')
-      .filter({ hasText: 'read' })
+    // Check read operation for second permission
+    await page
+      .getByRole('checkbox', { name: /read operation for permission 2/i })
       .check();
 
     // Submit the form
@@ -374,17 +326,7 @@ test.describe('RBAC: Create New Role via UI', () => {
     // Wait for sign-up redirect to profile
     await page.waitForURL(/\/profile/);
 
-    await page.evaluate(
-      async ({ apiUrl, email }) => {
-        await fetch(`${apiUrl}/api/test/set-role`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ email, role: 'admin' }),
-          credentials: 'include',
-        });
-      },
-      { apiUrl: API_URL, email: adminUser.email },
-    );
+    await setUserRole(adminUser.email, 'admin');
 
     await page.reload();
     await rbacPage.goto();
