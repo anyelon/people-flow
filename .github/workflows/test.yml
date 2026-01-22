@@ -44,8 +44,8 @@ jobs:
       - name: Derive appropriate SHAs for base and head for 'nx affected' commands
         uses: nrwl/nx-set-shas@v4
 
-      - name: Run unit tests for affected projects
-        run: npx nx affected -t test --parallel=3 --configuration=ci --exclude=admin-api-component-tests,admin-e2e,web-e2e
+      - name: Run unit tests
+        run: npx nx run-many -t test --parallel=3 --configuration=ci --exclude=admin-api-component-tests,admin-e2e,web-e2e
 
   component-tests:
     name: Component Tests
@@ -251,10 +251,10 @@ jobs:
           ) &
           HEARTBEAT_PID=$!
 
-          # Run E2E tests with verbose output and stream output immediately
+          # Run all E2E tests with verbose output and stream output immediately
           # Use stdbuf to force line-buffered output
           echo "Starting Nx E2E test runner..."
-          stdbuf -oL -eL npx nx affected -t e2e --parallel=1 --verbose --output-style=stream 2>&1 | tee e2e-output.log
+          stdbuf -oL -eL npx nx run-many -t e2e --parallel=1 --verbose --output-style=stream 2>&1 | tee e2e-output.log
           EXIT_CODE=${PIPESTATUS[0]}
 
           # Kill the heartbeat job
