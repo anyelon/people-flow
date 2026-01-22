@@ -666,6 +666,25 @@ For detailed technology-specific guidelines, refer to these skill files in `.cla
 
 ## Recent Changes
 
+**2026-01-22** (critical fix) - Next.js Dev Mode Overlay Blocking E2E Tests:
+
+- **Issue**: E2E tests failing in GitHub Actions with 9 sign-out/logout test failures
+  - Tests: logout redirect, session termination, protected route access, duplicate email prevention
+  - Root cause identified: Next.js dev mode overlay (N button) blocking Playwright clicks on logout button
+- **Solution**: Disable Next.js dev mode overlay via environment variable
+  - Added `NEXT_DISABLE_DEV_MODE_OVERLAY: 'true'` to webServer env in both playwright.config.ts files
+  - Applied to both admin-e2e and web-e2e Playwright configurations
+  - Ensures interactive elements like buttons are not obscured by dev UI
+- **Testing Impact**:
+  - Fixes all 9 failing sign-out/logout related E2E tests
+  - Prevents future test failures from dev UI interference
+  - Does not affect actual Next.js application behavior
+- **Key Learning - E2E Testing with Next.js Dev Server**:
+  - Next.js dev mode UI can interfere with Playwright test interactions
+  - Dev mode overlay appears on all pages in development, potentially blocking clicks
+  - Always disable dev overlay when running E2E tests (`NEXT_DISABLE_DEV_MODE_OVERLAY=true`)
+  - This is a development-only concern and doesn't affect production builds
+
 **2026-01-22** - CI Environment Configuration & Test Workflow Fixes:
 
 - **Root Cause**: docker-compose.test.yml had mismatched configuration:

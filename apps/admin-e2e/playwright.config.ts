@@ -81,6 +81,10 @@ export default defineConfig({
       timeout: isCI ? 600000 : 180000, // 10 min in CI, 3 min locally
       stdout: isCI ? 'pipe' : 'ignore',
       stderr: isCI ? 'pipe' : 'ignore',
+      env: {
+        // Disable Next.js dev overlay that can interfere with E2E tests
+        NEXT_DISABLE_DEV_MODE_OVERLAY: 'true',
+      },
     },
     {
       command: 'npx nx run @my-workspace/admin:dev',
@@ -90,6 +94,10 @@ export default defineConfig({
       timeout: isCI ? 600000 : 180000,
       stdout: isCI ? 'pipe' : 'ignore',
       stderr: isCI ? 'pipe' : 'ignore',
+      env: {
+        // Disable Next.js dev overlay that can interfere with E2E tests
+        NEXT_DISABLE_DEV_MODE_OVERLAY: 'true',
+      },
     },
     {
       // In CI, build and run admin-api directly to avoid Nx serve complexity
