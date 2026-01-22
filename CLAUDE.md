@@ -716,6 +716,26 @@ For detailed technology-specific guidelines, refer to these skill files in `.cla
 - What works locally due to caching may fail in fresh CI builds
 - Server Actions still participate in Next.js bundler - they can't import arbitrary Node modules
 
+**2026-01-22** (continued) - Component Test Configuration Alignment:
+
+- **Issue**: Component tests failing because they used hardcoded Firebase project ID `test-project`
+  - But docker-compose.test.yml was updated to use `demo-test-project` (from ciConfig)
+  - Mismatch caused all sign-in/session tests to return 400 errors
+- **Solution**: Updated all component test files to use `demo-test-project`
+  - Firebase emulator must have same project ID as test configuration
+  - Tests create users in Firebase with specific project ID context
+- **Critical Learning**: When updating shared infrastructure (docker-compose, ciConfig), ALL dependent code must be aligned
+  - Component tests are self-contained but still depend on correct configuration
+  - Mismatches between docker-compose and test setup are invisible until tests run
+  - No warnings are given - just cryptic 400 errors from auth endpoints
+
+**Key Learning - Configuration Consistency**:
+
+- Infrastructure configuration (docker-compose) must match application configuration (ciConfig)
+- Test configuration must match both
+- Configuration values hardcoded in multiple places create brittleness
+- Consider centralizing configuration or adding validation that catches mismatches
+
 **2026-01-21** - Server Components Migration & Lazy Config Initialization:
 
 - **Phase 1 - Lazy Config Initialization**: Eliminated `NEXT_PUBLIC_APP_ENV` requirement
