@@ -3,22 +3,37 @@
  *
  * These functions run on the server and can be called from Client Components.
  * They use the session cookie to authenticate requests to admin-api.
+ *
+ * NOTE: Server Actions use environment variables (NEXT_PUBLIC_API_URL) instead of
+ * importing @my-workspace/config because Next.js can't bundle Node.js-only libraries.
  */
 
 'use server';
 
 import { cookies } from 'next/headers';
-import { getConfig } from '@my-workspace/config';
 import type { UserProfile } from '@/lib/api-client';
 
 // Lazy initialization of API base URL
-// Defers getConfig() call until first Server Action execution
+// Uses NEXT_PUBLIC_API_URL environment variable
+// Falls back to APP_ENV to determine default URL if env var not set
 let cachedApiBaseUrl: string | null = null;
 
 function getApiBaseUrl(): string {
   if (!cachedApiBaseUrl) {
-    const config = getConfig();
-    cachedApiBaseUrl = config.urls.api;
+    // Use NEXT_PUBLIC_API_URL if set, otherwise determine from APP_ENV
+    if (process.env.NEXT_PUBLIC_API_URL) {
+      cachedApiBaseUrl = process.env.NEXT_PUBLIC_API_URL;
+    } else {
+      // Fallback: determine URL based on APP_ENV
+      const appEnv = process.env.APP_ENV || 'local';
+      const urlMap: Record<string, string> = {
+        local: 'http://localhost:3002',
+        ci: 'http://localhost:3002',
+        dev: 'https://api-dev.yourapp.com',
+        prd: 'https://api.yourapp.com',
+      };
+      cachedApiBaseUrl = urlMap[appEnv] || 'http://localhost:3002';
+    }
   }
   return cachedApiBaseUrl;
 }
