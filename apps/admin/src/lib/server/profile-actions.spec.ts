@@ -13,28 +13,29 @@ jest.mock('next/headers', () => ({
   cookies: jest.fn(),
 }));
 
-// Mock getConfig to avoid environment variable requirements
-jest.mock('@my-workspace/config', () => ({
-  getConfig: jest.fn(() => ({
-    urls: {
-      api: 'http://localhost:3001',
-    },
-  })),
-}));
-
-// Store original fetch
+// Store original fetch and env variables
 const originalFetch = global.fetch;
+const originalEnv = process.env;
 
 describe('profile-actions', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     // Reset fetch mock before each test
     global.fetch = jest.fn();
+    // Set up environment variables for tests
+    process.env.NEXT_PUBLIC_API_URL = 'http://localhost:3001';
+    process.env.APP_ENV = 'local';
+  });
+
+  afterEach(() => {
+    // Restore environment variables
+    process.env = originalEnv;
   });
 
   afterAll(() => {
-    // Restore original fetch
+    // Restore original fetch and environment
     global.fetch = originalFetch;
+    process.env = originalEnv;
   });
 
   describe('getProfileServerSide', () => {

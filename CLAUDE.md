@@ -698,6 +698,24 @@ For detailed technology-specific guidelines, refer to these skill files in `.cla
 - Lack of logging makes CI failures extremely difficult to debug
 - A fresh GH Actions environment reveals configuration mismatches that local development masks
 
+**2026-01-22** (continued) - Next.js Module Resolution Fix:
+
+- **Component Tests Failure**: `Module not found: Can't resolve '@my-workspace/config'`
+- **Root Cause**: Next.js Server Actions (profile-actions.ts) were importing `@my-workspace/config`
+  - @my-workspace/config is a Node.js-only library that can't be bundled by Next.js
+  - Fresh CI environment exposed the issue (local development might have cached resolutions)
+- **Solution**: Use environment variables instead of config library imports
+  - profile-actions.ts now uses `process.env.NEXT_PUBLIC_API_URL` with `APP_ENV` fallback
+  - Follows same pattern as base-client.ts to avoid module bundling issues
+  - Works across local dev (via .env) and CI (via workflow creation)
+
+**Key Learning - Next.js Module Resolution**:
+
+- Never import Node.js-only libraries in Next.js apps (including Server Actions)
+- Use environment variables for configuration instead
+- What works locally due to caching may fail in fresh CI builds
+- Server Actions still participate in Next.js bundler - they can't import arbitrary Node modules
+
 **2026-01-21** - Server Components Migration & Lazy Config Initialization:
 
 - **Phase 1 - Lazy Config Initialization**: Eliminated `NEXT_PUBLIC_APP_ENV` requirement
