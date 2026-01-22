@@ -44,7 +44,7 @@ describe('Users API Endpoint Protection (US5)', () => {
 
     // Initialize Firebase Admin SDK for the test server
     initializeFirebaseAdmin({
-      projectId: 'test-project',
+      projectId: 'demo-test-project',
       clientEmail: '',
       privateKey: '',
       emulatorHost: 'localhost:9099',

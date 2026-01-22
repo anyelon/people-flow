@@ -46,7 +46,7 @@ describe('US1: New User Registration - Component Tests', () => {
       process.env.FIREBASE_AUTH_EMULATOR_HOST,
     );
     initializeFirebaseAdmin({
-      projectId: 'test-project',
+      projectId: 'demo-test-project',
       clientEmail: '', // Not needed for emulator
       privateKey: '', // Not needed for emulator
       emulatorHost: 'localhost:9099',

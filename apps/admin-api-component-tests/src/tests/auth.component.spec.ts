@@ -41,7 +41,7 @@ describe('Authentication - Component Tests', () => {
 
     // Initialize Firebase Admin with emulator
     initializeFirebaseAdmin({
-      projectId: 'test-project',
+      projectId: 'demo-test-project',
       clientEmail: '', // Not needed for emulator
       privateKey: '', // Not needed for emulator
       emulatorHost: 'localhost:9099',

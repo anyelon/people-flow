@@ -56,7 +56,7 @@ describe('Session Management - Component Tests', () => {
 
     // Initialize Firebase Admin with emulator
     initializeFirebaseAdmin({
-      projectId: 'test-project',
+      projectId: 'demo-test-project',
       clientEmail: '',
       privateKey: '',
       emulatorHost: 'localhost:9099',
