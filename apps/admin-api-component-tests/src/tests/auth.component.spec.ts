@@ -10,10 +10,11 @@
 
 // CRITICAL: Set Firebase emulator env vars BEFORE any imports
 // Firebase Admin SDK is a singleton and reads env vars on first import
+// These values MUST match docker-compose.test.yml and ciConfig
 process.env.FIREBASE_AUTH_EMULATOR_HOST = 'localhost:9099';
 process.env.FIRESTORE_EMULATOR_HOST = 'localhost:8080';
-process.env.FIREBASE_PROJECT_ID = 'test-project';
-process.env.GCLOUD_PROJECT = 'test-project';
+process.env.FIREBASE_PROJECT_ID = 'demo-test-project';
+process.env.GCLOUD_PROJECT = 'demo-test-project';
 // Firebase API key is required for REST API calls (used for emulator sign-up)
 // For the emulator, any non-empty value works
 process.env.FIREBASE_API_KEY = 'fake-api-key-for-testing';
@@ -40,7 +41,7 @@ describe('Authentication - Component Tests', () => {
 
     // Initialize Firebase Admin with emulator
     initializeFirebaseAdmin({
-      projectId: 'test-project',
+      projectId: 'demo-test-project',
       clientEmail: '', // Not needed for emulator
       privateKey: '', // Not needed for emulator
       emulatorHost: 'localhost:9099',

@@ -10,7 +10,7 @@ const nextConfig = {
   // See: https://nx.dev/recipes/next/next-config-setup
   nx: {},
   devIndicators:
-    process.env.CI === 'true' ? false : { position: 'bottom-right' },
+    process.env.APP_ENV === 'true' ? false : { position: 'bottom-right' },
 };
 
 const plugins = [

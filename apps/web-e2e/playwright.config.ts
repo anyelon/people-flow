@@ -71,6 +71,10 @@ export default defineConfig({
     timeout: 180000, // 3 min timeout for server startup
     stdout: isCI ? 'pipe' : 'ignore',
     stderr: isCI ? 'pipe' : 'ignore',
+    env: {
+      // Disable Next.js dev overlay that can interfere with E2E tests
+      NEXT_DISABLE_DEV_MODE_OVERLAY: 'true',
+    },
   },
 
   /* Only run chromium for faster test execution */

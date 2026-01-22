@@ -666,6 +666,95 @@ For detailed technology-specific guidelines, refer to these skill files in `.cla
 
 ## Recent Changes
 
+**2026-01-22** (critical fix) - Next.js Dev Mode Overlay Blocking E2E Tests:
+
+- **Issue**: E2E tests failing in GitHub Actions with 9 sign-out/logout test failures
+  - Tests: logout redirect, session termination, protected route access, duplicate email prevention
+  - Root cause identified: Next.js dev mode overlay (N button) blocking Playwright clicks on logout button
+- **Solution**: Disable Next.js dev mode overlay via environment variable
+  - Added `NEXT_DISABLE_DEV_MODE_OVERLAY: 'true'` to webServer env in both playwright.config.ts files
+  - Applied to both admin-e2e and web-e2e Playwright configurations
+  - Ensures interactive elements like buttons are not obscured by dev UI
+- **Testing Impact**:
+  - Fixes all 9 failing sign-out/logout related E2E tests
+  - Prevents future test failures from dev UI interference
+  - Does not affect actual Next.js application behavior
+- **Key Learning - E2E Testing with Next.js Dev Server**:
+  - Next.js dev mode UI can interfere with Playwright test interactions
+  - Dev mode overlay appears on all pages in development, potentially blocking clicks
+  - Always disable dev overlay when running E2E tests (`NEXT_DISABLE_DEV_MODE_OVERLAY=true`)
+  - This is a development-only concern and doesn't affect production builds
+
+**2026-01-22** - CI Environment Configuration & Test Workflow Fixes:
+
+- **Root Cause**: docker-compose.test.yml had mismatched configuration:
+  - MongoDB: Using `test_db` instead of `peopleflow-test` (ciConfig expects `peopleflow-test`)
+  - Firebase: Using `test-project` instead of `demo-test-project` (ciConfig expects `demo-test-project`)
+- **Critical Fix**: Updated docker-compose.test.yml to match ciConfig values
+  - Changed MONGO_INITDB_DATABASE to `peopleflow-test`
+  - Changed Firebase project to `demo-test-project`
+  - Added FIREBASE_PROJECT_ID environment variable
+- **Why Tests Failed in GH Actions**:
+  - Each fresh GH Actions run started Docker with wrong configuration
+  - No logging made it impossible to identify the mismatch
+  - Local development might have had old state or different setup
+- **Comprehensive Logging Added**:
+  - Docker service startup verification with configuration display
+  - MongoDB database listing to verify correct database
+  - Firebase Emulator port verification
+  - Environment file creation logging
+  - E2E test project discovery
+  - Exit codes and test summaries
+- **Workflow Improvements**:
+  - Changed from `nx affected` to `nx run-many` to run all tests every time
+  - Simplified global environment variables to only essential values
+  - All .env files now use `APP_ENV=ci` to load centralized configuration
+
+**Key Learnings for CI Configuration**:
+
+- Docker Compose environment setup MUST match the hardcoded configuration values (ciConfig.ts)
+- When configuration is centralized (APP_ENV=ci), all dependent systems must be aware
+- Lack of logging makes CI failures extremely difficult to debug
+- A fresh GH Actions environment reveals configuration mismatches that local development masks
+
+**2026-01-22** (continued) - Next.js Module Resolution Fix:
+
+- **Component Tests Failure**: `Module not found: Can't resolve '@my-workspace/config'`
+- **Root Cause**: Next.js Server Actions (profile-actions.ts) were importing `@my-workspace/config`
+  - @my-workspace/config is a Node.js-only library that can't be bundled by Next.js
+  - Fresh CI environment exposed the issue (local development might have cached resolutions)
+- **Solution**: Use environment variables instead of config library imports
+  - profile-actions.ts now uses `process.env.NEXT_PUBLIC_API_URL` with `APP_ENV` fallback
+  - Follows same pattern as base-client.ts to avoid module bundling issues
+  - Works across local dev (via .env) and CI (via workflow creation)
+
+**Key Learning - Next.js Module Resolution**:
+
+- Never import Node.js-only libraries in Next.js apps (including Server Actions)
+- Use environment variables for configuration instead
+- What works locally due to caching may fail in fresh CI builds
+- Server Actions still participate in Next.js bundler - they can't import arbitrary Node modules
+
+**2026-01-22** (continued) - Component Test Configuration Alignment:
+
+- **Issue**: Component tests failing because they used hardcoded Firebase project ID `test-project`
+  - But docker-compose.test.yml was updated to use `demo-test-project` (from ciConfig)
+  - Mismatch caused all sign-in/session tests to return 400 errors
+- **Solution**: Updated all component test files to use `demo-test-project`
+  - Firebase emulator must have same project ID as test configuration
+  - Tests create users in Firebase with specific project ID context
+- **Critical Learning**: When updating shared infrastructure (docker-compose, ciConfig), ALL dependent code must be aligned
+  - Component tests are self-contained but still depend on correct configuration
+  - Mismatches between docker-compose and test setup are invisible until tests run
+  - No warnings are given - just cryptic 400 errors from auth endpoints
+
+**Key Learning - Configuration Consistency**:
+
+- Infrastructure configuration (docker-compose) must match application configuration (ciConfig)
+- Test configuration must match both
+- Configuration values hardcoded in multiple places create brittleness
+- Consider centralizing configuration or adding validation that catches mismatches
+
 **2026-01-21** - Server Components Migration & Lazy Config Initialization:
 
 - **Phase 1 - Lazy Config Initialization**: Eliminated `NEXT_PUBLIC_APP_ENV` requirement
