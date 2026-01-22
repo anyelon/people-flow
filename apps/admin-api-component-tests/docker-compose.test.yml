@@ -5,7 +5,8 @@ services:
     ports:
       - '27017:27017' # Standard MongoDB port
     environment:
-      - MONGO_INITDB_DATABASE=test_db
+      # MUST match ciConfig.mongodb.database: peopleflow-test
+      - MONGO_INITDB_DATABASE=peopleflow-test
     healthcheck:
       test: ['CMD', 'mongosh', '--eval', 'db.adminCommand("ping")']
       interval: 5s
@@ -20,7 +21,10 @@ services:
       - '4000:4000' # Firebase Emulator UI
       - '9099:9099' # Firebase Auth Emulator
       - '8080:8080' # Firestore Emulator
+    environment:
+      # MUST match ciConfig.firebase.projectId: demo-test-project
+      - FIREBASE_PROJECT_ID=demo-test-project
     volumes:
       - ./firebase.json:/home/node/firebase.json:ro
     working_dir: /home/node
-    command: firebase emulators:start --project test-project --only auth,firestore
+    command: firebase emulators:start --project demo-test-project --only auth,firestore

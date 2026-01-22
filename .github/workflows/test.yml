@@ -75,36 +75,64 @@ jobs:
 
       - name: Start Docker services (MongoDB + Firebase Emulator)
         run: |
+          echo "=========================================="
           echo "Starting Docker services..."
+          echo "=========================================="
+          echo ""
+          echo "Environment:"
+          echo "  - APP_ENV: $APP_ENV"
+          echo "  - FIREBASE_AUTH_EMULATOR_HOST: $FIREBASE_AUTH_EMULATOR_HOST"
+          echo ""
+          echo "Expected CI Configuration:"
+          echo "  - MongoDB database: peopleflow-test"
+          echo "  - Firebase project: demo-test-project"
+          echo ""
           cd apps/admin-api-component-tests
+          echo "Starting containers from: $(pwd)/docker-compose.test.yml"
           docker compose -f docker-compose.test.yml up -d --wait
+          echo ""
           echo "Docker services started"
+          docker ps --format "table {{.Names}}\t{{.Status}}\t{{.Ports}}"
         timeout-minutes: 5
 
       - name: Verify Docker services are healthy
         run: |
+          echo "=========================================="
           echo "Verifying Docker services..."
+          echo "=========================================="
+          echo ""
 
-          echo "Checking MongoDB..."
+          echo "[MongoDB Verification]"
           docker exec admin-api-test-mongodb mongosh --eval "db.adminCommand('ping')" --quiet
-          echo "MongoDB is ready"
+          echo "✓ MongoDB is responding"
+          echo ""
 
-          echo "Checking Firebase Emulator..."
+          echo "[MongoDB Database Check]"
+          MONGODB_DBS=$(docker exec admin-api-test-mongodb mongosh --quiet --eval "JSON.stringify(db.getMongo().getDBNames())")
+          echo "  Databases: $MONGODB_DBS"
+          echo "  Expected: peopleflow-test (from ciConfig)"
+          echo ""
+
+          echo "[Firebase Emulator UI Check]"
           for i in {1..30}; do
             if curl -sf http://localhost:4000/ > /dev/null 2>&1; then
-              echo "Firebase Emulator UI is ready"
+              echo "  ✓ Firebase Emulator UI is ready (port 4000)"
               break
             fi
-            echo "Waiting for Firebase Emulator... ($i/30)"
+            echo "  Waiting for Firebase Emulator... ($i/30)"
             sleep 2
           done
-
-          nc -z localhost 9099 || (echo "Firebase Auth emulator port not open" && exit 1)
-          echo "Firebase Auth emulator is ready on port 9099"
-
           echo ""
-          echo "Docker services status:"
+
+          echo "[Firebase Auth Emulator Port Check]"
+          nc -z localhost 9099 || (echo "✗ Firebase Auth emulator port not open" && exit 1)
+          echo "  ✓ Firebase Auth emulator is ready (port 9099)"
+          echo ""
+
+          echo "[Docker Services Status]"
           docker ps --format "table {{.Names}}\t{{.Status}}\t{{.Ports}}"
+          echo ""
+          echo "✓ All services verified and healthy"
         timeout-minutes: 2
 
       - name: Run component tests
@@ -185,24 +213,37 @@ jobs:
 
       - name: Create environment files for E2E
         run: |
+          echo "=========================================="
           echo "Creating environment files..."
+          echo "=========================================="
+          echo ""
 
           # Admin API - loads config from APP_ENV=ci
           cat > apps/admin-api/.env << 'ENVEOF'
           APP_ENV=ci
           ENVEOF
+          echo "✓ Created apps/admin-api/.env"
 
           # Admin app - loads config from APP_ENV=ci
           cat > apps/admin/.env << 'ENVEOF'
           APP_ENV=ci
           ENVEOF
+          echo "✓ Created apps/admin/.env"
 
           # Web app - loads config from APP_ENV=ci
           cat > apps/web/.env << 'ENVEOF'
           APP_ENV=ci
           ENVEOF
+          echo "✓ Created apps/web/.env"
 
-          echo "Environment files created"
+          echo ""
+          echo "All .env files will load configuration from APP_ENV=ci"
+          echo ""
+          echo "CI Configuration (from libs/config/src/lib/environments/ci.ts):"
+          echo "  - MongoDB: mongodb://localhost:27017/peopleflow-test"
+          echo "  - Firebase Project: demo-test-project"
+          echo "  - Auth Emulator: localhost:9099"
+          echo "  - Ports: 3000 (web), 3001 (admin), 3002 (api)"
 
       - name: Run E2E tests
         env:
@@ -253,9 +294,22 @@ jobs:
 
           # Run all E2E tests with verbose output and stream output immediately
           # Use stdbuf to force line-buffered output
+          echo "=========================================="
+          echo "Listing E2E test projects..."
+          echo "=========================================="
+          npx nx list | grep -i e2e || echo "Warning: No e2e projects found"
+          echo ""
+
+          echo "=========================================="
           echo "Starting Nx E2E test runner..."
+          echo "=========================================="
           stdbuf -oL -eL npx nx run-many -t e2e --parallel=1 --verbose --output-style=stream 2>&1 | tee e2e-output.log
           EXIT_CODE=${PIPESTATUS[0]}
+
+          echo ""
+          echo "=========================================="
+          echo "E2E test run completed with exit code: $EXIT_CODE"
+          echo "=========================================="
 
           # Kill the heartbeat job
           kill $HEARTBEAT_PID 2>/dev/null || true
