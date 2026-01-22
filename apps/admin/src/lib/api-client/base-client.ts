@@ -5,21 +5,20 @@
  * Handles error responses, credentials (cookies), and common headers.
  */
 
-import { getConfig } from '@my-workspace/config';
-
 // Lazy initialization of API base URL
 // Defers getConfig() call until first API request to avoid module-level execution issues
 // Client-side: uses NEXT_PUBLIC_API_URL environment variable (set at build time)
 // Server-side: uses getConfig() to read from APP_ENV-based configuration
 let API_BASE_URL: string | null = null;
 
-function getApiBaseUrl(): string {
+async function getApiBaseUrl(): Promise<string> {
   if (!API_BASE_URL) {
     // Client-side (browser): use NEXT_PUBLIC_API_URL with localhost fallback
     if (typeof window !== 'undefined') {
       API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3002';
     } else {
-      // Server-side: use environment-based config
+      // Server-side: use dynamic import to prevent client-side bundling
+      const { getConfig } = await import('@my-workspace/config');
       const config = getConfig();
       API_BASE_URL = config.urls.api;
     }
@@ -90,7 +89,8 @@ export async function apiRequest<T>(
 ): Promise<T> {
   const { method = 'GET', body, headers = {} } = options;
 
-  const url = `${getApiBaseUrl()}${endpoint}`;
+  const baseUrl = await getApiBaseUrl();
+  const url = `${baseUrl}${endpoint}`;
   const requestId = `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
   console.log(
     `[api-client] ${requestId} ${method} ${endpoint} starting at ${url}`,

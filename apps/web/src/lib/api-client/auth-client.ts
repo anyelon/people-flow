@@ -5,22 +5,21 @@
  * Uses fetch with credentials to maintain session cookies across requests.
  */
 
-import { getConfig } from '@my-workspace/config';
-
 // Lazy initialization of API base URL
 // Defers getConfig() call until first API request to avoid module-level execution issues
 // Client-side: uses NEXT_PUBLIC_API_URL environment variable (set at build time)
 // Server-side: uses getConfig() to read from APP_ENV-based configuration
 let cachedApiBaseUrl: string | null = null;
 
-function getApiBaseUrl(): string {
+async function getApiBaseUrl(): Promise<string> {
   if (!cachedApiBaseUrl) {
     // Client-side (browser): use NEXT_PUBLIC_API_URL with localhost fallback
     if (typeof window !== 'undefined') {
       cachedApiBaseUrl =
         process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3002';
     } else {
-      // Server-side: use environment-based config
+      // Server-side: use dynamic import to prevent client-side bundling
+      const { getConfig } = await import('@my-workspace/config');
       const config = getConfig();
       cachedApiBaseUrl = config.urls.api;
     }
@@ -103,7 +102,8 @@ async function handleNetworkError(error: unknown): Promise<Result<never>> {
  */
 async function signUp(data: SignUpData): Promise<Result<AuthResponse>> {
   try {
-    const response = await fetch(`${getApiBaseUrl()}${API_PATH}/auth/sign-up`, {
+    const baseUrl = await getApiBaseUrl();
+    const response = await fetch(`${baseUrl}${API_PATH}/auth/sign-up`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -123,7 +123,8 @@ async function signUp(data: SignUpData): Promise<Result<AuthResponse>> {
  */
 async function signIn(data: SignInData): Promise<Result<AuthResponse>> {
   try {
-    const response = await fetch(`${getApiBaseUrl()}${API_PATH}/auth/sign-in`, {
+    const baseUrl = await getApiBaseUrl();
+    const response = await fetch(`${baseUrl}${API_PATH}/auth/sign-in`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -143,13 +144,11 @@ async function signIn(data: SignInData): Promise<Result<AuthResponse>> {
  */
 async function signOut(): Promise<Result<void>> {
   try {
-    const response = await fetch(
-      `${getApiBaseUrl()}${API_PATH}/auth/sign-out`,
-      {
-        method: 'POST',
-        credentials: 'include',
-      },
-    );
+    const baseUrl = await getApiBaseUrl();
+    const response = await fetch(`${baseUrl}${API_PATH}/auth/sign-out`, {
+      method: 'POST',
+      credentials: 'include',
+    });
 
     return handleResponse<void>(response);
   } catch (error) {
@@ -162,7 +161,8 @@ async function signOut(): Promise<Result<void>> {
  */
 async function getProfile(): Promise<Result<User>> {
   try {
-    const response = await fetch(`${getApiBaseUrl()}${API_PATH}/users/me`, {
+    const baseUrl = await getApiBaseUrl();
+    const response = await fetch(`${baseUrl}${API_PATH}/users/me`, {
       method: 'GET',
       credentials: 'include',
     });
