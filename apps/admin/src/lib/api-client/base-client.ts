@@ -6,22 +6,15 @@
  */
 
 // Lazy initialization of API base URL
-// Defers getConfig() call until first API request to avoid module-level execution issues
-// Client-side: uses NEXT_PUBLIC_API_URL environment variable (set at build time)
-// Server-side: uses getConfig() to read from APP_ENV-based configuration
+// Uses NEXT_PUBLIC_API_URL environment variable with localhost fallback
+// NOTE: Next.js apps should NOT import @my-workspace/config - that library is for Node.js services only
 let API_BASE_URL: string | null = null;
 
-async function getApiBaseUrl(): Promise<string> {
+function getApiBaseUrl(): string {
   if (!API_BASE_URL) {
-    // Client-side (browser): use NEXT_PUBLIC_API_URL with localhost fallback
-    if (typeof window !== 'undefined') {
-      API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3002';
-    } else {
-      // Server-side: use dynamic import to prevent client-side bundling
-      const { getConfig } = await import('@my-workspace/config');
-      const config = getConfig();
-      API_BASE_URL = config.urls.api;
-    }
+    // Use NEXT_PUBLIC_API_URL with localhost fallback
+    // Works for both client-side and server-side rendering
+    API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3002';
   }
   return API_BASE_URL;
 }
@@ -89,8 +82,7 @@ export async function apiRequest<T>(
 ): Promise<T> {
   const { method = 'GET', body, headers = {} } = options;
 
-  const baseUrl = await getApiBaseUrl();
-  const url = `${baseUrl}${endpoint}`;
+  const url = `${getApiBaseUrl()}${endpoint}`;
   const requestId = `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
   console.log(
     `[api-client] ${requestId} ${method} ${endpoint} starting at ${url}`,
