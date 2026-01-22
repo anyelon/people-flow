@@ -8,6 +8,12 @@ const baseURL = process.env['BASE_URL'] || 'http://localhost:3001';
 // Detect CI environment
 const isCI = !!process.env.CI;
 
+// Set APP_ENV for config library (required by global setup)
+// Use 'ci' in CI environments, 'local' for local development
+if (!process.env.APP_ENV) {
+  process.env.APP_ENV = isCI ? 'ci' : 'local';
+}
+
 /**
  * Playwright E2E Test Configuration for Admin App
  *

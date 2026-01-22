@@ -7,9 +7,25 @@
 
 import { getConfig } from '@my-workspace/config';
 
-// Get API base URL from centralized configuration
-const config = getConfig();
-const API_BASE_URL = config.urls.api;
+// Lazy initialization of API base URL
+// Defers getConfig() call until first API request to avoid module-level execution issues
+// Client-side: uses NEXT_PUBLIC_API_URL environment variable (set at build time)
+// Server-side: uses getConfig() to read from APP_ENV-based configuration
+let API_BASE_URL: string | null = null;
+
+function getApiBaseUrl(): string {
+  if (!API_BASE_URL) {
+    // Client-side (browser): use NEXT_PUBLIC_API_URL with localhost fallback
+    if (typeof window !== 'undefined') {
+      API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3002';
+    } else {
+      // Server-side: use environment-based config
+      const config = getConfig();
+      API_BASE_URL = config.urls.api;
+    }
+  }
+  return API_BASE_URL;
+}
 
 /**
  * API error response structure from admin-api
@@ -74,7 +90,7 @@ export async function apiRequest<T>(
 ): Promise<T> {
   const { method = 'GET', body, headers = {} } = options;
 
-  const url = `${API_BASE_URL}${endpoint}`;
+  const url = `${getApiBaseUrl()}${endpoint}`;
   const requestId = `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
   console.log(
     `[api-client] ${requestId} ${method} ${endpoint} starting at ${url}`,

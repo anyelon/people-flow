@@ -28,8 +28,11 @@ const ENV_CONFIG: Record<Environment, Config> = {
 /**
  * Get current environment from APP_ENV environment variable
  *
+ * SERVER-SIDE ONLY: Reads APP_ENV from process.env.
+ * Client-side code should use lazy initialization to avoid module-level execution issues.
+ *
  * @returns Current environment
- * @throws Error if APP_ENV is not set or invalid
+ * @throws Error if APP_ENV is not set or value is invalid
  */
 function getEnv(): Environment {
   const appEnv = process.env.APP_ENV;
