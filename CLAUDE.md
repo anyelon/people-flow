@@ -666,6 +666,38 @@ For detailed technology-specific guidelines, refer to these skill files in `.cla
 
 ## Recent Changes
 
+**2026-01-22** - CI Environment Configuration & Test Workflow Fixes:
+
+- **Root Cause**: docker-compose.test.yml had mismatched configuration:
+  - MongoDB: Using `test_db` instead of `peopleflow-test` (ciConfig expects `peopleflow-test`)
+  - Firebase: Using `test-project` instead of `demo-test-project` (ciConfig expects `demo-test-project`)
+- **Critical Fix**: Updated docker-compose.test.yml to match ciConfig values
+  - Changed MONGO_INITDB_DATABASE to `peopleflow-test`
+  - Changed Firebase project to `demo-test-project`
+  - Added FIREBASE_PROJECT_ID environment variable
+- **Why Tests Failed in GH Actions**:
+  - Each fresh GH Actions run started Docker with wrong configuration
+  - No logging made it impossible to identify the mismatch
+  - Local development might have had old state or different setup
+- **Comprehensive Logging Added**:
+  - Docker service startup verification with configuration display
+  - MongoDB database listing to verify correct database
+  - Firebase Emulator port verification
+  - Environment file creation logging
+  - E2E test project discovery
+  - Exit codes and test summaries
+- **Workflow Improvements**:
+  - Changed from `nx affected` to `nx run-many` to run all tests every time
+  - Simplified global environment variables to only essential values
+  - All .env files now use `APP_ENV=ci` to load centralized configuration
+
+**Key Learnings for CI Configuration**:
+
+- Docker Compose environment setup MUST match the hardcoded configuration values (ciConfig.ts)
+- When configuration is centralized (APP_ENV=ci), all dependent systems must be aware
+- Lack of logging makes CI failures extremely difficult to debug
+- A fresh GH Actions environment reveals configuration mismatches that local development masks
+
 **2026-01-21** - Server Components Migration & Lazy Config Initialization:
 
 - **Phase 1 - Lazy Config Initialization**: Eliminated `NEXT_PUBLIC_APP_ENV` requirement
