@@ -3,6 +3,7 @@ import cors from '@fastify/cors';
 import cookie from '@fastify/cookie';
 import helmet from '@fastify/helmet';
 import rateLimit from '@fastify/rate-limit';
+import { getConfig } from '@my-workspace/config';
 import { connectToMongoDB } from './infrastructure/database/mongodb-connection';
 import { errorHandler } from './infrastructure/http/middlewares/error-handler';
 import { configureOpenAPI } from './infrastructure/http/openapi/openapi-spec';
@@ -11,11 +12,14 @@ import { registerAuthRoutes } from './infrastructure/http/routes/auth.routes';
 import { registerUsersRoutes } from './infrastructure/http/routes/users.routes';
 import { registerRBACRoutes } from './infrastructure/http/routes/rbac.routes';
 import { initializeFirebaseAdmin } from './infrastructure/firebase/firebase-admin';
+import { registerRequestIdPlugin } from './infrastructure/http/plugins/request-id.plugin';
 
-const PORT = process.env.PORT ? parseInt(process.env.PORT, 10) : 3002;
+// Get centralized configuration
+const config = getConfig();
+const PORT = process.env.PORT
+  ? parseInt(process.env.PORT, 10)
+  : config.ports.api;
 const HOST = process.env.HOST || '0.0.0.0';
-const MONGODB_URI = process.env.MONGODB_URI || 'mongodb://localhost:27017';
-const MONGODB_DATABASE = process.env.MONGODB_DATABASE || 'peopleflow';
 
 /**
  * Main application entry point
@@ -26,6 +30,8 @@ async function main(): Promise<void> {
     logger: {
       level: process.env.LOG_LEVEL || 'info',
     },
+    requestIdHeader: 'x-request-id', // Accept request ID from header
+    requestIdLogLabel: 'requestId', // Label for request ID in logs
   });
 
   try {
@@ -44,7 +50,7 @@ async function main(): Promise<void> {
     // CORS configuration
     await fastify.register(cors, {
       origin:
-        process.env.NODE_ENV === 'production'
+        config.env === 'prd'
           ? process.env.ALLOWED_ORIGINS?.split(',') || []
           : true, // Allow all origins in development
       credentials: true,
@@ -59,7 +65,7 @@ async function main(): Promise<void> {
         'Origin',
       ],
       // Expose headers that client can read
-      exposedHeaders: ['Set-Cookie'],
+      exposedHeaders: ['Set-Cookie', 'X-Request-ID'],
     });
 
     // Cookie support for session management
@@ -71,10 +77,12 @@ async function main(): Promise<void> {
       parseOptions: {},
     });
 
+    // Request ID tracking for distributed tracing
+    await registerRequestIdPlugin(fastify);
+
     // Rate limiting - disabled in development for testing
-    const isDevelopment = process.env.NODE_ENV !== 'production';
     await fastify.register(rateLimit, {
-      max: isDevelopment ? 10000 : 100, // Higher limit in development
+      max: config.env === 'prd' ? 100 : 10000, // Higher limit in development
       timeWindow: '15 minutes',
       cache: 10000,
       allowList: process.env.RATE_LIMIT_ALLOWLIST?.split(',') || [],
@@ -83,21 +91,26 @@ async function main(): Promise<void> {
 
     // Connect to MongoDB
     fastify.log.info('Connecting to MongoDB...');
-    await connectToMongoDB({
-      uri: MONGODB_URI,
-      database: MONGODB_DATABASE,
-    });
+    fastify.log.info(
+      `MongoDB URI: ${config.mongodb.uri}, Database: ${config.mongodb.database}`,
+    );
+    await connectToMongoDB(config.mongodb);
     fastify.log.info('MongoDB connected successfully');
 
     // Initialize Firebase Admin SDK
     fastify.log.info('Initializing Firebase Admin SDK...');
+    fastify.log.info(
+      `Firebase Project: ${config.firebase.projectId}, Using Emulator: ${config.firebase.useEmulator}`,
+    );
     initializeFirebaseAdmin({
-      projectId: process.env.FIREBASE_PROJECT_ID || 'demo-project',
-      clientEmail:
-        process.env.FIREBASE_CLIENT_EMAIL ||
-        'firebase-adminsdk@demo-project.iam.gserviceaccount.com',
-      privateKey: process.env.FIREBASE_PRIVATE_KEY || 'fake-key-for-emulator',
-      emulatorHost: process.env.FIREBASE_AUTH_EMULATOR_HOST,
+      projectId: config.firebase.projectId,
+      useEmulator: config.firebase.useEmulator,
+      emulatorAuthHost: config.firebase.useEmulator
+        ? `localhost:${config.ports.firebaseAuthEmulator}`
+        : undefined,
+      emulatorFirestoreHost: config.firebase.useEmulator
+        ? `localhost:${config.ports.firestoreEmulator}`
+        : undefined,
     });
     fastify.log.info('Firebase Admin SDK initialized successfully');
 

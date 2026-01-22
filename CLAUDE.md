@@ -396,6 +396,168 @@ export type SignUpFormInput = z.infer<typeof signUpFormSchema>;
 - **Consistent errors**: Zod provides structured error messages
 - **Reusability**: Import schemas from `@my-workspace/validation`
 
+### Next.js Server Components and Server Actions
+
+**Server Components by default, Client Components only when needed**. Next.js 16 App Router defaults to Server Components which execute on the server, have access to httpOnly cookies, and eliminate client-side loading spinners. Use Server Actions (`'use server'`) for data mutations from Client Components.
+
+#### When to Use Server Components vs Client Components
+
+**Use Server Components (default) when:**
+
+- Page needs to fetch data on initial load (no loading spinner!)
+- Need access to httpOnly session cookies
+- Want to reduce JavaScript bundle size sent to client
+- No interactivity required (static content, layouts, headers)
+- SEO is important (server-rendered HTML)
+
+**Use Client Components (`'use client'`) when:**
+
+- Need React hooks (useState, useEffect, useContext, etc.)
+- Need browser APIs (window, localStorage, etc.)
+- Need event handlers (onClick, onChange, etc.)
+- Need to maintain client-side state
+- Component contains interactive UI elements (forms, tabs, modals)
+
+#### Server Actions Pattern
+
+Server Actions allow Client Components to call server-side functions directly without creating API routes. They always run on the server with access to cookies and environment variables.
+
+```typescript
+// lib/server/profile-actions.ts
+'use server';
+
+import { cookies } from 'next/headers';
+import { getConfig } from '@my-workspace/config';
+
+const config = getConfig();
+const API_BASE_URL = config.urls.api;
+
+export async function getProfileServerSide() {
+  const cookieStore = await cookies();
+  const sessionCookie = cookieStore.get('session');
+
+  const response = await fetch(`${API_BASE_URL}/api/users/me`, {
+    headers: { Cookie: `session=${sessionCookie.value}` },
+    cache: 'no-store',
+  });
+
+  return await response.json();
+}
+
+export async function updateProfileAction(data: UpdateData) {
+  const cookieStore = await cookies();
+  const sessionCookie = cookieStore.get('session');
+
+  const response = await fetch(`${API_BASE_URL}/api/users/me`, {
+    method: 'PATCH',
+    headers: {
+      'Content-Type': 'application/json',
+      Cookie: `session=${sessionCookie.value}`,
+    },
+    body: JSON.stringify(data),
+  });
+
+  return await response.json();
+}
+```
+
+#### Migration Pattern: Page with Client Component
+
+When migrating pages with client-side data fetching to Server Components:
+
+1. **Server Component Page**: Fetch data server-side, pass to Client Component
+2. **Client Component Content**: Contains interactive UI (tabs, forms)
+3. **Server Actions**: Replace client API calls for mutations
+
+```typescript
+// app/profile/page.tsx (Server Component)
+import { getProfileServerSide } from '@/lib/server/profile-actions';
+import { ProfileContent } from './profile-content';
+
+export default async function ProfilePage() {
+  const user = await getProfileServerSide();
+  return <ProfileContent initialUser={user} />;
+}
+
+// app/profile/profile-content.tsx (Client Component)
+'use client';
+
+import { PersonalSection } from '../components/profile/personal-section';
+
+export function ProfileContent({ initialUser }) {
+  return (
+    <div>
+      <Tabs>
+        <TabsContent value="personal">
+          <PersonalSection initialUser={initialUser} />
+        </TabsContent>
+      </Tabs>
+    </div>
+  );
+}
+
+// components/profile/personal-section/index.tsx (Client Component)
+'use client';
+
+import { updateProfileAction } from '@/lib/server/profile-actions';
+
+export function PersonalSection({ initialUser }) {
+  const [user, setUser] = useState(initialUser);
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    const result = await updateProfileAction({ firstName, lastName });
+    if (result.success) {
+      setUser(result.user);
+    }
+  };
+
+  // No loading state needed - data provided via props!
+  return <form onSubmit={handleSubmit}>...</form>;
+}
+```
+
+#### Key Benefits
+
+- **No loading spinners**: Data fetched server-side before page renders
+- **Smaller bundles**: Server Components don't send code to client
+- **Better SEO**: Fully rendered HTML on first load
+- **Simpler code**: No useEffect for initial data fetching
+- **Secure**: Session cookies only accessible server-side
+- **Type-safe**: Share types between server and client code
+
+#### Environment Variables
+
+**CRITICAL**: With Server Components, environment variables are accessed server-side. Use lazy initialization for shared libraries that might be imported by Client Components:
+
+```typescript
+// ❌ BAD: Module-level config call fails in Client Components
+const config = getConfig();
+const API_BASE_URL = config.urls.api;
+
+// ✅ GOOD: Lazy initialization defers until runtime
+let API_BASE_URL: string | null = null;
+
+function getApiBaseUrl(): string {
+  if (!API_BASE_URL) {
+    const config = getConfig();
+    API_BASE_URL = config.urls.api;
+  }
+  return API_BASE_URL;
+}
+```
+
+This eliminates the need for `NEXT_PUBLIC_*` environment variables which expose values to the client.
+
+#### Migration Candidates
+
+Good candidates for Server Component migration:
+
+- Dashboard page (fetch user stats server-side)
+- Settings page (fetch settings server-side)
+- Any page with `useEffect` for initial data fetch
+- Any page showing loading spinner on mount
+
 ### Component Testing Strategy
 
 **TDD for unit tests, component tests after implementation**. Component tests involve Docker containers (MongoDB, Firebase Emulator) which adds complexity and reduces speed. Follow TDD strictly for business logic (unit tests), but write component tests after implementation is working to validate infrastructure integration.
@@ -462,6 +624,8 @@ For detailed technology-specific guidelines, refer to these skill files in `.cla
 - **[nextjs-skill.md](./.claude/skills/nextjs-skill.md)**: Next.js 16 App Router, environment variables, performance optimization, shadcn/ui
 - **[react-skill.md](./.claude/skills/react-skill.md)**: Component patterns, hooks, file structure, `lib/` folder principles, self-contained components
 - **[testing-skill.md](./.claude/skills/testing-skill.md)**: Behavior-driven testing, Jest, Playwright E2E, Page Object Model, test organization
+  - **See Also**: [E2E-SETUP.md](./E2E-SETUP.md) for comprehensive E2E infrastructure guide
+  - **See Also**: [apps/admin-e2e/E2E-README.md](./apps/admin-e2e/E2E-README.md) for admin app E2E testing guide
 - **[typescript-skill.md](./.claude/skills/typescript-skill.md)**: Strict mode, type definitions, TSDoc documentation, no `any` policy
 - **[nx-monorepo-skill.md](./.claude/skills/nx-monorepo-skill.md)**: Shared libraries, dependency rules, Nx commands, workspace management
 - **[security-skill.md](./.claude/skills/security-skill.md)**: Input validation, secrets management, API security, dependency security
@@ -501,6 +665,65 @@ For detailed technology-specific guidelines, refer to these skill files in `.cla
 - Permission checks in middleware (frontend and backend)
 
 ## Recent Changes
+
+**2026-01-21** - Server Components Migration & Lazy Config Initialization:
+
+- **Phase 1 - Lazy Config Initialization**: Eliminated `NEXT_PUBLIC_APP_ENV` requirement
+  - Converted `base-client.ts` from module-level to lazy initialization of `getConfig()`
+  - Removed `NEXT_PUBLIC_APP_ENV` fallback from `config.ts` (server-side only now)
+  - Updated `.env.sample` files in admin and web apps to remove `NEXT_PUBLIC_APP_ENV`
+  - All 71 tests passing with lazy initialization pattern
+- **Phase 2 - Profile Page Server Component Migration**: First implementation of Server Components + Server Actions pattern
+  - Created `lib/server/profile-actions.ts` with `getProfileServerSide()` and `updateProfileAction()`
+  - Converted `profile/page.tsx` to async Server Component that fetches data server-side
+  - Extracted `profile-content.tsx` Client Component for interactive tabs
+  - Updated `PersonalSection` to receive `initialUser` prop instead of fetching in useEffect
+  - Eliminated loading spinner - data loads instantly server-side before page renders
+  - Server Actions replace client-side API calls for form submission
+- **Phase 3 - Documentation**: Comprehensive Server Component guidance added to CLAUDE.md
+  - "When to Use Server Components vs Client Components" decision guide
+  - Server Actions pattern with code examples
+  - Migration pattern: Page with Client Component
+  - Environment variables and lazy initialization guidance
+  - Benefits and migration candidates
+- **Key Benefits Achieved**:
+  - No more `NEXT_PUBLIC_*` environment variables needed for internal config
+  - Instant page loads without loading spinners (server-side data fetching)
+  - Smaller client bundles (Server Components don't send code to browser)
+  - More secure (session cookies only accessible server-side)
+  - Simpler code (no useEffect for initial data fetching)
+- **Key Learnings**:
+  - Lazy initialization pattern required for shared libraries that might be imported by Client Components
+  - Server Actions eliminate need for separate API client code in many cases
+  - Profile page migration proves pattern for dashboard and settings pages
+  - TypeScript and all tests pass cleanly with Server Component pattern
+
+**2026-01-19** - E2E Testing Infrastructure Critical Fixes:
+
+- **CRITICAL FIX**: Added service health verification to global setup
+  - Verifies Firebase Emulator running before tests execute
+  - Verifies MongoDB accessible before test user creation
+  - Provides clear error messages if services unavailable (prevents silent failures)
+  - 30-second retry logic with exponential backoff for startup timing issues
+- **Accessibility Tests Refactored**: Updated to use LoginPageModel (POM pattern)
+  - Replaced fragile CSS attribute selectors with role-based selectors
+  - Now uses getByLabel() and getByRole() for resilience
+  - Ensures tests use proper accessible selectors (better for accessibility testing)
+- **Comprehensive E2E Documentation**: Created 3 detailed guides
+  - `E2E-SETUP.md` (root): Complete infrastructure and architecture guide
+  - `apps/admin-e2e/E2E-README.md`: Admin app E2E test guide with best practices
+  - `apps/web-e2e/E2E-README.md`: Web app smoke test guide
+- **Root Cause Analysis Complete**: Identified why 49/68 tests were timing out
+  - Missing service health checks before global setup runs
+  - Fragile selectors causing unnecessary brittleness
+  - Silent failures when services not running
+  - All causes now addressed with health verification and selector improvements
+- **Key Learnings**:
+  - Service health checks MUST run before global setup (test user creation fails silently otherwise)
+  - Global setup errors need context (which service failed, how to fix)
+  - Playwright config should verify external dependencies (Firebase, MongoDB) before tests
+  - Component tests bypass CORS layer - only E2E tests catch CORS issues
+  - Parallel execution requires unique test data per test to prevent conflicts
 
 **2026-01-18** - Application Architecture Clarification:
 
@@ -598,3 +821,22 @@ For detailed technology-specific guidelines, refer to these skill files in `.cla
   - **Recommendation**: Always manually test cross-origin requests in browser during development
 - All tests passing: 171 unit tests, 75 component tests, E2E coverage for profile operations
 - Test coverage: unit (domain/app layer), component (infrastructure/integration), E2E (user workflows)
+
+**2026-01-19** - E2E Test Fixes - Test-First Philosophy Applied:
+
+- **Infrastructure Fixes Complete**: Previous session fixed 6 blocking infrastructure issues in Playwright config
+  - MongoDB schema validation errors resolved
+  - Server startup timeouts extended and Nx serve deadlock bypassed
+  - Environment variables hardcoded for CI execution
+  - Tests ARE NOW EXECUTING in CI (49 passing, 8 failing from latest run)
+- **Test-First Approach**: Fixed E2E test expectations to match actual application behavior
+  - REVERTED production code changes: Login correctly redirects to `/` (dashboard)
+  - Updated session-termination tests to expect `/` after sign-in (not `/profile`)
+  - Updated create-role tests to use correct URL matching regex for sign-up flow
+  - Key insight: Sign-up redirects to `/profile` (new user onboarding) while sign-in redirects to `/` (existing user dashboard)
+- **Accessibility Tests**: Confirmed already disabled with `.disabled` extension
+- **Critical Learning**: Application redirect behavior design:
+  - Signup (`/signup`) → Creates account → Redirects to `/profile` (user profile page)
+  - Sign-in (`/login`) → Validates credentials → Redirects to `/` (dashboard)
+  - Tests must match this design, not vice versa - DO NOT modify production code to fix tests
+- Tests now correctly validate actual user flows and application architecture

@@ -38,6 +38,9 @@
     },
     {
       "path": "./apps/admin-api-component-tests"
+    },
+    {
+      "path": "./libs/config"
     }
   ]
 }

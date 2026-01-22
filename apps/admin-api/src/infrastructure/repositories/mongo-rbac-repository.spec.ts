@@ -7,6 +7,7 @@
 
 import { Db, Collection, ObjectId } from 'mongodb';
 import { MongoRBACRepository } from './mongo-rbac-repository';
+import { RBACRole } from '../../domain/entities/rbac-role.entity';
 
 describe('MongoRBACRepository', () => {
   let mockDb: jest.Mocked<Db>;
@@ -62,9 +63,10 @@ describe('MongoRBACRepository', () => {
       expect(result.data?.roleName).toBe('admin');
       expect(result.data?.displayName).toBe('Administrator');
       expect(result.data?.permissions.length).toBe(1);
-      expect(mockCollection.findOne).toHaveBeenCalledWith({
-        roleName: 'admin',
-      });
+      expect(mockCollection.findOne).toHaveBeenCalledWith(
+        { roleName: 'admin' },
+        { projection: { _id: 0 } },
+      );
     });
 
     test('returns null when role not found', async () => {
@@ -77,9 +79,10 @@ describe('MongoRBACRepository', () => {
       // Assert
       expect(result.success).toBe(true);
       expect(result.data).toBeNull();
-      expect(mockCollection.findOne).toHaveBeenCalledWith({
-        roleName: 'nonexistent',
-      });
+      expect(mockCollection.findOne).toHaveBeenCalledWith(
+        { roleName: 'nonexistent' },
+        { projection: { _id: 0 } },
+      );
     });
 
     test('returns error when MongoDB fails', async () => {
@@ -166,6 +169,10 @@ describe('MongoRBACRepository', () => {
       expect(result.success).toBe(true);
       expect(result.data?.length).toBe(2);
       expect(result.data?.[0].roleName).toBe('admin');
+      expect(mockCollection.find).toHaveBeenCalledWith(
+        {},
+        { projection: { _id: 0 } },
+      );
       expect(result.data?.[1].roleName).toBe('user');
     });
 
@@ -200,11 +207,8 @@ describe('MongoRBACRepository', () => {
 
   describe('exists', () => {
     test('returns true when role exists', async () => {
-      // Arrange: Mock role exists
-      mockCollection.findOne.mockResolvedValue({
-        _id: new ObjectId(),
-        roleName: 'admin',
-      });
+      // Arrange: Mock role exists (countDocuments returns 1)
+      mockCollection.countDocuments.mockResolvedValue(1);
 
       // Act
       const result = await repository.exists('admin');
@@ -212,14 +216,14 @@ describe('MongoRBACRepository', () => {
       // Assert
       expect(result.success).toBe(true);
       expect(result.data).toBe(true);
-      expect(mockCollection.findOne).toHaveBeenCalledWith({
+      expect(mockCollection.countDocuments).toHaveBeenCalledWith({
         roleName: 'admin',
       });
     });
 
     test('returns false when role does not exist', async () => {
-      // Arrange: Mock role not found
-      mockCollection.findOne.mockResolvedValue(null);
+      // Arrange: Mock role not found (countDocuments returns 0)
+      mockCollection.countDocuments.mockResolvedValue(0);
 
       // Act
       const result = await repository.exists('nonexistent');
@@ -227,11 +231,16 @@ describe('MongoRBACRepository', () => {
       // Assert
       expect(result.success).toBe(true);
       expect(result.data).toBe(false);
+      expect(mockCollection.countDocuments).toHaveBeenCalledWith({
+        roleName: 'nonexistent',
+      });
     });
 
     test('returns error when MongoDB fails', async () => {
       // Arrange: Mock MongoDB error
-      mockCollection.findOne.mockRejectedValue(new Error('Connection error'));
+      mockCollection.countDocuments.mockRejectedValue(
+        new Error('Connection error'),
+      );
 
       // Act
       const result = await repository.exists('admin');
@@ -319,6 +328,337 @@ describe('MongoRBACRepository', () => {
       // Assert
       expect(result.success).toBe(false);
       expect(result.error).toBeDefined();
+    });
+  });
+
+  describe('create', () => {
+    test('successfully creates a new role', async () => {
+      // Arrange: Create new role entity
+      const roleResult = RBACRole.create({
+        roleName: 'moderator',
+        displayName: 'Moderator',
+        description: 'Can moderate content',
+        permissions: [
+          {
+            entity: 'posts',
+            operations: ['read', 'write', 'delete'],
+          },
+        ],
+      });
+
+      expect(roleResult.success).toBe(true);
+
+      // Mock successful insert
+      mockCollection.insertOne.mockResolvedValue({
+        acknowledged: true,
+        insertedId: 'mock-id',
+      });
+
+      // Act
+      const result = await repository.create(roleResult.data!);
+
+      // Assert
+      expect(result.success).toBe(true);
+      expect(result.data).toBeDefined();
+      expect(result.data?.roleName).toBe('moderator');
+      expect(result.data?.displayName).toBe('Moderator');
+      expect(mockCollection.insertOne).toHaveBeenCalledWith(
+        expect.objectContaining({
+          roleName: 'moderator',
+          displayName: 'Moderator',
+          description: 'Can moderate content',
+          permissions: [
+            {
+              entity: 'posts',
+              operations: ['read', 'write', 'delete'],
+            },
+          ],
+        }),
+      );
+    });
+
+    test('returns error when insert is not acknowledged', async () => {
+      // Arrange
+      const roleResult = RBACRole.create({
+        roleName: 'editor',
+        displayName: 'Editor',
+        description: 'Can edit content',
+        permissions: [
+          {
+            entity: 'posts',
+            operations: ['read', 'write'],
+          },
+        ],
+      });
+
+      expect(roleResult.success).toBe(true);
+
+      // Mock failed insert (not acknowledged)
+      mockCollection.insertOne.mockResolvedValue({
+        acknowledged: false,
+      });
+
+      // Act
+      const result = await repository.create(roleResult.data!);
+
+      // Assert
+      expect(result.success).toBe(false);
+      expect(result.error).toBeDefined();
+      expect(result.error?.message).toContain('Failed to create role');
+    });
+
+    test('returns error when MongoDB fails', async () => {
+      // Arrange
+      const roleResult = RBACRole.create({
+        roleName: 'viewer',
+        displayName: 'Viewer',
+        description: 'Read-only access',
+        permissions: [
+          {
+            entity: 'posts',
+            operations: ['read'],
+          },
+        ],
+      });
+
+      expect(roleResult.success).toBe(true);
+
+      // Mock MongoDB error
+      mockCollection.insertOne.mockRejectedValue(
+        new Error('Database connection failed'),
+      );
+
+      // Act
+      const result = await repository.create(roleResult.data!);
+
+      // Assert
+      expect(result.success).toBe(false);
+      expect(result.error).toBeDefined();
+      expect(result.error?.message).toContain('Database connection failed');
+    });
+
+    test('preserves all role data including timestamps', async () => {
+      // Arrange
+      const now = new Date();
+      const roleResult = RBACRole.create({
+        roleName: 'tester',
+        displayName: 'Tester',
+        description: 'Testing role',
+        permissions: [
+          {
+            entity: 'tests',
+            operations: ['read', 'write'],
+          },
+        ],
+      });
+
+      expect(roleResult.success).toBe(true);
+
+      // Mock successful insert
+      mockCollection.insertOne.mockResolvedValue({
+        acknowledged: true,
+        insertedId: 'mock-id',
+      });
+
+      // Act
+      const result = await repository.create(roleResult.data!);
+
+      // Assert
+      expect(result.success).toBe(true);
+      expect(mockCollection.insertOne).toHaveBeenCalledWith(
+        expect.objectContaining({
+          roleName: 'tester',
+          displayName: 'Tester',
+          description: 'Testing role',
+          createdAt: expect.any(Date),
+          updatedAt: expect.any(Date),
+        }),
+      );
+    });
+  });
+
+  describe('update', () => {
+    test('successfully updates role', async () => {
+      // Arrange: Create role to update
+      const roleResult = RBACRole.create({
+        roleName: 'user',
+        displayName: 'Updated User',
+        description: 'Updated description',
+        permissions: [
+          {
+            entity: 'profiles',
+            operations: ['read', 'write'],
+          },
+        ],
+      });
+
+      expect(roleResult.success).toBe(true);
+
+      mockCollection.updateOne.mockResolvedValue({
+        matchedCount: 1,
+        modifiedCount: 1,
+        acknowledged: true,
+        upsertedId: null,
+        upsertedCount: 0,
+      } as never);
+
+      // Act
+      const result = await repository.update(roleResult.data!);
+
+      // Assert
+      expect(result.success).toBe(true);
+      expect(result.data).toEqual(roleResult.data);
+      expect(mockCollection.updateOne).toHaveBeenCalledWith(
+        { roleName: 'user' },
+        {
+          $set: expect.objectContaining({
+            displayName: 'Updated User',
+            description: 'Updated description',
+            permissions: [
+              {
+                entity: 'profiles',
+                operations: ['read', 'write'],
+              },
+            ],
+          }),
+        },
+      );
+    });
+
+    test('returns error when role not found', async () => {
+      // Arrange: Create role that doesn't exist
+      const roleResult = RBACRole.create({
+        roleName: 'nonexistent',
+        displayName: 'Nonexistent',
+        description: 'Does not exist',
+        permissions: [],
+      });
+
+      expect(roleResult.success).toBe(true);
+
+      mockCollection.updateOne.mockResolvedValue({
+        matchedCount: 0,
+        modifiedCount: 0,
+        acknowledged: true,
+        upsertedId: null,
+        upsertedCount: 0,
+      } as never);
+
+      // Act
+      const result = await repository.update(roleResult.data!);
+
+      // Assert
+      expect(result.success).toBe(false);
+      expect(result.error).toBeDefined();
+      expect(result.error?.message).toMatch(/not found/i);
+    });
+
+    test('returns error when MongoDB fails', async () => {
+      // Arrange: Create role
+      const roleResult = RBACRole.create({
+        roleName: 'admin',
+        displayName: 'Administrator',
+        description: 'Full access',
+        permissions: [],
+      });
+
+      expect(roleResult.success).toBe(true);
+
+      mockCollection.updateOne.mockRejectedValue(new Error('Update failed'));
+
+      // Act
+      const result = await repository.update(roleResult.data!);
+
+      // Assert
+      expect(result.success).toBe(false);
+      expect(result.error).toBeDefined();
+      expect(result.error?.message).toBe('Update failed');
+    });
+
+    test('updates role with new permissions', async () => {
+      // Arrange: Create role with updated permissions
+      const roleResult = RBACRole.create({
+        roleName: 'admin',
+        displayName: 'Administrator',
+        description: 'Full system access',
+        permissions: [
+          {
+            entity: 'users',
+            operations: ['read', 'write', 'list', 'delete'],
+          },
+          {
+            entity: 'rbac',
+            operations: ['read', 'write', 'list'],
+          },
+        ],
+      });
+
+      expect(roleResult.success).toBe(true);
+
+      mockCollection.updateOne.mockResolvedValue({
+        matchedCount: 1,
+        modifiedCount: 1,
+        acknowledged: true,
+        upsertedId: null,
+        upsertedCount: 0,
+      } as never);
+
+      // Act
+      const result = await repository.update(roleResult.data!);
+
+      // Assert
+      expect(result.success).toBe(true);
+      expect(mockCollection.updateOne).toHaveBeenCalledWith(
+        { roleName: 'admin' },
+        {
+          $set: expect.objectContaining({
+            permissions: [
+              {
+                entity: 'users',
+                operations: ['read', 'write', 'list', 'delete'],
+              },
+              {
+                entity: 'rbac',
+                operations: ['read', 'write', 'list'],
+              },
+            ],
+          }),
+        },
+      );
+    });
+
+    test('updates updatedAt timestamp', async () => {
+      // Arrange: Create role
+      const roleResult = RBACRole.create({
+        roleName: 'user',
+        displayName: 'User',
+        description: 'Standard user',
+        permissions: [],
+      });
+
+      expect(roleResult.success).toBe(true);
+
+      mockCollection.updateOne.mockResolvedValue({
+        matchedCount: 1,
+        modifiedCount: 1,
+        acknowledged: true,
+        upsertedId: null,
+        upsertedCount: 0,
+      } as never);
+
+      // Act
+      const result = await repository.update(roleResult.data!);
+
+      // Assert
+      expect(result.success).toBe(true);
+      expect(mockCollection.updateOne).toHaveBeenCalledWith(
+        { roleName: 'user' },
+        {
+          $set: expect.objectContaining({
+            updatedAt: expect.any(Date),
+          }),
+        },
+      );
     });
   });
 });

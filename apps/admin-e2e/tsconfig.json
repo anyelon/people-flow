@@ -13,7 +13,10 @@
     "src/**/*.spec.js",
     "src/**/*.test.ts",
     "src/**/*.test.js",
-    "src/**/*.d.ts"
+    "src/**/*.d.ts",
+    "src/disabled/us4-protected-routes.e2e-spec.ts.disabled",
+    "src/disabled/us1-registration.e2e-spec.ts.disabled",
+    "src/disabled/profile.e2e-spec.ts.disabled"
   ],
   "exclude": [
     "out-tsc",

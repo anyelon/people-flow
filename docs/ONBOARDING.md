@@ -9,6 +9,7 @@ Before you begin, ensure you have the following installed:
 ### Required Software
 
 1. **Node.js 18+**
+
    ```bash
    # Check version
    node --version
@@ -19,6 +20,7 @@ Before you begin, ensure you have the following installed:
    ```
 
 2. **npm or yarn**
+
    ```bash
    # npm comes with Node.js
    npm --version
@@ -33,6 +35,7 @@ Before you begin, ensure you have the following installed:
    - Ensure Docker daemon is running after installation
 
 4. **Git**
+
    ```bash
    # Check version
    git --version
@@ -104,7 +107,7 @@ NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID=your_sender_id
 NEXT_PUBLIC_FIREBASE_APP_ID=your_app_id
 
 # API URL
-NEXT_PUBLIC_API_URL=http://localhost:3001
+NEXT_PUBLIC_API_URL=http://localhost:3002
 ```
 
 #### apps/admin/.env.local
@@ -119,7 +122,7 @@ NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID=your_sender_id
 NEXT_PUBLIC_FIREBASE_APP_ID=your_app_id
 
 # API URL
-NEXT_PUBLIC_API_URL=http://localhost:3001
+NEXT_PUBLIC_API_URL=http://localhost:3002
 ```
 
 #### apps/admin-api/.env.local
@@ -199,10 +202,490 @@ npm run dev:api
 Once all services are running, verify access to:
 
 - **Web App:** http://localhost:3000
-- **Admin App:** http://localhost:3002
-- **Admin API:** http://localhost:3001
-- **API Docs:** http://localhost:3001/docs
+- **Admin App:** http://localhost:3001
+- **Admin API:** http://localhost:3002
+- **API Docs:** http://localhost:3002/documentation
 - **Mongo Express:** http://localhost:8081
+
+## Testing with Users and Roles
+
+### Creating Test Users
+
+The application uses Role-Based Access Control (RBAC) with three default roles:
+
+- **admin** - Full system access including RBAC management
+- **user** - Standard user with limited permissions
+- **guest** - View-only access
+
+#### Method 1: Create Regular User via Sign-Up Page
+
+1. **Navigate to sign-up page:**
+
+   ```
+   http://localhost:3001/signup
+   ```
+
+2. **Fill in registration form:**
+   - First Name: `Test`
+   - Last Name: `User`
+   - Email: `testuser@example.com`
+   - Password: `TestPass123!` (must meet requirements)
+
+3. **Submit and verify:**
+   - User is created with default role: `user`
+   - Redirected to dashboard/profile page
+   - Session cookie is automatically set
+
+4. **Test user access:**
+   - ✅ Can view own profile (`/profile`)
+   - ✅ Can update own profile
+   - ✅ Can sign out
+   - ❌ Cannot access RBAC management (`/rbac`)
+   - ❌ Cannot list all users
+
+#### Method 2: Create Admin User for Testing
+
+There are three ways to create admin users for local testing:
+
+**Option A: Promote Existing User via MongoDB Shell (Recommended)**
+
+1. **Create user via sign-up** (Method 1 above)
+
+2. **Open MongoDB shell:**
+
+   ```bash
+   npm run db:shell
+   ```
+
+3. **Switch to database and find user:**
+
+   ```javascript
+   use auth-dev
+   db.users.find({ email: "testuser@example.com" })
+   ```
+
+4. **Update user role to admin:**
+
+   ```javascript
+   db.users.updateOne({ email: 'testuser@example.com' }, { $set: { role: 'admin' } });
+   ```
+
+5. **Verify update:**
+
+   ```javascript
+   db.users.findOne({ email: 'testuser@example.com' });
+   // Should show: role: "admin"
+   ```
+
+6. **Exit MongoDB shell:**
+
+   ```javascript
+   exit;
+   ```
+
+7. **Sign out and sign in again** to refresh session with new role
+
+**Option B: Use Mongo Express Web UI**
+
+1. **Create user via sign-up**
+
+2. **Open Mongo Express:**
+
+   ```
+   http://localhost:8081
+   ```
+
+3. **Navigate to:**
+   - Database: `auth-dev`
+   - Collection: `users`
+
+4. **Find your user** (search by email)
+
+5. **Click "Edit"** next to the user document
+
+6. **Change role field:**
+
+   ```json
+   "role": "admin"
+   ```
+
+7. **Save changes**
+
+8. **Sign out and sign in again**
+
+**Option C: Promote User via API (for automated testing)**
+
+1. **Create user via sign-up**
+
+2. **Get session cookie from browser:**
+   - Open DevTools → Application → Cookies
+   - Copy the `session` cookie value
+
+3. **Update role via API:**
+
+   ```bash
+   curl -X PATCH http://localhost:3002/api/users/profile \
+     -H "Cookie: session=YOUR_SESSION_COOKIE" \
+     -H "Content-Type: application/json" \
+     -d '{"role": "admin"}'
+   ```
+
+4. **Sign out and sign in again** to refresh session
+
+### Testing Different User Scenarios
+
+#### Test Scenario 1: Regular User Access
+
+```bash
+# 1. Create regular user
+# Navigate to http://localhost:3002/signup
+# Sign up with email: user1@test.com
+
+# 2. Test regular user permissions
+# ✅ Can access: /profile
+# ✅ Can access: /dashboard
+# ❌ Cannot access: /rbac (shows "Access Denied")
+```
+
+**Expected behavior:**
+
+- User can view and edit their own profile
+- User sees "Access Denied" when trying to access `/rbac`
+- User cannot list all users in the system
+
+#### Test Scenario 2: Admin User Access
+
+```bash
+# 1. Create admin user (use Method 2 above)
+
+# 2. Test admin permissions
+# ✅ Can access: /profile
+# ✅ Can access: /dashboard
+# ✅ Can access: /rbac (RBAC Management page)
+```
+
+**Expected behavior:**
+
+- Admin can access all pages including RBAC management
+- Admin can view and modify role permissions
+- Admin can list all users via API
+- Admin cannot remove RBAC permissions from admin role if they're the only admin
+
+#### Test Scenario 3: Guest User Access
+
+```bash
+# 1. Create regular user
+# 2. Update role to 'guest' via MongoDB:
+db.users.updateOne(
+  { email: "guest@test.com" },
+  { $set: { role: "guest" } }
+)
+
+# 3. Sign out and sign in again
+
+# 4. Test guest permissions
+# ✅ Can access: /profile (view only)
+# ❌ Cannot access: /rbac
+# ❌ Cannot update profile
+```
+
+### Testing RBAC Management (Admin Only)
+
+1. **Create admin user** (Method 2 above)
+
+2. **Navigate to RBAC page:**
+
+   ```
+   http://localhost:3001/rbac
+   ```
+
+3. **Test permission management:**
+   - View roles table with all permissions (admin, user, guest)
+   - Toggle permission checkboxes (e.g., uncheck `users:write` for user role)
+   - Click "Save Changes" button
+   - Verify success message appears
+   - Reload page and verify changes persist
+
+4. **Test admin protection:**
+   - Try to remove all RBAC permissions from admin role
+   - Uncheck all `rbac:*` permissions for admin role
+   - Click "Save Changes"
+   - Should see error: "Cannot remove admin RBAC permissions: this would leave no administrators"
+   - System prevents lockout (if you're the only admin)
+
+5. **Create second admin and test multi-admin scenario:**
+
+   ```bash
+   # Via MongoDB shell
+   npm run db:shell
+   use auth-dev
+
+   # Create another user first via sign-up, then update role
+   db.users.updateOne(
+     { email: "admin2@test.com" },
+     { $set: { role: "admin" } }
+   )
+
+   exit
+   ```
+
+   - Sign in as first admin
+   - Navigate to `/rbac`
+   - Now try removing RBAC permissions
+   - Should succeed because multiple admins exist
+   - System allows it to prevent lockout
+
+### Quick User Creation for Testing
+
+For rapid testing, use MongoDB shell to update multiple users:
+
+```javascript
+// Open MongoDB shell: npm run db:shell
+use auth-dev
+
+// First, create users via sign-up UI at http://localhost:3001/signup
+// Then update their roles:
+
+const userUpdates = [
+  { email: "user1@test.com", role: "user" },
+  { email: "user2@test.com", role: "user" },
+  { email: "admin1@test.com", role: "admin" },
+  { email: "guest1@test.com", role: "guest" }
+];
+
+userUpdates.forEach(update => {
+  db.users.updateOne(
+    { email: update.email },
+    { $set: { role: update.role } }
+  );
+});
+
+// Verify updates
+db.users.find({}, { email: 1, role: 1, firstName: 1, lastName: 1, _id: 0 })
+```
+
+### Useful MongoDB Queries for User Management
+
+```javascript
+// Find all users with their roles
+db.users.find({}, { email: 1, role: 1, firstName: 1, lastName: 1 });
+
+// Count users by role
+db.users.aggregate([{ $group: { _id: '$role', count: { $sum: 1 } } }]);
+
+// Find all admin users
+db.users.find({ role: 'admin' });
+
+// Update user status
+db.users.updateOne({ email: 'user@test.com' }, { $set: { status: 'active' } });
+
+// Delete test user
+db.users.deleteOne({ email: 'testuser@example.com' });
+
+// View RBAC roles and permissions
+db.rbac_roles.find().pretty();
+
+// Check specific role permissions
+db.rbac_roles.findOne({ roleName: 'admin' });
+db.rbac_roles.findOne({ roleName: 'user' });
+db.rbac_roles.findOne({ roleName: 'guest' });
+```
+
+### Testing API Endpoints Directly
+
+You can test the admin-api endpoints using curl or the Scalar API docs:
+
+**Using Scalar UI (Recommended):**
+
+```
+http://localhost:3002/documentation
+```
+
+- Interactive API documentation
+- Test endpoints directly from browser
+- Automatic request/response examples
+
+**Using curl:**
+
+```bash
+# Get session cookie from browser DevTools first:
+# DevTools → Application → Cookies → Copy 'session' value
+SESSION_COOKIE="your-session-cookie-here"
+
+# Test authentication (any authenticated user)
+curl http://localhost:3002/api/auth/session \
+  -H "Cookie: session=$SESSION_COOKIE"
+
+# List users (admin only - returns 403 for non-admins)
+curl http://localhost:3002/api/users \
+  -H "Cookie: session=$SESSION_COOKIE"
+
+# Get RBAC roles (admin only)
+curl http://localhost:3002/api/rbac/roles \
+  -H "Cookie: session=$SESSION_COOKIE"
+
+# Get specific role (admin only)
+curl http://localhost:3002/api/rbac/roles/admin \
+  -H "Cookie: session=$SESSION_COOKIE"
+
+# Update role permissions (admin only)
+curl -X PATCH http://localhost:3002/api/rbac/roles/user \
+  -H "Cookie: session=$SESSION_COOKIE" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "displayName": "Standard User",
+    "description": "Updated description",
+    "permissions": [
+      {
+        "entity": "profiles",
+        "operations": ["read", "write"]
+      },
+      {
+        "entity": "users",
+        "operations": ["read"]
+      }
+    ]
+  }'
+
+# Test non-admin access (should return 403)
+# First, get session cookie for regular user, then:
+curl http://localhost:3002/api/rbac/roles \
+  -H "Cookie: session=$USER_SESSION_COOKIE"
+```
+
+### Testing Authentication Flows
+
+#### Test Sign-Up Flow
+
+```bash
+# 1. Navigate to http://localhost:3001/signup
+# 2. Fill form:
+#    - First Name: Test
+#    - Last Name: User
+#    - Email: newuser@test.com
+#    - Password: TestPass123!
+# 3. Submit
+# Expected:
+#   - User created in MongoDB (role: 'user')
+#   - User created in Firebase Auth
+#   - Redirected to /dashboard or /profile
+#   - Session cookie set
+```
+
+#### Test Sign-In Flow
+
+```bash
+# 1. Create user via sign-up first
+# 2. Sign out
+# 3. Navigate to http://localhost:3001/login
+# 4. Enter credentials
+# Expected:
+#   - Authenticated successfully
+#   - Redirected to /dashboard
+#   - Session cookie set
+#   - Can access protected routes
+```
+
+#### Test Sign-Out Flow
+
+```bash
+# 1. Sign in as any user
+# 2. Click sign out button
+# Expected:
+#   - Session cookie cleared
+#   - Redirected to /login
+#   - Cannot access protected routes (redirects to login)
+```
+
+#### Test Session Persistence
+
+```bash
+# 1. Sign in as user
+# 2. Close browser tab
+# 3. Open new tab and navigate to http://localhost:3001/dashboard
+# Expected:
+#   - Still authenticated (session cookie valid for 7 days)
+#   - Can access protected routes without re-login
+```
+
+### Common Testing Gotchas
+
+1. **Session caching:** After changing roles in MongoDB, always **sign out and sign in again** to refresh the session with the new role
+
+2. **Port confusion:**
+   - Admin app frontend: `http://localhost:3001`
+   - Admin API backend: `http://localhost:3002`
+   - Web app: `http://localhost:3000`
+   - Make sure you're using the correct port for each service
+
+3. **Cookie domain:** Session cookies are set for `localhost` domain with `SameSite=Lax`, so they work across different ports on localhost
+
+4. **RBAC permissions:** Changes to role permissions take effect **immediately** for new requests (no need to restart server)
+
+5. **Admin protection:** System prevents removing RBAC permissions from admin role if it would leave no administrators (prevents lockout)
+
+6. **Firebase emulator vs production:**
+   - Emulator: User data persists in emulator state directory
+   - Production: User data stored in real Firebase project
+   - Make sure environment variables point to correct Firebase instance
+
+7. **Password requirements:**
+   - Minimum 8 characters
+   - At least one uppercase letter
+   - At least one lowercase letter
+   - At least one number
+   - At least one special character
+
+8. **API endpoint authentication:**
+   - All `/api/*` endpoints require authentication (except sign-up/sign-in)
+   - Admin-only endpoints return 403 for non-admin users
+   - Unauthenticated requests return 401
+
+### Debugging Tips
+
+**Check user's current role:**
+
+```javascript
+// MongoDB shell
+npm run db:shell
+use auth-dev
+db.users.findOne({ email: "user@test.com" }, { role: 1, email: 1 })
+```
+
+**Check session cookie in browser:**
+
+```
+DevTools → Application → Cookies → localhost
+Look for 'session' cookie
+```
+
+**View server logs:**
+
+```bash
+# Admin API logs show authentication and authorization events
+# Terminal running: npm run dev:api
+# Look for:
+#   - "Permission denied" (403)
+#   - "User must be authenticated" (401)
+#   - "Permission granted" (200)
+```
+
+**Test API without browser:**
+
+```bash
+# Sign in via API
+curl -X POST http://localhost:3002/api/auth/sign-in \
+  -H "Content-Type: application/json" \
+  -d '{
+    "email": "admin@test.com",
+    "password": "AdminPass123!"
+  }' \
+  -c cookies.txt  # Save cookies to file
+
+# Use cookies for subsequent requests
+curl http://localhost:3002/api/rbac/roles \
+  -b cookies.txt  # Load cookies from file
+```
 
 ## Development Workflow
 
@@ -362,11 +845,13 @@ npx nx affected:test
 **No cloud credentials needed!**
 
 1. Install Firebase CLI (if not already installed):
+
    ```bash
    npm install -g firebase-tools
    ```
 
 2. Start Firebase Emulator:
+
    ```bash
    firebase emulators:start --only auth
    ```
@@ -404,6 +889,7 @@ npx nx affected:test
 **Problem:** Cannot connect to MongoDB
 
 **Solutions:**
+
 ```bash
 # Check if Docker is running
 docker ps
@@ -426,6 +912,7 @@ npm run db:reset
 **Problem:** Port already in use (3000, 3001, 3002, 27017)
 
 **Solutions:**
+
 ```bash
 # Find process using port (macOS/Linux)
 lsof -i :3000
@@ -445,6 +932,7 @@ PORT=3005
 **Problem:** Firebase authentication not working
 
 **Solutions:**
+
 1. Verify Firebase configuration in `.env.local` files
 2. Check Firebase project is set up correctly
 3. Ensure Firebase Authentication is enabled in Firebase Console
@@ -456,6 +944,7 @@ PORT=3005
 **Problem:** TypeScript compilation errors
 
 **Solutions:**
+
 ```bash
 # Clean and rebuild
 npx nx reset
@@ -474,6 +963,7 @@ npm install
 **Problem:** Tests failing unexpectedly
 
 **Solutions:**
+
 ```bash
 # Clear Jest cache
 npx nx test <project> --clearCache
@@ -494,6 +984,7 @@ npm run db:reset
 **Problem:** Build failing
 
 **Solutions:**
+
 ```bash
 # Clean build cache
 npx nx reset
@@ -539,6 +1030,7 @@ Before submitting a PR:
 **RED-GREEN-REFACTOR:**
 
 1. **Red:** Write a failing test
+
    ```bash
    npx nx test admin-api --watch
    ```
@@ -574,7 +1066,7 @@ git pull origin main
 - **Architecture:** [docs/ARCHITECTURE.md](./ARCHITECTURE.md)
 - **Testing:** [docs/TESTING.md](./TESTING.md)
 - **Development Guidelines:** [CLAUDE.md](../CLAUDE.md)
-- **API Docs:** http://localhost:3001/docs (when running)
+- **API Docs:** http://localhost:3002/documentation (when running)
 
 ### Technology Documentation
 
@@ -652,12 +1144,12 @@ After completing this onboarding:
    - Review route handlers in `apps/admin-api/src/routes/`
 
 2. **Explore the admin app:**
-   - Sign up at http://localhost:3002/signup
+   - Sign up at http://localhost:3001/signup
    - Browse the dashboard
    - Check user profile management
 
 3. **Try the API:**
-   - Open http://localhost:3001/docs
+   - Open http://localhost:3002/documentation
    - Use Scalar UI to test endpoints
    - Authenticate and try protected routes
 

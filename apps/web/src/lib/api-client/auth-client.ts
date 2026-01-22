@@ -5,7 +5,21 @@
  * Uses fetch with credentials to maintain session cookies across requests.
  */
 
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3002';
+// Lazy initialization of API base URL
+// Uses NEXT_PUBLIC_API_URL environment variable with localhost fallback
+// NOTE: Next.js apps should NOT import @my-workspace/config - that library is for Node.js services only
+let cachedApiBaseUrl: string | null = null;
+
+function getApiBaseUrl(): string {
+  if (!cachedApiBaseUrl) {
+    // Use NEXT_PUBLIC_API_URL with localhost fallback
+    // Works for both client-side and server-side rendering
+    cachedApiBaseUrl =
+      process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3002';
+  }
+  return cachedApiBaseUrl;
+}
+
 const API_PATH = '/api';
 
 interface ApiError {
@@ -81,7 +95,7 @@ async function handleNetworkError(error: unknown): Promise<Result<never>> {
  */
 async function signUp(data: SignUpData): Promise<Result<AuthResponse>> {
   try {
-    const response = await fetch(`${API_BASE_URL}${API_PATH}/auth/sign-up`, {
+    const response = await fetch(`${getApiBaseUrl()}${API_PATH}/auth/sign-up`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -101,7 +115,7 @@ async function signUp(data: SignUpData): Promise<Result<AuthResponse>> {
  */
 async function signIn(data: SignInData): Promise<Result<AuthResponse>> {
   try {
-    const response = await fetch(`${API_BASE_URL}${API_PATH}/auth/sign-in`, {
+    const response = await fetch(`${getApiBaseUrl()}${API_PATH}/auth/sign-in`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -121,10 +135,13 @@ async function signIn(data: SignInData): Promise<Result<AuthResponse>> {
  */
 async function signOut(): Promise<Result<void>> {
   try {
-    const response = await fetch(`${API_BASE_URL}${API_PATH}/auth/sign-out`, {
-      method: 'POST',
-      credentials: 'include',
-    });
+    const response = await fetch(
+      `${getApiBaseUrl()}${API_PATH}/auth/sign-out`,
+      {
+        method: 'POST',
+        credentials: 'include',
+      },
+    );
 
     return handleResponse<void>(response);
   } catch (error) {
@@ -137,7 +154,7 @@ async function signOut(): Promise<Result<void>> {
  */
 async function getProfile(): Promise<Result<User>> {
   try {
-    const response = await fetch(`${API_BASE_URL}${API_PATH}/users/me`, {
+    const response = await fetch(`${getApiBaseUrl()}${API_PATH}/users/me`, {
       method: 'GET',
       credentials: 'include',
     });

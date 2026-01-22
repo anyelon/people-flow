@@ -34,10 +34,14 @@ export class MongoRBACRepository implements RBACRepository {
 
   /**
    * Find role by roleName (primary lookup)
+   * Uses projection to exclude unused _id field
    */
   async findByRoleName(roleName: string): Promise<Result<RBACRole | null>> {
     try {
-      const document = await this.collection.findOne({ roleName });
+      const document = await this.collection.findOne(
+        { roleName },
+        { projection: { _id: 0 } },
+      );
 
       if (!document) {
         return {
@@ -70,10 +74,13 @@ export class MongoRBACRepository implements RBACRepository {
 
   /**
    * Find all roles
+   * Uses projection to exclude unused _id field
    */
   async findAll(): Promise<Result<RBACRole[]>> {
     try {
-      const documents = await this.collection.find({}).toArray();
+      const documents = await this.collection
+        .find({}, { projection: { _id: 0 } })
+        .toArray();
 
       const roles: RBACRole[] = [];
       for (const document of documents) {
@@ -223,14 +230,15 @@ export class MongoRBACRepository implements RBACRepository {
 
   /**
    * Check if a role exists
+   * Optimized with countDocuments for faster existence check
    */
   async exists(roleName: string): Promise<Result<boolean>> {
     try {
-      const document = await this.collection.findOne({ roleName });
+      const count = await this.collection.countDocuments({ roleName });
 
       return {
         success: true,
-        data: document !== null,
+        data: count > 0,
       };
     } catch (error) {
       return {

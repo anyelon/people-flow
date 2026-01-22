@@ -1,6 +1,7 @@
 import { FastifyInstance } from 'fastify';
 import { getDatabase } from '../../database/mongodb-connection';
 import { MongoRBACRepository } from '../../repositories/mongo-rbac-repository';
+import { MongoUserRepository } from '../../repositories/mongo-user-repository';
 import { RBACService } from '../../../application/services/rbac-service';
 import {
   RBACRole,
@@ -8,7 +9,10 @@ import {
   Operation,
 } from '../../../domain/entities/rbac-role.entity';
 import { authMiddleware } from '../middlewares/auth-middleware';
-import { rbacMiddleware } from '../middlewares/rbac-middleware';
+import {
+  rbacMiddleware,
+  setRBACDependencies,
+} from '../middlewares/rbac-middleware';
 import { NotFoundError, ConflictError } from '../middlewares/error-handler';
 
 interface RoleNameParams {
@@ -145,6 +149,14 @@ export async function registerRBACRoutes(
   const rbacRepository = new MongoRBACRepository(db);
   const rbacService = new RBACService(rbacRepository);
 
+  // Initialize RBAC dependencies for middleware (needed for rbacMiddleware to work)
+  const userRepository = new MongoUserRepository(db);
+
+  setRBACDependencies({
+    getUserRepository: () => userRepository,
+    getRBACRepository: () => rbacRepository,
+  });
+
   /**
    * GET /api/rbac/roles
    *
@@ -181,7 +193,7 @@ export async function registerRBACRoutes(
       },
     },
     async (request, reply) => {
-      const result = await rbacRepository.findAll();
+      const result = await rbacService.listRoles();
 
       if (!result.success) {
         return reply.code(500).send({
@@ -248,9 +260,9 @@ export async function registerRBACRoutes(
       },
     },
     async (request, reply) => {
-      const roleName = request.params.roleName.toLowerCase();
+      const roleName = request.params.roleName;
 
-      const result = await rbacRepository.findByRoleName(roleName);
+      const result = await rbacService.getRole(roleName);
 
       if (!result.success) {
         return reply.code(500).send({
@@ -296,9 +308,9 @@ export async function registerRBACRoutes(
               type: 'string',
               minLength: 3,
               maxLength: 50,
-              pattern: '^[a-z0-9_]+$',
+              pattern: '^[a-zA-Z0-9_]+$',
               description:
-                'Unique role identifier (lowercase alphanumeric with underscores)',
+                'Unique role identifier (alphanumeric with underscores, will be normalized to lowercase)',
             },
             displayName: {
               type: 'string',
@@ -343,42 +355,43 @@ export async function registerRBACRoutes(
       },
     },
     async (request, reply) => {
-      // Check if role already exists
-      const existsResult = await rbacRepository.exists(request.body.roleName);
-      if (existsResult.success && existsResult.data) {
-        throw new ConflictError(
-          `Role '${request.body.roleName}' already exists`,
-        );
-      }
-
-      // Create RBACRole entity
-      const roleResult = RBACRole.create({
+      // Use RBACService.createRole() which includes validation and uniqueness check
+      const result = await rbacService.createRole({
         roleName: request.body.roleName,
         displayName: request.body.displayName,
-        description: request.body.description,
+        description: request.body.description || '',
         permissions: request.body.permissions,
       });
 
-      if (!roleResult.success) {
-        return reply.code(400).send({
-          error: {
-            message: roleResult.error.message,
-            code: 'VALIDATION_ERROR',
-            statusCode: 400,
-          },
-          timestamp: new Date().toISOString(),
-          path: request.url,
-          requestId: request.id,
-        });
-      }
+      if (!result.success) {
+        // Check for specific error types
+        if (result.error.message.includes('already exists')) {
+          throw new ConflictError(result.error.message);
+        }
 
-      // Persist to repository
-      const createResult = await rbacRepository.create(roleResult.data);
+        // Validation errors (empty permissions, entity validation, etc.)
+        if (
+          result.error.message.includes('at least one permission') ||
+          result.error.message.includes('roleName') ||
+          result.error.message.includes('displayName') ||
+          result.error.message.includes('permission')
+        ) {
+          return reply.code(400).send({
+            error: {
+              message: result.error.message,
+              code: 'VALIDATION_ERROR',
+              statusCode: 400,
+            },
+            timestamp: new Date().toISOString(),
+            path: request.url,
+            requestId: request.id,
+          });
+        }
 
-      if (!createResult.success) {
+        // Generic server error
         return reply.code(500).send({
           error: {
-            message: createResult.error.message,
+            message: result.error.message,
             code: 'INTERNAL_SERVER_ERROR',
             statusCode: 500,
           },
@@ -393,7 +406,7 @@ export async function registerRBACRoutes(
         'RBAC role created successfully',
       );
 
-      return reply.code(201).send(mapRoleToResponse(createResult.data));
+      return reply.code(201).send(mapRoleToResponse(result.data));
     },
   );
 
@@ -401,6 +414,7 @@ export async function registerRBACRoutes(
    * PATCH /api/rbac/roles/:roleName
    *
    * Update a role (admin only - requires 'rbac:write' permission)
+   * Prevents removing admin RBAC permissions if only 1 admin exists
    */
   fastify.patch<{ Params: RoleNameParams; Body: UpdateRoleBody }>(
     '/api/rbac/roles/:roleName',
@@ -410,7 +424,7 @@ export async function registerRBACRoutes(
         tags: ['rbac'],
         summary: 'Update a role',
         description:
-          'Updates an existing RBAC role. Requires admin role with rbac:write permission.',
+          'Updates an existing RBAC role. Prevents removing admin RBAC permissions if only 1 admin exists. Requires admin role with rbac:write permission.',
         security: [{ bearerAuth: [] }],
         params: {
           type: 'object',
@@ -454,7 +468,7 @@ export async function registerRBACRoutes(
             ...errorResponseSchema,
           },
           403: {
-            description: 'Forbidden',
+            description: 'Forbidden - Cannot remove last admin permissions',
             ...errorResponseSchema,
           },
           404: {
@@ -465,96 +479,56 @@ export async function registerRBACRoutes(
       },
     },
     async (request, reply) => {
-      const roleName = request.params.roleName.toLowerCase();
+      const roleName = request.params.roleName;
       const updates = request.body;
 
-      // Find existing role
-      const existingResult = await rbacRepository.findByRoleName(roleName);
+      // Use RBACService.updateRole() which includes admin protection logic
+      const result = await rbacService.updateRole(roleName, updates);
 
-      if (!existingResult.success) {
+      if (!result.success) {
+        // Check for specific error types
+        if (result.error.message.includes('not found')) {
+          throw new NotFoundError(`Role '${roleName}' not found`);
+        }
+
+        // Admin protection error (preventing last admin lockout)
+        if (
+          result.error.message.includes('Cannot remove admin RBAC permissions')
+        ) {
+          return reply.code(403).send({
+            error: {
+              message: result.error.message,
+              code: 'FORBIDDEN',
+              statusCode: 403,
+            },
+            timestamp: new Date().toISOString(),
+            path: request.url,
+            requestId: request.id,
+          });
+        }
+
+        // Validation errors
+        if (
+          result.error.message.includes('displayName') ||
+          result.error.message.includes('description') ||
+          result.error.message.includes('permission')
+        ) {
+          return reply.code(400).send({
+            error: {
+              message: result.error.message,
+              code: 'VALIDATION_ERROR',
+              statusCode: 400,
+            },
+            timestamp: new Date().toISOString(),
+            path: request.url,
+            requestId: request.id,
+          });
+        }
+
+        // Generic server error
         return reply.code(500).send({
           error: {
-            message: existingResult.error.message,
-            code: 'INTERNAL_SERVER_ERROR',
-            statusCode: 500,
-          },
-          timestamp: new Date().toISOString(),
-          path: request.url,
-          requestId: request.id,
-        });
-      }
-
-      if (!existingResult.data) {
-        throw new NotFoundError(`Role '${roleName}' not found`);
-      }
-
-      let updatedRole = existingResult.data;
-
-      // Apply updates
-      if (updates.displayName !== undefined) {
-        const displayNameResult = updatedRole.updateDisplayName(
-          updates.displayName,
-        );
-        if (!displayNameResult.success) {
-          return reply.code(400).send({
-            error: {
-              message: displayNameResult.error.message,
-              code: 'VALIDATION_ERROR',
-              statusCode: 400,
-            },
-            timestamp: new Date().toISOString(),
-            path: request.url,
-            requestId: request.id,
-          });
-        }
-        updatedRole = displayNameResult.data;
-      }
-
-      if (updates.description !== undefined) {
-        const descriptionResult = updatedRole.updateDescription(
-          updates.description,
-        );
-        if (!descriptionResult.success) {
-          return reply.code(400).send({
-            error: {
-              message: descriptionResult.error.message,
-              code: 'VALIDATION_ERROR',
-              statusCode: 400,
-            },
-            timestamp: new Date().toISOString(),
-            path: request.url,
-            requestId: request.id,
-          });
-        }
-        updatedRole = descriptionResult.data;
-      }
-
-      if (updates.permissions !== undefined) {
-        const permissionsResult = updatedRole.updatePermissions(
-          updates.permissions,
-        );
-        if (!permissionsResult.success) {
-          return reply.code(400).send({
-            error: {
-              message: permissionsResult.error.message,
-              code: 'VALIDATION_ERROR',
-              statusCode: 400,
-            },
-            timestamp: new Date().toISOString(),
-            path: request.url,
-            requestId: request.id,
-          });
-        }
-        updatedRole = permissionsResult.data;
-      }
-
-      // Persist updates
-      const saveResult = await rbacRepository.update(updatedRole);
-
-      if (!saveResult.success) {
-        return reply.code(500).send({
-          error: {
-            message: saveResult.error.message,
+            message: result.error.message,
             code: 'INTERNAL_SERVER_ERROR',
             statusCode: 500,
           },
@@ -566,7 +540,7 @@ export async function registerRBACRoutes(
 
       request.log.info({ roleName }, 'RBAC role updated successfully');
 
-      return reply.code(200).send(mapRoleToResponse(saveResult.data));
+      return reply.code(200).send(mapRoleToResponse(result.data));
     },
   );
 

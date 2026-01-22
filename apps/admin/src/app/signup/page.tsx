@@ -50,6 +50,7 @@ export default function SignupPage() {
     }
 
     setIsLoading(true);
+    console.log('[signup-page] Form submitted:', { email: formData.email });
 
     try {
       const result = await signup({
@@ -59,18 +60,26 @@ export default function SignupPage() {
         password: formData.password,
       });
 
+      console.log('[signup-page] Signup result:', {
+        success: result.success,
+        error: result.error,
+      });
+
       if (result.success) {
         // Show warning if auto-signin failed but account was created
         if (result.error) {
           console.warn('Signup warning:', result.error);
         }
-        router.push('/');
+        console.log('[signup-page] Redirecting to /profile');
+        router.push('/profile');
         router.refresh();
       } else {
+        console.error('[signup-page] Signup failed:', result.error);
         setError(result.error || 'Signup failed');
         setIsLoading(false);
       }
     } catch (err) {
+      console.error('[signup-page] Signup exception:', err);
       setError(
         err instanceof Error ? err.message : 'An unexpected error occurred',
       );
@@ -85,15 +94,21 @@ export default function SignupPage() {
 
       <Card className="w-full max-w-md">
         <CardHeader className="space-y-1">
-          <CardTitle className="text-2xl font-bold">
+          <CardTitle id="signup-title" className="text-2xl font-bold">
             Create an account
           </CardTitle>
-          <CardDescription>
+          <CardDescription id="signup-description">
             Enter your information to get started
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <form onSubmit={handleSubmit} className="space-y-4">
+          <form
+            onSubmit={handleSubmit}
+            className="space-y-4"
+            aria-labelledby="signup-title"
+            aria-describedby="signup-description"
+            aria-busy={isLoading}
+          >
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
                 <Label htmlFor="firstName">First Name</Label>
@@ -105,6 +120,8 @@ export default function SignupPage() {
                   onChange={handleChange}
                   required
                   disabled={isLoading}
+                  aria-invalid={!!error}
+                  aria-describedby={error ? 'signup-error' : undefined}
                 />
               </div>
               <div className="space-y-2">
@@ -117,6 +134,8 @@ export default function SignupPage() {
                   onChange={handleChange}
                   required
                   disabled={isLoading}
+                  aria-invalid={!!error}
+                  aria-describedby={error ? 'signup-error' : undefined}
                 />
               </div>
             </div>
@@ -132,6 +151,8 @@ export default function SignupPage() {
                 onChange={handleChange}
                 required
                 disabled={isLoading}
+                aria-invalid={!!error}
+                aria-describedby={error ? 'signup-error' : undefined}
               />
             </div>
 
@@ -146,6 +167,8 @@ export default function SignupPage() {
                 onChange={handleChange}
                 required
                 disabled={isLoading}
+                aria-invalid={!!error}
+                aria-describedby={error ? 'signup-error' : undefined}
               />
             </div>
 
@@ -160,22 +183,34 @@ export default function SignupPage() {
                 onChange={handleChange}
                 required
                 disabled={isLoading}
+                aria-invalid={!!error}
+                aria-describedby={error ? 'signup-error' : undefined}
               />
             </div>
 
             {error && (
-              <div className="text-sm text-destructive bg-destructive/10 p-3 rounded-md">
+              <div
+                id="signup-error"
+                role="alert"
+                aria-live="polite"
+                className="text-sm text-destructive bg-destructive/10 p-3 rounded-md"
+              >
                 {error}
               </div>
             )}
 
-            <Button type="submit" className="w-full" disabled={isLoading}>
+            <Button
+              type="submit"
+              className="w-full"
+              disabled={isLoading}
+              aria-busy={isLoading}
+            >
               {isLoading ? 'Creating account...' : 'Create account'}
             </Button>
 
             <div className="text-center text-sm text-muted-foreground">
               Already have an account?{' '}
-              <Link href="/login" className="text-primary hover:underline">
+              <Link href="/login" className="text-primary underline">
                 Sign in
               </Link>
             </div>

@@ -214,9 +214,10 @@ describe('MongoUserRepository', () => {
         expect(result.data.lastName).toBe('Doe');
       }
 
-      expect(mockCollection.findOne).toHaveBeenCalledWith({
-        firebaseUID: 'firebase-uid-123',
-      });
+      expect(mockCollection.findOne).toHaveBeenCalledWith(
+        { firebaseUID: 'firebase-uid-123' },
+        { projection: { _id: 0 } },
+      );
     });
 
     it('should return null if user not found', async () => {
@@ -408,7 +409,10 @@ describe('MongoUserRepository', () => {
         expect(result.data.totalPages).toBe(1);
       }
 
-      expect(mockCollection.find).toHaveBeenCalledWith({});
+      expect(mockCollection.find).toHaveBeenCalledWith(
+        {},
+        { projection: { _id: 0 } },
+      );
       expect(mockCursor.skip).toHaveBeenCalledWith(0);
       expect(mockCursor.limit).toHaveBeenCalledWith(10);
     });
@@ -425,7 +429,10 @@ describe('MongoUserRepository', () => {
 
       await repository.findAll({ role: 'admin' }, { page: 1, limit: 10 });
 
-      expect(mockCollection.find).toHaveBeenCalledWith({ role: 'admin' });
+      expect(mockCollection.find).toHaveBeenCalledWith(
+        { role: 'admin' },
+        { projection: { _id: 0 } },
+      );
     });
 
     it('should filter users by status', async () => {
@@ -440,7 +447,10 @@ describe('MongoUserRepository', () => {
 
       await repository.findAll({ status: 'suspended' }, { page: 1, limit: 10 });
 
-      expect(mockCollection.find).toHaveBeenCalledWith({ status: 'suspended' });
+      expect(mockCollection.find).toHaveBeenCalledWith(
+        { status: 'suspended' },
+        { projection: { _id: 0 } },
+      );
     });
 
     it('should filter users by search term', async () => {
@@ -455,13 +465,16 @@ describe('MongoUserRepository', () => {
 
       await repository.findAll({ search: 'john' }, { page: 1, limit: 10 });
 
-      expect(mockCollection.find).toHaveBeenCalledWith({
-        $or: [
-          { firstName: { $regex: 'john', $options: 'i' } },
-          { lastName: { $regex: 'john', $options: 'i' } },
-          { email: { $regex: 'john', $options: 'i' } },
-        ],
-      });
+      expect(mockCollection.find).toHaveBeenCalledWith(
+        {
+          $or: [
+            { firstName: { $regex: 'john', $options: 'i' } },
+            { lastName: { $regex: 'john', $options: 'i' } },
+            { email: { $regex: 'john', $options: 'i' } },
+          ],
+        },
+        { projection: { _id: 0 } },
+      );
     });
 
     it('should handle pagination correctly', async () => {

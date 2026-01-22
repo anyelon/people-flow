@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import {
   Card,
   CardContent,
@@ -11,42 +11,26 @@ import {
   Input,
   Button,
 } from '@my-workspace/ui';
-import { getProfile, updateProfile } from '@/lib/api-client';
+import { updateProfileAction } from '@/lib/server/profile-actions';
 import type { UserProfile } from '@/lib/api-client';
+
+interface PersonalSectionProps {
+  initialUser: UserProfile;
+}
 
 /**
  * Personal information section of user profile
  * Displays and allows editing of basic user details
+ *
+ * Uses Server Actions for updates and receives initial data from Server Component parent.
  */
-export function PersonalSection() {
-  const [user, setUser] = useState<UserProfile | null>(null);
-  const [firstName, setFirstName] = useState('');
-  const [lastName, setLastName] = useState('');
-  const [loading, setLoading] = useState(true);
+export function PersonalSection({ initialUser }: PersonalSectionProps) {
+  const [user, setUser] = useState<UserProfile>(initialUser);
+  const [firstName, setFirstName] = useState(initialUser.firstName);
+  const [lastName, setLastName] = useState(initialUser.lastName);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
-
-  // Fetch user profile on mount
-  useEffect(() => {
-    loadProfile();
-  }, []);
-
-  const loadProfile = async () => {
-    setLoading(true);
-    setError(null);
-    const result = await getProfile();
-
-    if (result.success && result.user) {
-      setUser(result.user);
-      setFirstName(result.user.firstName);
-      setLastName(result.user.lastName);
-    } else {
-      setError(result.error || 'Failed to load profile');
-    }
-
-    setLoading(false);
-  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -56,10 +40,10 @@ export function PersonalSection() {
 
     // Only send fields that have changed
     const updates: { firstName?: string; lastName?: string } = {};
-    if (firstName !== user?.firstName) {
+    if (firstName !== user.firstName) {
       updates.firstName = firstName;
     }
-    if (lastName !== user?.lastName) {
+    if (lastName !== user.lastName) {
       updates.lastName = lastName;
     }
 
@@ -70,7 +54,7 @@ export function PersonalSection() {
       return;
     }
 
-    const result = await updateProfile(updates);
+    const result = await updateProfileAction(updates);
 
     if (result.success && result.user) {
       setUser(result.user);
@@ -85,44 +69,11 @@ export function PersonalSection() {
   };
 
   const handleCancel = () => {
-    if (user) {
-      setFirstName(user.firstName);
-      setLastName(user.lastName);
-    }
+    setFirstName(user.firstName);
+    setLastName(user.lastName);
     setError(null);
     setSuccessMessage(null);
   };
-
-  if (loading) {
-    return (
-      <div className="space-y-6">
-        <Card>
-          <CardHeader>
-            <CardTitle>Loading...</CardTitle>
-            <CardDescription>Fetching your profile information</CardDescription>
-          </CardHeader>
-        </Card>
-      </div>
-    );
-  }
-
-  if (error && !user) {
-    return (
-      <div className="space-y-6">
-        <Card>
-          <CardHeader>
-            <CardTitle>Error</CardTitle>
-            <CardDescription className="text-destructive">
-              {error}
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <Button onClick={loadProfile}>Retry</Button>
-          </CardContent>
-        </Card>
-      </div>
-    );
-  }
 
   return (
     <form onSubmit={handleSubmit}>
@@ -168,7 +119,7 @@ export function PersonalSection() {
               <Input
                 id="email"
                 type="email"
-                value={user?.email || ''}
+                value={user.email}
                 placeholder="Email address"
                 disabled
                 className="bg-muted"
@@ -182,7 +133,7 @@ export function PersonalSection() {
               <Label htmlFor="role">Role</Label>
               <Input
                 id="role"
-                value={user?.role || ''}
+                value={user.role}
                 disabled
                 className="bg-muted"
               />
@@ -195,7 +146,7 @@ export function PersonalSection() {
               <Label htmlFor="status">Account Status</Label>
               <Input
                 id="status"
-                value={user?.status || ''}
+                value={user.status}
                 disabled
                 className="bg-muted"
               />

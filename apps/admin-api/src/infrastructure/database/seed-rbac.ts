@@ -37,7 +37,7 @@ const DEFAULT_ROLES: RBACRoleDocument[] = [
     permissions: [
       { entity: 'users', operations: ['read', 'write', 'list', 'delete'] },
       { entity: 'profiles', operations: ['read', 'write', 'list', 'delete'] },
-      { entity: 'rbac_roles', operations: ['read', 'write', 'list', 'delete'] },
+      { entity: 'rbac', operations: ['read', 'write', 'list', 'delete'] },
       { entity: 'jobs', operations: ['read', 'write', 'list', 'delete'] },
       { entity: 'people', operations: ['read', 'write', 'list', 'delete'] },
     ],

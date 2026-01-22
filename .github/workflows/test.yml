@@ -249,6 +249,25 @@ jobs:
 
       - name: Run E2E tests
         env:
+          # Firebase and MongoDB emulator config (must be explicit for Playwright)
+          FIREBASE_AUTH_EMULATOR_HOST: localhost:9099
+          FIREBASE_PROJECT_ID: test-project
+          FIREBASE_CLIENT_EMAIL: test@test-project.iam.gserviceaccount.com
+          FIREBASE_PRIVATE_KEY: fake-key-for-emulator
+          FIREBASE_API_KEY: fake-api-key-for-testing
+          MONGODB_URI: mongodb://localhost:27017/test_db
+          MONGODB_DATABASE: test_db
+          # Next.js public environment variables
+          NEXT_PUBLIC_FIREBASE_API_KEY: fake-api-key-for-testing
+          NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN: test-project.firebaseapp.com
+          NEXT_PUBLIC_FIREBASE_PROJECT_ID: test-project
+          NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET: test-project.appspot.com
+          NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID: '123456789'
+          NEXT_PUBLIC_FIREBASE_APP_ID: '1:123456789:web:abcdef'
+          NEXT_PUBLIC_WEB_URL: http://localhost:3000
+          NEXT_PUBLIC_ADMIN_URL: http://localhost:3001
+          NEXT_PUBLIC_API_URL: http://localhost:3002
+          NEXT_PUBLIC_ADMIN_API_URL: http://localhost:3002
           # Enable Playwright debug output
           DEBUG: pw:webserver
           # Force output flushing
@@ -260,7 +279,7 @@ jobs:
           echo "=========================================="
           echo "Environment:"
           echo "  - FIREBASE_AUTH_EMULATOR_HOST: localhost:9099"
-          echo "  - MONGODB_URI: mongodb://localhost:27017"
+          echo "  - MONGODB_URI: mongodb://localhost:27017/test_db"
           echo "  - CI: true"
           echo "  - DEBUG: pw:webserver"
           echo ""

@@ -24,8 +24,18 @@ export class AuthService {
     private readonly firebaseAuth: Auth,
     private readonly userRepository: UserRepository,
   ) {
-    this.firebaseApiKey = process.env.FIREBASE_API_KEY || '';
+    // For emulator, use a placeholder key since emulator doesn't validate it
+    // For production, FIREBASE_API_KEY must be set
     this.firebaseAuthEmulatorHost = process.env.FIREBASE_AUTH_EMULATOR_HOST;
+    this.firebaseApiKey = this.firebaseAuthEmulatorHost
+      ? process.env.FIREBASE_API_KEY || 'emulator-key'
+      : process.env.FIREBASE_API_KEY || '';
+
+    if (!this.firebaseApiKey && !this.firebaseAuthEmulatorHost) {
+      console.warn(
+        '[AuthService] FIREBASE_API_KEY is not set for production environment',
+      );
+    }
   }
 
   /**
@@ -41,9 +51,15 @@ export class AuthService {
   async signUp(
     request: SignUpRequest,
   ): Promise<Result<UserProfileResponse, Error>> {
+    console.log('[AuthService] Sign-up started for email:', request.email);
+
     // Validate email using domain value object
     const emailResult = Email.create(request.email);
     if (!emailResult.success) {
+      console.error(
+        '[AuthService] Email validation failed:',
+        emailResult.error.message,
+      );
       return {
         success: false,
         error: emailResult.error,
@@ -52,6 +68,7 @@ export class AuthService {
 
     // Validate first name (basic validation, detailed in domain layer)
     if (!request.firstName || request.firstName.trim() === '') {
+      console.error('[AuthService] firstName validation failed');
       return {
         success: false,
         error: new Error('firstName is required and cannot be empty'),
@@ -60,6 +77,7 @@ export class AuthService {
 
     // Validate last name (basic validation, detailed in domain layer)
     if (!request.lastName || request.lastName.trim() === '') {
+      console.error('[AuthService] lastName validation failed');
       return {
         success: false,
         error: new Error('lastName is required and cannot be empty'),
@@ -72,59 +90,107 @@ export class AuthService {
       // Use Admin SDK for production (more secure, doesn't require API key exposure)
       let firebaseUID: string;
 
-      if (this.firebaseAuthEmulatorHost) {
-        const createResult = await this.createUserWithRestApi(
-          request.email,
-          request.password,
+      try {
+        if (this.firebaseAuthEmulatorHost) {
+          console.log(
+            '[AuthService] Creating user with Firebase REST API (emulator)',
+          );
+          const createResult = await this.createUserWithRestApi(
+            request.email,
+            request.password,
+          );
+          if (!createResult.success) {
+            console.error(
+              '[AuthService] Firebase REST API sign-up failed:',
+              createResult.error.message,
+            );
+            return {
+              success: false,
+              error: createResult.error,
+            };
+          }
+          firebaseUID = createResult.data.uid;
+          console.log('[AuthService] Firebase user created:', { firebaseUID });
+        } else {
+          console.log(
+            '[AuthService] Creating user with Firebase Admin SDK (production)',
+          );
+          const firebaseUser = await this.firebaseAuth.createUser({
+            email: request.email,
+            password: request.password,
+            emailVerified: false,
+          });
+          firebaseUID = firebaseUser.uid;
+          console.log('[AuthService] Firebase user created:', { firebaseUID });
+        }
+      } catch (firebaseError) {
+        console.error(
+          '[AuthService] Firebase user creation error:',
+          firebaseError instanceof Error
+            ? firebaseError.message
+            : String(firebaseError),
         );
+        throw firebaseError;
+      }
+
+      // Step 2: Create User entity
+      try {
+        console.log('[AuthService] Creating User entity');
+        const userResult = User.create({
+          firebaseUID: firebaseUID,
+          email: emailResult.data,
+          firstName: request.firstName.trim(),
+          lastName: request.lastName.trim(),
+          role: 'user', // Default role for new users
+        });
+
+        if (!userResult.success) {
+          console.error(
+            '[AuthService] User entity creation failed:',
+            userResult.error.message,
+          );
+          return {
+            success: false,
+            error: userResult.error,
+          };
+        }
+        console.log('[AuthService] User entity created successfully');
+
+        // Step 3: Persist to MongoDB
+        console.log('[AuthService] Persisting user to MongoDB');
+        const createResult = await this.userRepository.create(userResult.data);
+
         if (!createResult.success) {
+          console.error(
+            '[AuthService] MongoDB persistence failed:',
+            createResult.error.message,
+          );
           return {
             success: false,
             error: createResult.error,
           };
         }
-        firebaseUID = createResult.data.uid;
-      } else {
-        const firebaseUser = await this.firebaseAuth.createUser({
-          email: request.email,
-          password: request.password,
-          emailVerified: false,
-        });
-        firebaseUID = firebaseUser.uid;
-      }
+        console.log('[AuthService] User persisted to MongoDB successfully');
 
-      // Step 2: Create User entity
-      const userResult = User.create({
-        firebaseUID: firebaseUID,
-        email: emailResult.data,
-        firstName: request.firstName.trim(),
-        lastName: request.lastName.trim(),
-        role: 'user', // Default role for new users
-      });
-
-      if (!userResult.success) {
+        // Step 4: Return user profile response
+        const response = this.mapUserToResponse(createResult.data);
+        console.log('[AuthService] Sign-up completed successfully');
         return {
-          success: false,
-          error: userResult.error,
+          success: true,
+          data: response,
         };
+      } catch (entityError) {
+        console.error(
+          '[AuthService] User entity or persistence error:',
+          entityError instanceof Error
+            ? entityError.message
+            : String(entityError),
+        );
+        throw entityError;
       }
-
-      // Step 3: Persist to MongoDB
-      const createResult = await this.userRepository.create(userResult.data);
-
-      if (!createResult.success) {
-        return {
-          success: false,
-          error: createResult.error,
-        };
-      }
-
-      // Step 4: Return user profile response
-      return {
-        success: true,
-        data: this.mapUserToResponse(createResult.data),
-      };
     } catch (error) {
+      const errorMsg = error instanceof Error ? error.message : String(error);
+      console.error('[AuthService] Sign-up error (catch block):', errorMsg);
       return {
         success: false,
         error: error instanceof Error ? error : new Error(String(error)),
@@ -208,6 +274,8 @@ export class AuthService {
         console.warn('[AuthService] Sign-in failed', {
           email: request.email,
           reason: 'User profile not found',
+          firebaseUID: idToken.data.uid,
+          error: userResult.error?.message,
           timestamp: new Date().toISOString(),
         });
         return {
@@ -237,7 +305,7 @@ export class AuthService {
       // Log successful sign-in
       console.log('[AuthService] Sign-in successful', {
         email: request.email,
-        userId: userResult.data.firebaseUID,
+        uid: idToken.data.uid,
         timestamp: new Date().toISOString(),
       });
 
@@ -400,6 +468,10 @@ export class AuthService {
         : 'https://identitytoolkit.googleapis.com/v1';
 
       const url = `${baseUrl}/accounts:signUp?key=${this.firebaseApiKey}`;
+      console.log('[AuthService] Firebase REST API URL:', {
+        baseUrl,
+        url: url.replace(this.firebaseApiKey, 'API_KEY_REDACTED'),
+      });
 
       const response = await fetch(url, {
         method: 'POST',
@@ -413,22 +485,38 @@ export class AuthService {
         }),
       });
 
+      console.log(
+        '[AuthService] Firebase REST API response status:',
+        response.status,
+      );
+
       // Firebase REST API response type
       interface FirebaseSignUpResponse {
         idToken?: string;
         localId?: string;
         error?: {
           message?: string;
+          code?: string;
         };
       }
 
       const data = (await response.json()) as FirebaseSignUpResponse;
+      console.log('[AuthService] Firebase REST API response data:', {
+        ...data,
+        idToken: data.idToken ? 'present' : 'missing',
+      });
 
       if (!response.ok) {
         const errorMessage = data.error?.message || 'Failed to create account';
+        console.error('[AuthService] Firebase error response:', {
+          status: response.status,
+          error: data.error,
+          message: errorMessage,
+        });
 
         // Map Firebase error codes to user-friendly messages
         if (errorMessage.includes('EMAIL_EXISTS')) {
+          console.log('[AuthService] Email already exists');
           return {
             success: false,
             error: new Error('An account with this email already exists'),
@@ -436,6 +524,7 @@ export class AuthService {
         }
 
         if (errorMessage.includes('WEAK_PASSWORD')) {
+          console.log('[AuthService] Weak password');
           return {
             success: false,
             error: new Error(
@@ -445,26 +534,32 @@ export class AuthService {
         }
 
         if (errorMessage.includes('INVALID_EMAIL')) {
+          console.log('[AuthService] Invalid email');
           return {
             success: false,
             error: new Error('Invalid email address'),
           };
         }
 
+        console.error('[AuthService] Unknown Firebase error:', errorMessage);
         return {
           success: false,
-          error: new Error('Failed to create account. Please try again.'),
+          error: new Error(`Firebase error: ${errorMessage}`),
         };
       }
 
       // Validate required fields are present
       if (!data.localId) {
+        console.error('[AuthService] Firebase response missing localId');
         return {
           success: false,
-          error: new Error('Invalid sign-up response'),
+          error: new Error('Invalid sign-up response: missing user ID'),
         };
       }
 
+      console.log('[AuthService] Firebase user created successfully:', {
+        uid: data.localId,
+      });
       return {
         success: true,
         data: {
@@ -472,6 +567,10 @@ export class AuthService {
         },
       };
     } catch (error) {
+      console.error(
+        '[AuthService] Firebase REST API error:',
+        error instanceof Error ? error.message : String(error),
+      );
       return {
         success: false,
         error: error instanceof Error ? error : new Error(String(error)),

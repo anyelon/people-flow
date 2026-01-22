@@ -8,6 +8,12 @@ const baseURL = process.env['BASE_URL'] || 'http://localhost:3001';
 // Detect CI environment
 const isCI = !!process.env.CI;
 
+// Set APP_ENV for config library (required by global setup)
+// Use 'ci' in CI environments, 'local' for local development
+if (!process.env.APP_ENV) {
+  process.env.APP_ENV = isCI ? 'ci' : 'local';
+}
+
 /**
  * Playwright E2E Test Configuration for Admin App
  *
@@ -19,6 +25,9 @@ const isCI = !!process.env.CI;
  */
 export default defineConfig({
   ...nxE2EPreset(__filename, { testDir: './src' }),
+
+  /* Global setup - seeds test users in Firebase emulator before tests */
+  globalSetup: './src/global-setup.ts',
 
   /* Global timeout for the entire test suite (CI needs more time) */
   globalTimeout: isCI ? 15 * 60 * 1000 : undefined, // 15 min in CI
@@ -69,7 +78,7 @@ export default defineConfig({
       url: 'http://localhost:3000',
       reuseExistingServer: !isCI, // Start fresh in CI
       cwd: workspaceRoot,
-      timeout: 180000, // 3 min timeout for server startup
+      timeout: isCI ? 600000 : 180000, // 10 min in CI, 3 min locally
       stdout: isCI ? 'pipe' : 'ignore',
       stderr: isCI ? 'pipe' : 'ignore',
     },
@@ -78,16 +87,22 @@ export default defineConfig({
       url: 'http://localhost:3001',
       reuseExistingServer: !isCI, // Start fresh in CI
       cwd: workspaceRoot,
-      timeout: 180000,
+      timeout: isCI ? 600000 : 180000,
       stdout: isCI ? 'pipe' : 'ignore',
       stderr: isCI ? 'pipe' : 'ignore',
     },
     {
-      command: 'npx nx run @my-workspace/admin-api:serve',
+      // In CI, build and run admin-api directly to avoid Nx serve complexity
+      // Locally, use the Nx serve target for easier development
+      // Note: Environment configuration is now centralized in @my-workspace/config
+      // No need to pass environment variables - config library auto-detects CI environment
+      command: isCI
+        ? `npx nx build @my-workspace/admin-api --configuration=production && node apps/admin-api/dist/main.js`
+        : 'npx nx run @my-workspace/admin-api:serve',
       url: 'http://localhost:3002/health',
-      reuseExistingServer: !isCI, // Start fresh in CI
+      reuseExistingServer: !isCI,
       cwd: workspaceRoot,
-      timeout: 180000,
+      timeout: isCI ? 600000 : 180000,
       stdout: isCI ? 'pipe' : 'ignore',
       stderr: isCI ? 'pipe' : 'ignore',
     },
