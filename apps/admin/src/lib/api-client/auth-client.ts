@@ -6,6 +6,7 @@
  */
 
 import { post, get, ApiError } from './base-client';
+import type { Gender, Address } from '@my-workspace/validation';
 
 /**
  * User profile returned from API
@@ -20,6 +21,12 @@ export interface UserProfile {
   status: string;
   createdAt?: string;
   updatedAt?: string;
+  // Extended profile fields
+  gender?: Gender;
+  genderDescription?: string;
+  dateOfBirth?: string;
+  phoneNumber?: string;
+  address?: Address;
 }
 
 /**

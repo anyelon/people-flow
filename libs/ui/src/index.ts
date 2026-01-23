@@ -1,9 +1,25 @@
 // UI Components
-export { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from './components/ui/accordion';
+export {
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+} from './components/ui/accordion';
 export { Avatar, AvatarFallback, AvatarImage } from './components/ui/avatar';
 export { Badge, badgeVariants } from './components/ui/badge';
-export { Button, buttonVariants, type ButtonProps } from './components/ui/button';
-export { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from './components/ui/card';
+export {
+  Button,
+  buttonVariants,
+  type ButtonProps,
+} from './components/ui/button';
+export {
+  Card,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from './components/ui/card';
 export { Input, type InputProps } from './components/ui/input';
 export { Label } from './components/ui/label';
 export {
@@ -17,6 +33,18 @@ export {
   NavigationMenuViewport,
   navigationMenuTriggerStyle,
 } from './components/ui/navigation-menu';
+export {
+  Select,
+  SelectGroup,
+  SelectValue,
+  SelectTrigger,
+  SelectContent,
+  SelectLabel,
+  SelectItem,
+  SelectSeparator,
+  SelectScrollUpButton,
+  SelectScrollDownButton,
+} from './components/ui/select';
 export { Separator } from './components/ui/separator';
 export {
   Sheet,
@@ -34,7 +62,10 @@ export { Textarea, type TextareaProps } from './components/ui/textarea';
 export { Tabs, TabsContent, TabsList, TabsTrigger } from './components/ui/tabs';
 
 // Branding
-export { PeopleFlowLogo, type PeopleFlowLogoProps } from './components/peopleflow-logo';
+export {
+  PeopleFlowLogo,
+  type PeopleFlowLogoProps,
+} from './components/peopleflow-logo';
 
 // Utilities
 export { cn } from './utils';
