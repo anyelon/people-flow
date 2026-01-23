@@ -13,3 +13,10 @@
 export * from './lib/schemas/auth.schemas';
 export * from './lib/schemas/user.schemas';
 export * from './lib/schemas/rbac.schemas';
+
+// Profile field schemas
+export * from './lib/schemas/gender.schemas';
+export * from './lib/schemas/dob.schemas';
+export * from './lib/schemas/phone.schemas';
+export * from './lib/schemas/address.schemas';
+export * from './lib/schemas/profile.schemas';

@@ -1,10 +1,10 @@
 import { describe, it, expect } from '@jest/globals';
-import { updateProfileSchema } from './profile.schemas';
+import { updateProfileFieldsSchema } from './profile.schemas';
 
-describe('updateProfileSchema', () => {
+describe('updateProfileFieldsSchema', () => {
   describe('valid profile updates', () => {
     it('should accept profile update with all fields', () => {
-      const result = updateProfileSchema.safeParse({
+      const result = updateProfileFieldsSchema.safeParse({
         gender: 'male',
         dateOfBirth: '1990-01-15',
         phoneNumber: '+14155552671',
@@ -27,7 +27,7 @@ describe('updateProfileSchema', () => {
     });
 
     it('should accept profile update with only gender', () => {
-      const result = updateProfileSchema.safeParse({
+      const result = updateProfileFieldsSchema.safeParse({
         gender: 'female',
       });
 
@@ -35,7 +35,7 @@ describe('updateProfileSchema', () => {
     });
 
     it('should accept profile update with only DOB', () => {
-      const result = updateProfileSchema.safeParse({
+      const result = updateProfileFieldsSchema.safeParse({
         dateOfBirth: '1995-06-20',
       });
 
@@ -43,7 +43,7 @@ describe('updateProfileSchema', () => {
     });
 
     it('should accept profile update with only phone', () => {
-      const result = updateProfileSchema.safeParse({
+      const result = updateProfileFieldsSchema.safeParse({
         phoneNumber: '+442071838750',
       });
 
@@ -51,7 +51,7 @@ describe('updateProfileSchema', () => {
     });
 
     it('should accept profile update with only address', () => {
-      const result = updateProfileSchema.safeParse({
+      const result = updateProfileFieldsSchema.safeParse({
         address: {
           country: 'GB',
           street: '10 Downing Street',
@@ -64,7 +64,7 @@ describe('updateProfileSchema', () => {
     });
 
     it('should accept profile update with prefer-to-describe gender and description', () => {
-      const result = updateProfileSchema.safeParse({
+      const result = updateProfileFieldsSchema.safeParse({
         gender: 'prefer-to-describe',
         genderDescription: 'Non-binary',
       });
@@ -76,7 +76,7 @@ describe('updateProfileSchema', () => {
     });
 
     it('should accept empty profile update (no fields)', () => {
-      const result = updateProfileSchema.safeParse({});
+      const result = updateProfileFieldsSchema.safeParse({});
 
       expect(result.success).toBe(true);
     });
@@ -84,7 +84,7 @@ describe('updateProfileSchema', () => {
 
   describe('invalid profile updates', () => {
     it('should reject invalid gender value', () => {
-      const result = updateProfileSchema.safeParse({
+      const result = updateProfileFieldsSchema.safeParse({
         gender: 'invalid',
       });
 
@@ -92,7 +92,7 @@ describe('updateProfileSchema', () => {
     });
 
     it('should reject invalid DOB (future date)', () => {
-      const result = updateProfileSchema.safeParse({
+      const result = updateProfileFieldsSchema.safeParse({
         dateOfBirth: '2030-01-01',
       });
 
@@ -103,7 +103,7 @@ describe('updateProfileSchema', () => {
     });
 
     it('should reject invalid phone number format', () => {
-      const result = updateProfileSchema.safeParse({
+      const result = updateProfileFieldsSchema.safeParse({
         phoneNumber: '1234567890',
       });
 
@@ -111,7 +111,7 @@ describe('updateProfileSchema', () => {
     });
 
     it('should reject invalid address (missing required fields)', () => {
-      const result = updateProfileSchema.safeParse({
+      const result = updateProfileFieldsSchema.safeParse({
         address: {
           country: 'US',
         },
@@ -121,7 +121,7 @@ describe('updateProfileSchema', () => {
     });
 
     it('should reject prefer-to-describe without description', () => {
-      const result = updateProfileSchema.safeParse({
+      const result = updateProfileFieldsSchema.safeParse({
         gender: 'prefer-to-describe',
       });
 
@@ -134,7 +134,7 @@ describe('updateProfileSchema', () => {
 
   describe('partial updates', () => {
     it('should accept multiple fields together', () => {
-      const result = updateProfileSchema.safeParse({
+      const result = updateProfileFieldsSchema.safeParse({
         gender: 'non-binary',
         dateOfBirth: '1988-12-25',
         phoneNumber: '+6598765432',
@@ -145,7 +145,7 @@ describe('updateProfileSchema', () => {
 
     it('should validate each field independently', () => {
       // Valid gender but invalid phone
-      const result = updateProfileSchema.safeParse({
+      const result = updateProfileFieldsSchema.safeParse({
         gender: 'male',
         phoneNumber: 'invalid',
       });
@@ -163,7 +163,7 @@ describe('updateProfileSchema', () => {
 
   describe('optional fields', () => {
     it('should allow all fields to be undefined', () => {
-      const result = updateProfileSchema.safeParse({
+      const result = updateProfileFieldsSchema.safeParse({
         gender: undefined,
         genderDescription: undefined,
         dateOfBirth: undefined,
@@ -175,7 +175,7 @@ describe('updateProfileSchema', () => {
     });
 
     it('should strip unknown fields', () => {
-      const result = updateProfileSchema.safeParse({
+      const result = updateProfileFieldsSchema.safeParse({
         gender: 'male',
         unknownField: 'should be stripped',
       });

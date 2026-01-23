@@ -5,14 +5,17 @@ import { phoneNumberSchema } from './phone.schemas';
 import { addressSchema } from './address.schemas';
 
 /**
- * Update Profile schema
- * Combines all profile field validations into a single schema
+ * Update Profile Fields schema
+ * Combines all extended profile field validations (gender, DOB, phone, address)
+ *
+ * Note: This is separate from the basic user profile fields (firstName, lastName, etc.)
+ * which are defined in user.schemas.ts. This schema handles the NEW profile fields.
  *
  * All fields are optional - allows partial updates
  * Each field is validated independently using its respective schema
  * Gender + genderDescription handled with conditional validation
  */
-export const updateProfileSchema = z
+export const updateProfileFieldsSchema = z
   .object({
     gender: genderSchema.optional(),
     genderDescription: z.string().trim().max(100).optional(),
@@ -39,11 +42,13 @@ export const updateProfileSchema = z
   );
 
 // Type exports
-export type UpdateProfileInput = z.infer<typeof updateProfileSchema>;
+export type UpdateProfileFieldsInput = z.infer<
+  typeof updateProfileFieldsSchema
+>;
 
 /**
  * Note: UpdateProfileResponse would typically be defined in the API layer
  * as it includes additional fields like user ID, timestamps, etc.
  * This export is primarily for frontend form state management
  */
-export type UpdateProfile = UpdateProfileInput;
+export type UpdateProfileFields = UpdateProfileFieldsInput;
