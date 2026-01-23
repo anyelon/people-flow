@@ -3,6 +3,7 @@ import { UserRepository } from '../../domain/repositories/user-repository.interf
 import { UserProfileResponse } from '../dtos/user-profile.dto';
 import { Email } from '../../domain/value-objects/email.vo';
 import { User } from '../../domain/entities/user.entity';
+import { type Gender, type Address } from '@my-workspace/validation';
 
 export interface CreateProfileData {
   firebaseUID: string;
@@ -170,6 +171,12 @@ export class UserService {
       displayName?: string;
       avatarURL?: string;
       metadata?: Record<string, unknown>;
+      // Extended profile fields
+      gender?: Gender;
+      genderDescription?: string;
+      dateOfBirth?: string;
+      phoneNumber?: string;
+      address?: Address;
     },
   ): Promise<Result<UserProfileResponse, Error>> {
     // Get current user
@@ -282,6 +289,12 @@ export class UserService {
       status: user.status,
       createdAt: user.createdAt.toISOString(),
       updatedAt: user.updatedAt.toISOString(),
+      // Extended profile fields
+      gender: user.gender,
+      genderDescription: user.genderDescription,
+      dateOfBirth: user.dateOfBirth,
+      phoneNumber: user.phoneNumber,
+      address: user.address,
     };
   }
 }
