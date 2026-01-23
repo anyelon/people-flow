@@ -957,6 +957,37 @@ const [isContactInfoValid, setIsContactInfoValid] = useState(true);
 - 7 E2E tests (validation feedback scenarios)
 - **Total: 47 new validation tests**
 
+**Backend API Validation & Error Display** (T030, T031):
+
+1. **Backend Validation Tests** (T030):
+   - Component tests exist in `users.component.spec.ts` (lines 1022-1264)
+   - Tests verify API returns 400 with VALIDATION_ERROR for:
+     - Invalid gender value
+     - Missing gender description when "prefer-to-describe" selected
+     - Invalid DOB format (MM/DD/YYYY instead of YYYY-MM-DD)
+     - DOB age < 13 years
+     - DOB age > 130 years
+     - Invalid phone number format (not E.164)
+     - Incomplete address (missing required fields)
+     - Invalid country code (not ISO 3166-1 alpha-2)
+   - Backend returns first validation error with clear message
+   - Error format: `{ error: { message, code: "VALIDATION_ERROR", statusCode: 400 } }`
+
+2. **Frontend Error Display** (T031):
+   - PersonalSection component displays API errors in red Card (lines 228-234)
+   - Success messages displayed in green Card (lines 236-242)
+   - Errors from updateProfileAction automatically shown to user
+   - Error clears when form is resubmitted successfully
+   - Pattern: Backend validation is last line of defense (frontend prevents most errors)
+
+**Key Learning - Validation Layers**:
+
+- **Frontend validation**: Real-time feedback on blur, prevents submission of invalid data
+- **Backend validation**: Source of truth, catches edge cases and bypass attempts
+- **Double validation**: Frontend improves UX, backend ensures data integrity
+- Frontend and backend use same shared Zod schemas from `@my-workspace/validation`
+- Users rarely see backend validation errors due to frontend prevention
+
 **2026-01-22** (critical fix) - Next.js Dev Mode Overlay Blocking E2E Tests:
 
 - **Issue**: E2E tests failing in GitHub Actions with 9 sign-out/logout test failures
