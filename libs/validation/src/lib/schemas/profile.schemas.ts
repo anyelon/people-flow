@@ -11,17 +11,18 @@ import { addressSchema } from './address.schemas';
  * Note: This is separate from the basic user profile fields (firstName, lastName, etc.)
  * which are defined in user.schemas.ts. This schema handles the NEW profile fields.
  *
- * All fields are optional - allows partial updates
+ * All fields are nullish - allows both null (MongoDB unset fields) and undefined (absent)
+ * This matches MongoDB's behavior of storing null for unset optional fields
  * Each field is validated independently using its respective schema
  * Gender + genderDescription handled with conditional validation
  */
 export const updateProfileFieldsSchema = z
   .object({
-    gender: genderSchema.optional(),
-    genderDescription: z.string().trim().max(100).optional(),
-    dateOfBirth: dateOfBirthSchema.optional(),
-    phoneNumber: phoneNumberSchema.optional(),
-    address: addressSchema.optional(),
+    gender: genderSchema.nullish(),
+    genderDescription: z.string().trim().max(100).nullish(),
+    dateOfBirth: dateOfBirthSchema.nullish(),
+    phoneNumber: phoneNumberSchema.nullish(),
+    address: addressSchema.nullish(),
   })
   .refine(
     (data) => {
@@ -29,6 +30,7 @@ export const updateProfileFieldsSchema = z
       if (data.gender === 'prefer-to-describe') {
         return (
           data.genderDescription !== undefined &&
+          data.genderDescription !== null &&
           data.genderDescription.length > 0
         );
       }

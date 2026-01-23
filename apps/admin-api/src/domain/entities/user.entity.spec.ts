@@ -856,6 +856,38 @@ describe('User Entity', () => {
     });
 
     describe('validation of profile fields', () => {
+      it('should accept null values for extended profile fields (MongoDB unset values)', () => {
+        // Arrange - simulates reading user from MongoDB where unset fields are null
+        const email = Email.create('test@example.com');
+        if (!email.success) {
+          throw new Error('Email creation failed');
+        }
+
+        // Act
+        const result = User.create({
+          firebaseUID: 'uid-499',
+          email: email.data,
+          firstName: 'Test',
+          lastName: 'User',
+          role: 'user',
+          gender: null as any,
+          genderDescription: null as any,
+          dateOfBirth: null as any,
+          phoneNumber: null as any,
+          address: null as any,
+        });
+
+        // Assert - null values should be accepted and not trigger validation
+        expect(result.success).toBe(true);
+        if (result.success) {
+          expect(result.data.gender).toBeNull();
+          expect(result.data.genderDescription).toBeNull();
+          expect(result.data.dateOfBirth).toBeNull();
+          expect(result.data.phoneNumber).toBeNull();
+          expect(result.data.address).toBeNull();
+        }
+      });
+
       it('should fail if gender is invalid', () => {
         // Arrange
         const email = Email.create('test@example.com');

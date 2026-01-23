@@ -21,8 +21,15 @@ describe('dateOfBirthSchema', () => {
     });
 
     it('should accept valid date for 130-year-old (maximum age)', () => {
-      // Today is 2026-01-22, so 1896-01-22 makes them exactly 130 years old
-      const result = dateOfBirthSchema.safeParse('1896-01-22');
+      // Calculate date for someone exactly 130 years old today
+      const today = new Date();
+      const exactlyOneHundredThirtyYearsAgo = new Date(today);
+      exactlyOneHundredThirtyYearsAgo.setFullYear(today.getFullYear() - 130);
+      const dateString = exactlyOneHundredThirtyYearsAgo
+        .toISOString()
+        .split('T')[0];
+
+      const result = dateOfBirthSchema.safeParse(dateString);
 
       expect(result.success).toBe(true);
     });
@@ -58,8 +65,15 @@ describe('dateOfBirthSchema', () => {
     });
 
     it('should reject age less than 13', () => {
-      // 2013-01-23 would make them 12 years old (birthday hasn't occurred yet)
-      const result = dateOfBirthSchema.safeParse('2013-01-23');
+      // Calculate date for someone who is 12 years old (birthday hasn't occurred yet)
+      // Subtract 13 years and add 1 day to ensure birthday is in the future
+      const today = new Date();
+      const thirteenYearsAgo = new Date(today);
+      thirteenYearsAgo.setFullYear(today.getFullYear() - 13);
+      thirteenYearsAgo.setDate(thirteenYearsAgo.getDate() + 1);
+      const dateString = thirteenYearsAgo.toISOString().split('T')[0];
+
+      const result = dateOfBirthSchema.safeParse(dateString);
 
       expect(result.success).toBe(false);
       if (!result.success) {

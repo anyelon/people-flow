@@ -174,6 +174,18 @@ describe('updateProfileFieldsSchema', () => {
       expect(result.success).toBe(true);
     });
 
+    it('should allow all fields to be null (MongoDB unset values)', () => {
+      const result = updateProfileFieldsSchema.safeParse({
+        gender: null,
+        genderDescription: null,
+        dateOfBirth: null,
+        phoneNumber: null,
+        address: null,
+      });
+
+      expect(result.success).toBe(true);
+    });
+
     it('should strip unknown fields', () => {
       const result = updateProfileFieldsSchema.safeParse({
         gender: 'male',

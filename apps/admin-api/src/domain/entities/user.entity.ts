@@ -102,8 +102,8 @@ export class User {
       };
     }
 
-    // Validate extended profile fields if provided
-    if (props.gender !== undefined) {
+    // Validate extended profile fields if provided (not null or undefined)
+    if (props.gender != null) {
       // Validate gender with genderDescription if applicable
       const genderValidation = genderWithDescriptionSchema.safeParse({
         gender: props.gender,
@@ -117,7 +117,7 @@ export class User {
       }
     }
 
-    if (props.dateOfBirth !== undefined) {
+    if (props.dateOfBirth != null) {
       const dobResult = dateOfBirthSchema.safeParse(props.dateOfBirth);
       if (!dobResult.success) {
         return {
@@ -127,7 +127,7 @@ export class User {
       }
     }
 
-    if (props.phoneNumber !== undefined) {
+    if (props.phoneNumber != null) {
       const phoneResult = phoneNumberSchema.safeParse(props.phoneNumber);
       if (!phoneResult.success) {
         return {
@@ -137,7 +137,7 @@ export class User {
       }
     }
 
-    if (props.address !== undefined) {
+    if (props.address != null) {
       const addressResult = addressSchema.safeParse(props.address);
       if (!addressResult.success) {
         return {
