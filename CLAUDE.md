@@ -811,6 +811,152 @@ const updateResult = await user.updateProfile({
 });
 ```
 
+**Phase 5 - Real-Time Validation Feedback (US3)** (T026-T029):
+
+1. **Field-Level Validation Utility** (T026, T028):
+   - Created `profile-field-validator` with dedicated validation functions
+   - `validateDateOfBirth`: Future date, age < 13, age > 130 checks
+   - `validateGenderDescription`: Required when "prefer-to-describe", max 100 chars
+   - `validatePhoneNumber`: E.164 format validation using libphonenumber-js
+   - `validateAddress`: "All or nothing" validation (complete address or none)
+   - Returns `{ isValid: boolean; error?: string }` for UI display
+
+2. **onBlur Validation Pattern** (T026, T027):
+   - Validation triggers when user leaves field (blur event)
+   - Only validates if field has content (respects optional fields)
+   - Error clears immediately when user fixes the issue
+   - Parent component receives validation state via callback
+
+3. **Error Display** (T026, T027):
+   - Red border on invalid fields (`border-destructive`)
+   - Error message below field in red text (`text-destructive`)
+   - Replaces hint text when error present
+   - Accessible with `aria-invalid` and `aria-describedby`
+
+4. **Save Button Control** (T026, T027):
+   - Parent component aggregates validation state from all child components
+   - Save button disabled when any validation error present
+   - Prevents form submission with invalid data
+   - User gets immediate feedback
+
+5. **E2E Validation Tests** (T029):
+   - 7 test scenarios covering all validation rules
+   - Tests verify error display, button state, error clearing
+   - Tests follow user journey: enter invalid → see error → fix → error clears
+
+**Validation Architecture**:
+
+```typescript
+// Utility layer (apps/admin/src/lib/profile-field-validator.ts)
+export interface ValidationResult {
+  isValid: boolean;
+  error?: string;
+}
+
+export function validateDateOfBirth(dateOfBirth: string): ValidationResult {
+  // Uses shared Zod schema from @my-workspace/validation
+  // Returns user-friendly error messages
+}
+
+// Component layer (ProfilePersonalInfo)
+const [dateOfBirthError, setDateOfBirthError] = useState<string | undefined>();
+
+const handleDateOfBirthBlur = () => {
+  if (dateOfBirth && dateOfBirth.trim()) {
+    const result = validateDateOfBirth(dateOfBirth);
+    setDateOfBirthError(result.isValid ? undefined : result.error);
+  } else {
+    setDateOfBirthError(undefined);
+  }
+};
+
+// Notify parent of validation state
+useEffect(() => {
+  const hasErrors = dateOfBirthError !== undefined || genderDescriptionError !== undefined;
+  onValidationChange?.(!hasErrors);
+}, [dateOfBirthError, genderDescriptionError, onValidationChange]);
+
+// JSX with error display
+<Input
+  value={dateOfBirth || ''}
+  onChange={(e) => handleDateOfBirthChange(e.target.value)}
+  onBlur={handleDateOfBirthBlur}
+  className={dateOfBirthError ? 'border-destructive' : undefined}
+  aria-invalid={dateOfBirthError ? 'true' : 'false'}
+  aria-describedby={dateOfBirthError ? 'dateOfBirth-error' : 'dateOfBirth-hint'}
+/>
+{dateOfBirthError ? (
+  <p id="dateOfBirth-error" className="text-sm text-destructive">
+    {dateOfBirthError}
+  </p>
+) : (
+  <p id="dateOfBirth-hint" className="text-sm text-muted-foreground">
+    Must be between 13 and 130 years old
+  </p>
+)}
+
+// Parent component (PersonalSection)
+const [isPersonalInfoValid, setIsPersonalInfoValid] = useState(true);
+const [isContactInfoValid, setIsContactInfoValid] = useState(true);
+
+<ProfilePersonalInfo
+  {...props}
+  onValidationChange={setIsPersonalInfoValid}
+/>
+<ProfileContactInfo
+  {...props}
+  onValidationChange={setIsContactInfoValid}
+/>
+
+<Button
+  type="submit"
+  disabled={saving || !isPersonalInfoValid || !isContactInfoValid}
+>
+  {saving ? 'Saving...' : 'Save Changes'}
+</Button>
+```
+
+**Key Validation Patterns**:
+
+1. **Optional Field Validation**: Only validate if field has content
+
+   ```typescript
+   if (phoneNumber && phoneNumber.trim()) {
+     const result = validatePhoneNumber(phoneNumber);
+     setPhoneError(result.isValid ? undefined : result.error);
+   } else {
+     setPhoneError(undefined); // Clear error if empty (optional)
+   }
+   ```
+
+2. **Immediate Error Clearing**: Clear error on change if user is fixing
+
+   ```typescript
+   const handlePhoneChange = (value: string) => {
+     onPhoneNumberChange(value);
+     if (phoneError && value) {
+       const result = validatePhoneNumber(value);
+       setPhoneError(result.isValid ? undefined : result.error);
+     }
+   };
+   ```
+
+3. **Address "All or Nothing"**: If any field provided, all required fields must be complete
+   ```typescript
+   const hasAnyField = address.country || address.street || address.city || address.postalCode;
+   if (!hasAnyField) {
+     return { isValid: true }; // Empty address is valid
+   }
+   // Otherwise validate all required fields
+   ```
+
+**Test Coverage for Phase 5**:
+
+- 30 unit tests (profile-field-validator utility)
+- 10 unit tests (validatePhoneInput in phone-formatter)
+- 7 E2E tests (validation feedback scenarios)
+- **Total: 47 new validation tests**
+
 **2026-01-22** (critical fix) - Next.js Dev Mode Overlay Blocking E2E Tests:
 
 - **Issue**: E2E tests failing in GitHub Actions with 9 sign-out/logout test failures
