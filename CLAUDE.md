@@ -758,9 +758,58 @@ For detailed technology-specific guidelines, refer to these skill files in `.cla
 
 - 30 unit tests (phone-formatter.spec.ts)
 - 27 unit tests (address-normalizer.spec.ts)
-- 15 component tests (users.component.spec.ts)
-- 8 E2E tests (profile-form.spec.ts)
-- Total: 80 new tests
+- 15 component tests (users.component.spec.ts - extended fields)
+- 4 component tests (users.component.spec.ts - partial updates)
+- 2 component tests (users.component.spec.ts - data round-trip)
+- 8 E2E tests (profile-form.spec.ts - initial setup)
+- 4 E2E tests (profile-form.spec.ts - updates)
+- Total: 90 new tests
+
+**Phase 4 - Update Existing Information** (T022-T025):
+
+1. **Partial Updates**: Form intelligently sends only changed fields to API
+   - Compares each field with initial user state
+   - Only includes changed fields in PATCH request payload
+   - Backend merges changes with existing profile data
+   - Prevents accidental field resets
+
+2. **Field Preservation**: Unchanged fields remain intact across updates
+   - Updating phone doesn't reset gender or address
+   - Updating address city/postal preserves street and state
+   - Multiple fields can be updated together
+   - Component tests verify field isolation
+
+3. **Data Round-Trip Integrity**: Server preserves data through multiple requests
+   - POST → GET → POST → GET cycle tested
+   - All fields maintain exact values without corruption
+   - Special characters (Unicode) preserved with NFC normalization
+   - Optional fields (genderDescription) correctly cleared when omitted
+
+4. **Clear vs Update Behavior**:
+   - Sending field with value → Update
+   - Omitting field from payload → No change (preserve existing)
+   - Sending field with undefined → Implementation-specific (currently preserves)
+   - Note: shadcn/ui Select doesn't have built-in "clear" option yet
+
+**Key Update Patterns**:
+
+```typescript
+// Frontend: Only send changed fields
+const updates: Partial<UpdateData> = {};
+if (gender !== user.gender) {
+  updates.gender = gender;
+}
+if (phone !== user.phoneNumber) {
+  updates.phoneNumber = phone;
+}
+await updateProfileAction(updates);
+
+// Backend: Merge updates with existing data
+const updateResult = await user.updateProfile({
+  ...existingFields,
+  ...updates, // Only includes changed fields
+});
+```
 
 **2026-01-22** (critical fix) - Next.js Dev Mode Overlay Blocking E2E Tests:
 
