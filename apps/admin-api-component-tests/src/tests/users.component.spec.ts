@@ -1353,5 +1353,232 @@ describe('Users API Endpoint Protection (US5)', () => {
         expect(body.address.city).toBe('Sydney');
       });
     });
+
+    describe('partial updates (T023)', () => {
+      it('updates only phone field while preserving other fields', async () => {
+        // Arrange: Create user with full profile
+        const { sessionToken } = await signUpAndSignIn({
+          firstName: 'Test',
+          lastName: 'User',
+          email: `partial-update-phone.${Date.now()}@example.com`,
+          password: 'TestPassword123!',
+        });
+
+        // Set up full profile
+        const setupResponse = await testServer.getInstance().inject({
+          method: 'PATCH',
+          url: '/api/users/me',
+          headers: {
+            Cookie: `session=${sessionToken}`,
+          },
+          payload: {
+            gender: 'female',
+            dateOfBirth: '1990-05-15',
+            phoneNumber: '+14155552671',
+            address: {
+              country: 'US',
+              street: '123 Main St',
+              city: 'San Francisco',
+              state: 'CA',
+              postalCode: '94102',
+            },
+          },
+        });
+        expect(setupResponse.statusCode).toBe(200);
+
+        // Act: Update only phone number
+        const updateResponse = await testServer.getInstance().inject({
+          method: 'PATCH',
+          url: '/api/users/me',
+          headers: {
+            Cookie: `session=${sessionToken}`,
+          },
+          payload: {
+            phoneNumber: '+14155559999',
+          },
+        });
+
+        // Assert: Phone updated, all other fields preserved
+        expect(updateResponse.statusCode).toBe(200);
+        const body = JSON.parse(updateResponse.body);
+        expect(body.phoneNumber).toBe('+14155559999');
+        expect(body.gender).toBe('female');
+        expect(body.dateOfBirth).toBe('1990-05-15');
+        expect(body.address.country).toBe('US');
+        expect(body.address.street).toBe('123 Main St');
+        expect(body.address.city).toBe('San Francisco');
+      });
+
+      it('updates only gender field while preserving other fields', async () => {
+        // Arrange: Create user with full profile
+        const { sessionToken } = await signUpAndSignIn({
+          firstName: 'Test',
+          lastName: 'User',
+          email: `partial-update-gender.${Date.now()}@example.com`,
+          password: 'TestPassword123!',
+        });
+
+        // Set up full profile
+        const setupResponse = await testServer.getInstance().inject({
+          method: 'PATCH',
+          url: '/api/users/me',
+          headers: {
+            Cookie: `session=${sessionToken}`,
+          },
+          payload: {
+            gender: 'male',
+            dateOfBirth: '1985-12-25',
+            phoneNumber: '+16135551234',
+            address: {
+              country: 'CA',
+              street: '456 Maple Ave',
+              city: 'Ottawa',
+              state: 'ON',
+              postalCode: 'K1A 0B1',
+            },
+          },
+        });
+        expect(setupResponse.statusCode).toBe(200);
+
+        // Act: Update only gender
+        const updateResponse = await testServer.getInstance().inject({
+          method: 'PATCH',
+          url: '/api/users/me',
+          headers: {
+            Cookie: `session=${sessionToken}`,
+          },
+          payload: {
+            gender: 'non-binary',
+          },
+        });
+
+        // Assert: Gender updated, all other fields preserved
+        expect(updateResponse.statusCode).toBe(200);
+        const body = JSON.parse(updateResponse.body);
+        expect(body.gender).toBe('non-binary');
+        expect(body.dateOfBirth).toBe('1985-12-25');
+        expect(body.phoneNumber).toBe('+16135551234');
+        expect(body.address.country).toBe('CA');
+        expect(body.address.city).toBe('Ottawa');
+      });
+
+      it('updates partial address fields (city, postalCode) while preserving others', async () => {
+        // Arrange: Create user with full profile
+        const { sessionToken } = await signUpAndSignIn({
+          firstName: 'Test',
+          lastName: 'User',
+          email: `partial-update-address.${Date.now()}@example.com`,
+          password: 'TestPassword123!',
+        });
+
+        // Set up full profile
+        const setupResponse = await testServer.getInstance().inject({
+          method: 'PATCH',
+          url: '/api/users/me',
+          headers: {
+            Cookie: `session=${sessionToken}`,
+          },
+          payload: {
+            gender: 'female',
+            dateOfBirth: '1992-08-10',
+            phoneNumber: '+14155552671',
+            address: {
+              country: 'US',
+              street: '789 Oak St',
+              city: 'San Francisco',
+              state: 'CA',
+              postalCode: '94102',
+            },
+          },
+        });
+        expect(setupResponse.statusCode).toBe(200);
+
+        // Act: Update only city and postal code
+        const updateResponse = await testServer.getInstance().inject({
+          method: 'PATCH',
+          url: '/api/users/me',
+          headers: {
+            Cookie: `session=${sessionToken}`,
+          },
+          payload: {
+            address: {
+              country: 'US',
+              street: '789 Oak St',
+              city: 'Oakland',
+              state: 'CA',
+              postalCode: '94612',
+            },
+          },
+        });
+
+        // Assert: Address updated with new city/postal
+        expect(updateResponse.statusCode).toBe(200);
+        const body = JSON.parse(updateResponse.body);
+        expect(body.address.city).toBe('Oakland');
+        expect(body.address.postalCode).toBe('94612');
+        expect(body.address.street).toBe('789 Oak St');
+        expect(body.address.state).toBe('CA');
+        expect(body.address.country).toBe('US');
+
+        // Other profile fields preserved
+        expect(body.gender).toBe('female');
+        expect(body.dateOfBirth).toBe('1992-08-10');
+        expect(body.phoneNumber).toBe('+14155552671');
+      });
+
+      it('updates multiple fields together while preserving others', async () => {
+        // Arrange: Create user with full profile
+        const { sessionToken } = await signUpAndSignIn({
+          firstName: 'Test',
+          lastName: 'User',
+          email: `partial-update-multiple.${Date.now()}@example.com`,
+          password: 'TestPassword123!',
+        });
+
+        // Set up full profile
+        const setupResponse = await testServer.getInstance().inject({
+          method: 'PATCH',
+          url: '/api/users/me',
+          headers: {
+            Cookie: `session=${sessionToken}`,
+          },
+          payload: {
+            gender: 'male',
+            dateOfBirth: '1988-03-15',
+            phoneNumber: '+14155552671',
+            address: {
+              country: 'US',
+              street: '100 First St',
+              city: 'San Francisco',
+              state: 'CA',
+              postalCode: '94105',
+            },
+          },
+        });
+        expect(setupResponse.statusCode).toBe(200);
+
+        // Act: Update gender and phone together
+        const updateResponse = await testServer.getInstance().inject({
+          method: 'PATCH',
+          url: '/api/users/me',
+          headers: {
+            Cookie: `session=${sessionToken}`,
+          },
+          payload: {
+            gender: 'non-binary',
+            phoneNumber: '+16135559999',
+          },
+        });
+
+        // Assert: Gender and phone updated, other fields preserved
+        expect(updateResponse.statusCode).toBe(200);
+        const body = JSON.parse(updateResponse.body);
+        expect(body.gender).toBe('non-binary');
+        expect(body.phoneNumber).toBe('+16135559999');
+        expect(body.dateOfBirth).toBe('1988-03-15');
+        expect(body.address.street).toBe('100 First St');
+        expect(body.address.city).toBe('San Francisco');
+      });
+    });
   });
 });
