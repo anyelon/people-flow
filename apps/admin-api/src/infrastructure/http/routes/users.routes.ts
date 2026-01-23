@@ -22,6 +22,13 @@ import {
   emailSchema,
   firstNameSchema,
   lastNameSchema,
+  genderSchema,
+  genderWithDescriptionSchema,
+  dateOfBirthSchema,
+  phoneNumberSchema,
+  addressSchema,
+  type Gender,
+  type Address,
 } from '@my-workspace/validation';
 
 interface ListUsersQuery {
@@ -46,6 +53,12 @@ interface UpdateUserBody {
   displayName?: string;
   avatarURL?: string;
   metadata?: Record<string, unknown>;
+  // Extended profile fields
+  gender?: Gender;
+  genderDescription?: string;
+  dateOfBirth?: string;
+  phoneNumber?: string;
+  address?: Address;
 }
 
 /**
@@ -96,6 +109,31 @@ const userResponseSchema = {
     metadata: { type: 'object' },
     createdAt: { type: 'string', format: 'date-time' },
     updatedAt: { type: 'string', format: 'date-time' },
+    // Extended profile fields
+    gender: {
+      type: 'string',
+      enum: [
+        'male',
+        'female',
+        'non-binary',
+        'prefer-not-to-say',
+        'prefer-to-describe',
+      ],
+    },
+    genderDescription: { type: 'string' },
+    dateOfBirth: { type: 'string', format: 'date' },
+    phoneNumber: { type: 'string' },
+    address: {
+      type: 'object',
+      properties: {
+        country: { type: 'string' },
+        street: { type: 'string' },
+        street2: { type: 'string' },
+        city: { type: 'string' },
+        state: { type: 'string' },
+        postalCode: { type: 'string' },
+      },
+    },
   },
 } as const;
 
@@ -393,7 +431,7 @@ export async function registerUsersRoutes(
    * PATCH /api/users/me
    *
    * Update current user's profile
-   * Users can only update their own firstName and lastName.
+   * Users can update firstName, lastName, and extended profile fields.
    */
   fastify.patch<{ Body: UpdateUserBody }>(
     '/api/users/me',
@@ -403,13 +441,37 @@ export async function registerUsersRoutes(
         tags: ['users'],
         summary: 'Update current user profile',
         description:
-          "Updates the authenticated user's profile. Only firstName and lastName can be updated.",
+          "Updates the authenticated user's profile including extended profile fields (gender, dateOfBirth, phoneNumber, address).",
         security: [{ bearerAuth: [] }],
         body: {
           type: 'object',
           properties: {
             firstName: { type: 'string' },
             lastName: { type: 'string' },
+            gender: {
+              type: 'string',
+              enum: [
+                'male',
+                'female',
+                'non-binary',
+                'prefer-not-to-say',
+                'prefer-to-describe',
+              ],
+            },
+            genderDescription: { type: 'string' },
+            dateOfBirth: { type: 'string', format: 'date' },
+            phoneNumber: { type: 'string' },
+            address: {
+              type: 'object',
+              properties: {
+                country: { type: 'string' },
+                street: { type: 'string' },
+                street2: { type: 'string' },
+                city: { type: 'string' },
+                state: { type: 'string' },
+                postalCode: { type: 'string' },
+              },
+            },
           },
         },
         response: {
@@ -483,7 +545,66 @@ export async function registerUsersRoutes(
         }
       }
 
-      // Users can only update firstName and lastName via /me endpoint
+      // Validate gender (with conditional description) if provided
+      if (updates.gender !== undefined) {
+        const genderValidation = genderWithDescriptionSchema.safeParse({
+          gender: updates.gender,
+          genderDescription: updates.genderDescription,
+        });
+        if (!genderValidation.success) {
+          return sendErrorResponse(
+            reply,
+            request,
+            400,
+            ErrorCode.VALIDATION_ERROR,
+            genderValidation.error.issues[0].message,
+          );
+        }
+      }
+
+      // Validate dateOfBirth if provided
+      if (updates.dateOfBirth !== undefined) {
+        const dobResult = dateOfBirthSchema.safeParse(updates.dateOfBirth);
+        if (!dobResult.success) {
+          return sendErrorResponse(
+            reply,
+            request,
+            400,
+            ErrorCode.VALIDATION_ERROR,
+            dobResult.error.issues[0].message,
+          );
+        }
+      }
+
+      // Validate phoneNumber if provided
+      if (updates.phoneNumber !== undefined) {
+        const phoneResult = phoneNumberSchema.safeParse(updates.phoneNumber);
+        if (!phoneResult.success) {
+          return sendErrorResponse(
+            reply,
+            request,
+            400,
+            ErrorCode.VALIDATION_ERROR,
+            phoneResult.error.issues[0].message,
+          );
+        }
+      }
+
+      // Validate address if provided
+      if (updates.address !== undefined) {
+        const addressResult = addressSchema.safeParse(updates.address);
+        if (!addressResult.success) {
+          return sendErrorResponse(
+            reply,
+            request,
+            400,
+            ErrorCode.VALIDATION_ERROR,
+            addressResult.error.issues[0].message,
+          );
+        }
+      }
+
+      // Users can update firstName, lastName, and extended profile fields via /me endpoint
       // Other fields (displayName, avatarURL, metadata) are ignored
       const allowedUpdates: UpdateUserBody = {};
       if (updates.firstName !== undefined) {
@@ -491,6 +612,21 @@ export async function registerUsersRoutes(
       }
       if (updates.lastName !== undefined) {
         allowedUpdates.lastName = updates.lastName;
+      }
+      if (updates.gender !== undefined) {
+        allowedUpdates.gender = updates.gender;
+      }
+      if (updates.genderDescription !== undefined) {
+        allowedUpdates.genderDescription = updates.genderDescription;
+      }
+      if (updates.dateOfBirth !== undefined) {
+        allowedUpdates.dateOfBirth = updates.dateOfBirth;
+      }
+      if (updates.phoneNumber !== undefined) {
+        allowedUpdates.phoneNumber = updates.phoneNumber;
+      }
+      if (updates.address !== undefined) {
+        allowedUpdates.address = updates.address;
       }
 
       // Update user profile
