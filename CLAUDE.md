@@ -669,6 +669,99 @@ For detailed technology-specific guidelines, refer to these skill files in `.cla
 
 ## Recent Changes
 
+**2026-01-22** - Profile Extended Fields Feature (002-profile-gender-dob):
+
+- **Implementation Complete**: Added gender, date of birth, phone number, and address fields to user profiles
+- **Phase 1 - Shared Utilities** (T015-T016):
+  - Created `phone-formatter.ts` utility with E.164 parsing and formatting (30 tests)
+    - `parseE164ToUI()`: Extracts country code and national number from E.164 format
+    - `formatUIToE164()`: Combines country and national number to E.164
+    - `normalizePhoneInput()`: Removes formatting characters while preserving + sign
+    - Uses libphonenumber-js for validation and country detection
+  - Created `address-normalizer.ts` utility with country-specific validation (27 tests)
+    - `normalizeAddress()`: Unicode NFC normalization, trimming, case standardization
+    - `validateAddressFields()`: Country-specific rules (US, CA, AU, IN require state)
+    - `formatAddressForAPI()`: Form data to Address object conversion with validation
+- **Phase 2 - Backend Integration** (T007-T012):
+  - Extended User domain entity with 5 new optional fields
+  - Updated MongoDB schema validation with JSON Schema rules
+  - Extended PATCH /api/users/me endpoint with Zod validation
+  - Updated UserService and DTOs to include new fields
+  - Added 15 comprehensive component tests
+- **Phase 3 - Frontend Components** (T013-T015):
+  - Created `ProfilePersonalInfo` component with gender select and DOB input
+  - Created `ProfileContactInfo` component with phone and address form
+  - Updated `PersonalSection` to integrate both components
+  - Server Actions already support all new fields
+- **Phase 4 - Testing** (T020):
+  - Added 8 comprehensive E2E tests for profile form workflows
+  - Tests cover: adding all fields, partial fields, validation, cancel functionality
+
+**Key Patterns Established**:
+
+1. **Conditional UI Rendering**: Gender description field only shows when "Prefer to describe" selected
+
+   ```typescript
+   const showGenderDescription = gender === 'prefer-to-describe';
+   {showGenderDescription && <Input id="genderDescription" required={showGenderDescription} />}
+   ```
+
+2. **E.164 Phone Format**: All phone numbers stored in international E.164 format
+   - UI: User enters "(415) 555-2671"
+   - Normalized: "4155552671"
+   - API: "+14155552671" (E.164)
+   - Uses libphonenumber-js for parsing and validation
+
+3. **Address "All or Nothing" Constraint**: If any address field provided, all required fields must be provided
+   - Required: country, street, city, postalCode
+   - Optional: street2 (apartment/suite)
+   - Conditionally required: state (US, CA, AU, IN only)
+   - Validation enforced at both frontend and backend
+
+4. **Country-Specific Validation**: Address validation adapts based on selected country
+   - US/CA/AU/IN: Require state/province field
+   - GB/DE/JP/SG: State optional
+   - Postal code format validated per country (regex patterns)
+
+5. **Result Type Pattern**: Consistent error handling across utilities
+
+   ```typescript
+   type Result<T, E = Error> = { success: true; data: T } | { success: false; error: E };
+   ```
+
+6. **Partial Updates with Change Tracking**: Form only sends changed fields to API
+   - Compare each field with original user state
+   - Only add to updates object if value changed
+   - Reduces payload size and prevents unnecessary database writes
+
+**Key Learnings**:
+
+- **Address Type Optionality**: The Address type from @my-workspace/validation has all fields optional, so normalization functions must handle undefined properly
+- **Unicode NFC Normalization**: Applied to street, city, and other text fields to ensure consistent string representation
+- **State Management for Optional Fields**: Use `field || ''` for controlled inputs, `undefined` for omitted fields in API calls
+- **Conditional Form Validation**: Gender description becomes required only when gender is "prefer-to-describe"
+- **ISO Standards**:
+  - Country codes: ISO 3166-1 alpha-2 (US, GB, CA)
+  - Phone numbers: E.164 format (+[country][number])
+  - Date of birth: ISO 8601 format (YYYY-MM-DD)
+
+**Frontend Component Architecture**:
+
+- `profile/page.tsx` (Server Component): Fetches data server-side, passes to ProfileContent
+- `profile/profile-content.tsx` (Client Component): Tabs container, passes initialUser to sections
+- `components/profile/personal-section/` (Client Component): Manages state, handles save/cancel
+- `components/profile/profile-personal-info/` (Presentational): Gender and DOB fields
+- `components/profile/profile-contact-info/` (Presentational): Phone and address fields
+- `lib/server/profile-actions.ts` (Server Actions): getProfileServerSide, updateProfileAction
+
+**Testing Coverage**:
+
+- 30 unit tests (phone-formatter.spec.ts)
+- 27 unit tests (address-normalizer.spec.ts)
+- 15 component tests (users.component.spec.ts)
+- 8 E2E tests (profile-form.spec.ts)
+- Total: 80 new tests
+
 **2026-01-22** (critical fix) - Next.js Dev Mode Overlay Blocking E2E Tests:
 
 - **Issue**: E2E tests failing in GitHub Actions with 9 sign-out/logout test failures
