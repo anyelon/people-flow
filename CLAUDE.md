@@ -634,6 +634,9 @@ For detailed technology-specific guidelines, refer to these skill files in `.cla
 
 ## Active Technologies
 
+- TypeScript 5.9, React 19, Next.js 16 (002-profile-gender-dob)
+- MongoDB document updates on existing User collection: (002-profile-gender-dob)
+
 **Backend Stack:**
 
 - Fastify web framework for admin-api REST API

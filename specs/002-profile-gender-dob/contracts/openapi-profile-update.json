@@ -1,0 +1,424 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "User Profile API - Extended Fields",
+    "version": "1.0.0",
+    "description": "API contracts for gender, date of birth, phone number, and address fields in user profile"
+  },
+  "paths": {
+    "/api/users/me": {
+      "get": {
+        "summary": "Get current user profile",
+        "description": "Retrieve the authenticated user's profile including new optional fields",
+        "operationId": "getProfile",
+        "tags": ["Profile"],
+        "security": [{ "bearerToken": [] }],
+        "responses": {
+          "200": {
+            "description": "User profile retrieved successfully",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/UserProfileResponse" }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized - no valid session cookie",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorResponse" }
+              }
+            }
+          },
+          "500": {
+            "description": "Server error",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorResponse" }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "summary": "Update user profile",
+        "description": "Update the authenticated user's profile with optional new fields (gender, dateOfBirth, phoneNumber, address)",
+        "operationId": "updateProfile",
+        "tags": ["Profile"],
+        "security": [{ "bearerToken": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/UpdateProfileRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Profile updated successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateProfileResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error - invalid input data",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized - no valid session cookie",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorResponse" }
+              }
+            }
+          },
+          "500": {
+            "description": "Server error",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorResponse" }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "UserProfileResponse": {
+        "type": "object",
+        "required": [
+          "id",
+          "email",
+          "firstName",
+          "lastName",
+          "createdAt",
+          "updatedAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "User ID (MongoDB ObjectId)"
+          },
+          "email": {
+            "type": "string",
+            "format": "email",
+            "description": "User email address (normalized to lowercase)"
+          },
+          "firstName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 50,
+            "description": "User's first name"
+          },
+          "lastName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 50,
+            "description": "User's last name"
+          },
+          "gender": {
+            "type": "string",
+            "enum": [
+              "male",
+              "female",
+              "non-binary",
+              "prefer-not-to-say",
+              "prefer-to-describe"
+            ],
+            "nullable": true,
+            "description": "User's gender identity (optional)"
+          },
+          "genderDescription": {
+            "type": "string",
+            "maxLength": 100,
+            "nullable": true,
+            "description": "Custom gender description (only if gender='prefer-to-describe')"
+          },
+          "dateOfBirth": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "nullable": true,
+            "description": "Date of birth in ISO 8601 format (YYYY-MM-DD), user age must be 13-130 years"
+          },
+          "phoneNumber": {
+            "type": "string",
+            "pattern": "^\\+[1-9]\\d{1,14}$",
+            "nullable": true,
+            "description": "Phone number in E.164 format (e.g., +14155552671)"
+          },
+          "address": {
+            "$ref": "#/components/schemas/Address"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Account creation timestamp (ISO 8601)"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Last profile update timestamp (ISO 8601)"
+          }
+        }
+      },
+      "UpdateProfileRequest": {
+        "type": "object",
+        "properties": {
+          "firstName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 50,
+            "description": "User's first name (optional, leave undefined to keep existing)"
+          },
+          "lastName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 50,
+            "description": "User's last name (optional, leave undefined to keep existing)"
+          },
+          "gender": {
+            "type": "string",
+            "enum": [
+              "male",
+              "female",
+              "non-binary",
+              "prefer-not-to-say",
+              "prefer-to-describe"
+            ],
+            "nullable": true,
+            "description": "Gender identity (optional, null to clear)"
+          },
+          "genderDescription": {
+            "type": "string",
+            "maxLength": 100,
+            "nullable": true,
+            "description": "Custom gender description (required if gender='prefer-to-describe', null to clear)"
+          },
+          "dateOfBirth": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "nullable": true,
+            "description": "Date of birth YYYY-MM-DD (optional, null to clear, age must be 13-130 years)"
+          },
+          "phoneNumber": {
+            "type": "string",
+            "pattern": "^\\+[1-9]\\d{1,14}$",
+            "nullable": true,
+            "description": "Phone number in E.164 format (optional, null to clear)"
+          },
+          "address": {
+            "oneOf": [
+              { "type": "null" },
+              { "$ref": "#/components/schemas/AddressInput" }
+            ],
+            "description": "Mailing address (optional, null to clear entire address)"
+          }
+        },
+        "additionalProperties": false
+      },
+      "UpdateProfileResponse": {
+        "type": "object",
+        "required": ["success", "data"],
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "enum": [true]
+          },
+          "data": {
+            "$ref": "#/components/schemas/UserProfileResponse"
+          }
+        }
+      },
+      "Address": {
+        "type": "object",
+        "nullable": true,
+        "required": ["country", "street"],
+        "properties": {
+          "country": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 2,
+            "description": "ISO 3166-1 alpha-2 country code (e.g., US, SG, JP)"
+          },
+          "street": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255,
+            "description": "Street address (supports Unicode characters)"
+          },
+          "street2": {
+            "type": "string",
+            "maxLength": 100,
+            "nullable": true,
+            "description": "Apartment, suite, unit number"
+          },
+          "city": {
+            "type": "string",
+            "maxLength": 100,
+            "nullable": true,
+            "description": "City/locality (not required for city-states like Singapore)"
+          },
+          "state": {
+            "type": "string",
+            "maxLength": 100,
+            "nullable": true,
+            "description": "State/Province/Region (required for US, CA, AU, etc.)"
+          },
+          "postalCode": {
+            "type": "string",
+            "maxLength": 20,
+            "nullable": true,
+            "description": "Postal/ZIP code (format varies by country)"
+          },
+          "district": {
+            "type": "string",
+            "maxLength": 100,
+            "nullable": true,
+            "description": "District/County (for countries that use)"
+          },
+          "neighborhood": {
+            "type": "string",
+            "maxLength": 100,
+            "nullable": true,
+            "description": "Neighborhood/Bairro (for countries that use, Brazil requires)"
+          }
+        }
+      },
+      "AddressInput": {
+        "type": "object",
+        "required": ["country", "street"],
+        "properties": {
+          "country": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 2,
+            "description": "ISO 3166-1 alpha-2 country code (e.g., US, SG, JP)"
+          },
+          "street": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255,
+            "description": "Street address (supports Unicode characters)"
+          },
+          "street2": {
+            "type": "string",
+            "maxLength": 100,
+            "description": "Apartment, suite, unit number"
+          },
+          "city": {
+            "type": "string",
+            "maxLength": 100,
+            "description": "City/locality (not required for city-states like Singapore)"
+          },
+          "state": {
+            "type": "string",
+            "maxLength": 100,
+            "description": "State/Province/Region (required for US, CA, AU, etc.)"
+          },
+          "postalCode": {
+            "type": "string",
+            "maxLength": 20,
+            "description": "Postal/ZIP code (format varies by country)"
+          },
+          "district": {
+            "type": "string",
+            "maxLength": 100,
+            "description": "District/County (for countries that use)"
+          },
+          "neighborhood": {
+            "type": "string",
+            "maxLength": 100,
+            "description": "Neighborhood/Bairro (for countries that use, Brazil requires)"
+          }
+        },
+        "additionalProperties": false
+      },
+      "ValidationErrorResponse": {
+        "type": "object",
+        "required": ["success", "error"],
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "enum": [false]
+          },
+          "error": {
+            "type": "object",
+            "required": ["code", "message", "errors"],
+            "properties": {
+              "code": {
+                "type": "string",
+                "enum": ["VALIDATION_ERROR"]
+              },
+              "message": {
+                "type": "string",
+                "description": "Human-readable error message"
+              },
+              "errors": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": ["field", "message"],
+                  "properties": {
+                    "field": {
+                      "type": "string",
+                      "description": "Field name that failed validation (e.g., 'dateOfBirth', 'address.city')"
+                    },
+                    "message": {
+                      "type": "string",
+                      "description": "Validation error message for this field"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "ErrorResponse": {
+        "type": "object",
+        "required": ["success", "error"],
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "enum": [false]
+          },
+          "error": {
+            "type": "object",
+            "required": ["code", "message"],
+            "properties": {
+              "code": {
+                "type": "string",
+                "enum": ["UNAUTHORIZED", "INTERNAL_SERVER_ERROR"]
+              },
+              "message": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    },
+    "securitySchemes": {
+      "bearerToken": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "Firebase session cookie (HTTP only, sent automatically by browser)"
+      }
+    }
+  }
+}

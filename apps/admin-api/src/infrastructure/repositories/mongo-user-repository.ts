@@ -8,6 +8,7 @@ import {
 import { User } from '../../domain/entities/user.entity';
 import { Email } from '../../domain/value-objects/email.vo';
 import { Result } from '../../domain/types/result';
+import { type Gender, type Address } from '@my-workspace/validation';
 
 /**
  * MongoDB document structure for users collection
@@ -25,6 +26,12 @@ interface UserDocument {
   metadata: Record<string, unknown>;
   createdAt: Date;
   updatedAt: Date;
+  // Extended profile fields
+  gender?: Gender;
+  genderDescription?: string;
+  dateOfBirth?: string;
+  phoneNumber?: string;
+  address?: Address;
 }
 
 /**
@@ -305,6 +312,12 @@ export class MongoUserRepository implements UserRepository {
       metadata: user.metadata,
       createdAt: user.createdAt,
       updatedAt: user.updatedAt,
+      // Extended profile fields
+      gender: user.gender,
+      genderDescription: user.genderDescription,
+      dateOfBirth: user.dateOfBirth,
+      phoneNumber: user.phoneNumber,
+      address: user.address,
     };
   }
 
@@ -336,6 +349,12 @@ export class MongoUserRepository implements UserRepository {
       metadata: document.metadata,
       createdAt: document.createdAt,
       updatedAt: document.updatedAt,
+      // Extended profile fields
+      gender: document.gender,
+      genderDescription: document.genderDescription,
+      dateOfBirth: document.dateOfBirth,
+      phoneNumber: document.phoneNumber,
+      address: document.address,
     });
   }
 }

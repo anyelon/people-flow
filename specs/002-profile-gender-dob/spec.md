@@ -82,7 +82,8 @@ A user receives clear feedback when they enter invalid date of birth, phone numb
 - How does the system validate phone numbers for different countries with varying digit counts? → libphonenumber-js validates based on country rules
 - What happens when user loads a saved phone number? → System parses E.164 format to extract country code and national number, auto-selects country in dropdown
 - How does the system handle country code changes after entering a number? → Clears number field and re-validates if user changes country
-- What country is selected by default in the dropdown? → User's detected country (from IP/locale) or US as fallback
+- What country is selected by default in the dropdown? → No default country selected; user must manually select their country from the dropdown
+- What happens if a user enters a phone extension like "415-555-2671 x123"? → System rejects the entire entry and displays an error; extensions are not supported
 
 **Address:**
 
@@ -95,11 +96,46 @@ A user receives clear feedback when they enter invalid date of birth, phone numb
 
 **General:**
 
-- What happens when a user tries to update their profile while offline?
-- How does the system handle very old accounts that don't have these fields yet?
-- What happens when a user partially fills an address (e.g., only address1 and city but no country)?
+- What happens when a user tries to update their profile while offline? → System displays an error message and prevents form submission; no data is persisted to the database
+- How does the system handle very old accounts that don't have these fields yet? → New fields default to null/empty; existing data is not affected (backward compatibility)
+- What happens when a user partially fills an address (e.g., only address1 and city but no country)? → System displays validation error; address is "all or nothing" (complete or absent)
 
 ## Clarifications
+
+### Session 2026-01-22 (Specification Analysis Resolutions)
+
+**User Clarifications Applied** (from /speckit.analyze findings):
+
+1. **Date of Birth UI (A2 - RESOLVED)**:
+   - Clarification: "1 calendar picker"
+   - Applied: Updated DOB input from "three separate fields (month/day/year)" to "calendar date picker component"
+   - Rationale: Single intuitive visual interface for date selection
+   - Updated: spec.md (FR-002), research.md (Decision & Alternatives), quickstart.md, tasks.md (T013, T020)
+
+2. **Phone Number Country Selection (A1 - RESOLVED)**:
+   - Clarification: "phone number will be selected by the user manually with a dropdown to select the code"
+   - Applied: Explicit manual country selection with no automatic detection from IP/locale
+   - Updated: spec.md (line 83-85 edge case), research.md (line 37, country rules support)
+   - Impact: Country dropdown has no default selection; user must manually select their country
+
+3. **Phone Extensions (A3 - RESOLVED)**:
+   - Clarification: "no extensions"
+   - Applied: Added explicit rejection requirement (FR-012a)
+   - Impact: System rejects any input containing extensions (e.g., "415-555-2671 x123")
+
+4. **Offline Error Handling (A4 - RESOLVED)**:
+   - Clarification: "show error do not update"
+   - Applied: Added edge case answer - System displays error and prevents form submission; no data persisted
+   - Updated: spec.md (General edge cases section)
+
+5. **Validation Testing (A6 - RESOLVED)**:
+   - Clarification: "will be validated with e2e and component tests"
+   - Applied: Performance validation uses existing test infrastructure (no separate performance task)
+   - Impact: No new T039+ task needed; validation covered by E2E and component tests
+
+6. **Task Notes (A5 - RESOLVED)**:
+   - Clarification: "recommended"
+   - Applied: Kept T025 notes as-is
 
 ### Session 2026-01-22
 
@@ -146,20 +182,21 @@ After researching industry best practices for phone number storage in 2026, the 
 
 **Date of Birth:**
 
-- **FR-002**: System MUST allow users to optionally enter their date of birth using a date picker interface
+- **FR-002**: System MUST allow users to optionally enter their date of birth using a calendar date picker component (single UI element, not separate month/day/year inputs)
 - **FR-003**: System MUST validate that date of birth is not in the future
 - **FR-004**: System MUST validate that date of birth represents an age between 13 and 120 years
 - **FR-005**: System MUST handle leap year dates (February 29) correctly in validation
 
 **Phone Number:**
 
-- **FR-006**: System MUST allow users to optionally enter their phone number using a country code dropdown with flag icons and a number input field
+- **FR-006**: System MUST allow users to optionally enter their phone number by manually selecting a country code from a dropdown (with flag icons) and entering a number in the national format
 - **FR-007**: System MUST store phone numbers in E.164 format (e.g., +14155552671) as a single string for consistency and international compatibility
 - **FR-008**: System MUST validate phone number format using libphonenumber-js library and reject invalid formats based on the selected country
 - **FR-009**: System MUST support international phone numbers from all countries with proper country code selection
 - **FR-010**: System MUST auto-populate the country code dropdown and number field when loading a saved phone number by parsing the stored E.164 format
 - **FR-011**: System MUST display country flags in the country code dropdown for visual identification
 - **FR-012**: System MUST normalize phone number input by removing formatting characters (spaces, dashes, parentheses) before validation and storage
+- **FR-012a**: System MUST reject phone numbers that include extensions (e.g., x123) or special routing codes
 
 **Address:**
 
