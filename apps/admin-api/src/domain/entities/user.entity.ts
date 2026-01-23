@@ -3,7 +3,6 @@ import { Result } from '../types/result';
 import {
   firstNameSchema,
   lastNameSchema,
-  genderSchema,
   genderWithDescriptionSchema,
   dateOfBirthSchema,
   phoneNumberSchema,

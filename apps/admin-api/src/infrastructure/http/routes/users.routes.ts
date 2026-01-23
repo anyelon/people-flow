@@ -22,7 +22,6 @@ import {
   emailSchema,
   firstNameSchema,
   lastNameSchema,
-  genderSchema,
   genderWithDescriptionSchema,
   dateOfBirthSchema,
   phoneNumberSchema,

@@ -869,5 +869,489 @@ describe('Users API Endpoint Protection (US5)', () => {
         expect(body.status).toBe('active'); // Unchanged
       });
     });
+
+    describe('extended profile fields (T012)', () => {
+      it('returns 200 OK and updates gender field', async () => {
+        // Arrange: Create authenticated user
+        const { sessionToken } = await signUpAndSignIn({
+          firstName: 'Test',
+          lastName: 'User',
+          email: `gender.${Date.now()}@example.com`,
+          password: 'TestPassword123!',
+        });
+
+        // Act: Update gender
+        const response = await testServer.getInstance().inject({
+          method: 'PATCH',
+          url: '/api/users/me',
+          headers: {
+            Cookie: `session=${sessionToken}`,
+          },
+          payload: {
+            gender: 'female',
+          },
+        });
+
+        // Assert
+        expect(response.statusCode).toBe(200);
+        const body = JSON.parse(response.body);
+        expect(body.gender).toBe('female');
+      });
+
+      it('returns 200 OK and updates genderDescription with prefer-to-describe', async () => {
+        // Arrange: Create authenticated user
+        const { sessionToken } = await signUpAndSignIn({
+          firstName: 'Test',
+          lastName: 'User',
+          email: `gender-desc.${Date.now()}@example.com`,
+          password: 'TestPassword123!',
+        });
+
+        // Act: Update gender with description
+        const response = await testServer.getInstance().inject({
+          method: 'PATCH',
+          url: '/api/users/me',
+          headers: {
+            Cookie: `session=${sessionToken}`,
+          },
+          payload: {
+            gender: 'prefer-to-describe',
+            genderDescription: 'Genderfluid',
+          },
+        });
+
+        // Assert
+        expect(response.statusCode).toBe(200);
+        const body = JSON.parse(response.body);
+        expect(body.gender).toBe('prefer-to-describe');
+        expect(body.genderDescription).toBe('Genderfluid');
+      });
+
+      it('returns 200 OK and updates dateOfBirth field', async () => {
+        // Arrange: Create authenticated user
+        const { sessionToken } = await signUpAndSignIn({
+          firstName: 'Test',
+          lastName: 'User',
+          email: `dob.${Date.now()}@example.com`,
+          password: 'TestPassword123!',
+        });
+
+        // Act: Update date of birth
+        const response = await testServer.getInstance().inject({
+          method: 'PATCH',
+          url: '/api/users/me',
+          headers: {
+            Cookie: `session=${sessionToken}`,
+          },
+          payload: {
+            dateOfBirth: '1990-05-15',
+          },
+        });
+
+        // Assert
+        expect(response.statusCode).toBe(200);
+        const body = JSON.parse(response.body);
+        expect(body.dateOfBirth).toBe('1990-05-15');
+      });
+
+      it('returns 200 OK and updates phoneNumber field', async () => {
+        // Arrange: Create authenticated user
+        const { sessionToken } = await signUpAndSignIn({
+          firstName: 'Test',
+          lastName: 'User',
+          email: `phone.${Date.now()}@example.com`,
+          password: 'TestPassword123!',
+        });
+
+        // Act: Update phone number
+        const response = await testServer.getInstance().inject({
+          method: 'PATCH',
+          url: '/api/users/me',
+          headers: {
+            Cookie: `session=${sessionToken}`,
+          },
+          payload: {
+            phoneNumber: '+14155552671',
+          },
+        });
+
+        // Assert
+        expect(response.statusCode).toBe(200);
+        const body = JSON.parse(response.body);
+        expect(body.phoneNumber).toBe('+14155552671');
+      });
+
+      it('returns 200 OK and updates address field', async () => {
+        // Arrange: Create authenticated user
+        const { sessionToken } = await signUpAndSignIn({
+          firstName: 'Test',
+          lastName: 'User',
+          email: `address.${Date.now()}@example.com`,
+          password: 'TestPassword123!',
+        });
+
+        // Act: Update address
+        const response = await testServer.getInstance().inject({
+          method: 'PATCH',
+          url: '/api/users/me',
+          headers: {
+            Cookie: `session=${sessionToken}`,
+          },
+          payload: {
+            address: {
+              country: 'US',
+              street: '123 Main St',
+              city: 'San Francisco',
+              state: 'CA',
+              postalCode: '94102',
+            },
+          },
+        });
+
+        // Assert
+        expect(response.statusCode).toBe(200);
+        const body = JSON.parse(response.body);
+        expect(body.address).toBeDefined();
+        expect(body.address.country).toBe('US');
+        expect(body.address.street).toBe('123 Main St');
+        expect(body.address.city).toBe('San Francisco');
+        expect(body.address.state).toBe('CA');
+        expect(body.address.postalCode).toBe('94102');
+      });
+
+      it('returns 400 Bad Request for invalid gender', async () => {
+        // Arrange: Create authenticated user
+        const { sessionToken } = await signUpAndSignIn({
+          firstName: 'Test',
+          lastName: 'User',
+          email: `invalid-gender.${Date.now()}@example.com`,
+          password: 'TestPassword123!',
+        });
+
+        // Act: Send invalid gender
+        const response = await testServer.getInstance().inject({
+          method: 'PATCH',
+          url: '/api/users/me',
+          headers: {
+            Cookie: `session=${sessionToken}`,
+          },
+          payload: {
+            gender: 'invalid-value',
+          },
+        });
+
+        // Assert
+        expect(response.statusCode).toBe(400);
+        const body = JSON.parse(response.body);
+        expect(body.error.code).toBe('VALIDATION_ERROR');
+        expect(body.error.message).toContain('gender');
+      });
+
+      it('returns 400 Bad Request for prefer-to-describe without description', async () => {
+        // Arrange: Create authenticated user
+        const { sessionToken } = await signUpAndSignIn({
+          firstName: 'Test',
+          lastName: 'User',
+          email: `missing-desc.${Date.now()}@example.com`,
+          password: 'TestPassword123!',
+        });
+
+        // Act: Send prefer-to-describe without genderDescription
+        const response = await testServer.getInstance().inject({
+          method: 'PATCH',
+          url: '/api/users/me',
+          headers: {
+            Cookie: `session=${sessionToken}`,
+          },
+          payload: {
+            gender: 'prefer-to-describe',
+          },
+        });
+
+        // Assert
+        expect(response.statusCode).toBe(400);
+        const body = JSON.parse(response.body);
+        expect(body.error.code).toBe('VALIDATION_ERROR');
+        expect(body.error.message).toContain('description');
+      });
+
+      it('returns 400 Bad Request for invalid dateOfBirth format', async () => {
+        // Arrange: Create authenticated user
+        const { sessionToken } = await signUpAndSignIn({
+          firstName: 'Test',
+          lastName: 'User',
+          email: `invalid-dob-format.${Date.now()}@example.com`,
+          password: 'TestPassword123!',
+        });
+
+        // Act: Send invalid date format
+        const response = await testServer.getInstance().inject({
+          method: 'PATCH',
+          url: '/api/users/me',
+          headers: {
+            Cookie: `session=${sessionToken}`,
+          },
+          payload: {
+            dateOfBirth: '05/15/1990', // Wrong format
+          },
+        });
+
+        // Assert
+        expect(response.statusCode).toBe(400);
+        const body = JSON.parse(response.body);
+        expect(body.error.code).toBe('VALIDATION_ERROR');
+        expect(body.error.message).toContain('YYYY-MM-DD');
+      });
+
+      it('returns 400 Bad Request for dateOfBirth age < 13', async () => {
+        // Arrange: Create authenticated user
+        const { sessionToken } = await signUpAndSignIn({
+          firstName: 'Test',
+          lastName: 'User',
+          email: `dob-too-young.${Date.now()}@example.com`,
+          password: 'TestPassword123!',
+        });
+
+        // Calculate a date that makes user 12 years old
+        const today = new Date();
+        const twelveYearsAgo = new Date(
+          today.getFullYear() - 12,
+          today.getMonth(),
+          today.getDate() + 1,
+        );
+        const dobTooYoung = twelveYearsAgo.toISOString().split('T')[0];
+
+        // Act: Send date of birth for someone under 13
+        const response = await testServer.getInstance().inject({
+          method: 'PATCH',
+          url: '/api/users/me',
+          headers: {
+            Cookie: `session=${sessionToken}`,
+          },
+          payload: {
+            dateOfBirth: dobTooYoung,
+          },
+        });
+
+        // Assert
+        expect(response.statusCode).toBe(400);
+        const body = JSON.parse(response.body);
+        expect(body.error.code).toBe('VALIDATION_ERROR');
+        expect(body.error.message).toContain('13');
+      });
+
+      it('returns 400 Bad Request for dateOfBirth age > 130', async () => {
+        // Arrange: Create authenticated user
+        const { sessionToken } = await signUpAndSignIn({
+          firstName: 'Test',
+          lastName: 'User',
+          email: `dob-too-old.${Date.now()}@example.com`,
+          password: 'TestPassword123!',
+        });
+
+        // Act: Send date of birth for someone over 130 years old
+        const response = await testServer.getInstance().inject({
+          method: 'PATCH',
+          url: '/api/users/me',
+          headers: {
+            Cookie: `session=${sessionToken}`,
+          },
+          payload: {
+            dateOfBirth: '1890-01-01',
+          },
+        });
+
+        // Assert
+        expect(response.statusCode).toBe(400);
+        const body = JSON.parse(response.body);
+        expect(body.error.code).toBe('VALIDATION_ERROR');
+        expect(body.error.message).toContain('130');
+      });
+
+      it('returns 400 Bad Request for invalid phoneNumber format', async () => {
+        // Arrange: Create authenticated user
+        const { sessionToken } = await signUpAndSignIn({
+          firstName: 'Test',
+          lastName: 'User',
+          email: `invalid-phone.${Date.now()}@example.com`,
+          password: 'TestPassword123!',
+        });
+
+        // Act: Send invalid phone number (missing +, wrong format)
+        const response = await testServer.getInstance().inject({
+          method: 'PATCH',
+          url: '/api/users/me',
+          headers: {
+            Cookie: `session=${sessionToken}`,
+          },
+          payload: {
+            phoneNumber: '415-555-2671', // Not E.164 format
+          },
+        });
+
+        // Assert
+        expect(response.statusCode).toBe(400);
+        const body = JSON.parse(response.body);
+        expect(body.error.code).toBe('VALIDATION_ERROR');
+        expect(body.error.message).toContain('E.164');
+      });
+
+      it('returns 400 Bad Request for address missing required field', async () => {
+        // Arrange: Create authenticated user
+        const { sessionToken } = await signUpAndSignIn({
+          firstName: 'Test',
+          lastName: 'User',
+          email: `incomplete-address.${Date.now()}@example.com`,
+          password: 'TestPassword123!',
+        });
+
+        // Act: Send address missing city (required field)
+        const response = await testServer.getInstance().inject({
+          method: 'PATCH',
+          url: '/api/users/me',
+          headers: {
+            Cookie: `session=${sessionToken}`,
+          },
+          payload: {
+            address: {
+              country: 'US',
+              street: '123 Main St',
+              postalCode: '94102',
+              // Missing city
+            },
+          },
+        });
+
+        // Assert
+        expect(response.statusCode).toBe(400);
+        const body = JSON.parse(response.body);
+        expect(body.error.code).toBe('VALIDATION_ERROR');
+        expect(body.error.message).toContain('city');
+      });
+
+      it('returns 400 Bad Request for invalid country code in address', async () => {
+        // Arrange: Create authenticated user
+        const { sessionToken } = await signUpAndSignIn({
+          firstName: 'Test',
+          lastName: 'User',
+          email: `invalid-country.${Date.now()}@example.com`,
+          password: 'TestPassword123!',
+        });
+
+        // Act: Send address with invalid country code (not ISO 3166-1 alpha-2)
+        const response = await testServer.getInstance().inject({
+          method: 'PATCH',
+          url: '/api/users/me',
+          headers: {
+            Cookie: `session=${sessionToken}`,
+          },
+          payload: {
+            address: {
+              country: 'USA', // Should be 'US' (2 letters)
+              street: '123 Main St',
+              city: 'San Francisco',
+              state: 'CA',
+              postalCode: '94102',
+            },
+          },
+        });
+
+        // Assert
+        expect(response.statusCode).toBe(400);
+        const body = JSON.parse(response.body);
+        expect(body.error.code).toBe('VALIDATION_ERROR');
+        expect(body.error.message).toContain('country');
+      });
+
+      it('returns 200 OK and updates multiple extended fields together', async () => {
+        // Arrange: Create authenticated user
+        const { sessionToken } = await signUpAndSignIn({
+          firstName: 'Test',
+          lastName: 'User',
+          email: `multiple-fields.${Date.now()}@example.com`,
+          password: 'TestPassword123!',
+        });
+
+        // Act: Update multiple fields
+        const response = await testServer.getInstance().inject({
+          method: 'PATCH',
+          url: '/api/users/me',
+          headers: {
+            Cookie: `session=${sessionToken}`,
+          },
+          payload: {
+            firstName: 'Updated',
+            gender: 'non-binary',
+            dateOfBirth: '1995-08-20',
+            phoneNumber: '+442071234567',
+            address: {
+              country: 'GB',
+              street: '10 Downing Street',
+              city: 'London',
+              postalCode: 'SW1A 2AA',
+            },
+          },
+        });
+
+        // Assert
+        expect(response.statusCode).toBe(200);
+        const body = JSON.parse(response.body);
+        expect(body.firstName).toBe('Updated');
+        expect(body.gender).toBe('non-binary');
+        expect(body.dateOfBirth).toBe('1995-08-20');
+        expect(body.phoneNumber).toBe('+442071234567');
+        expect(body.address.country).toBe('GB');
+        expect(body.address.city).toBe('London');
+      });
+
+      it('verifies extended fields are returned in GET /api/users/me', async () => {
+        // Arrange: Create authenticated user with extended fields
+        const { sessionToken } = await signUpAndSignIn({
+          firstName: 'Test',
+          lastName: 'User',
+          email: `verify-get.${Date.now()}@example.com`,
+          password: 'TestPassword123!',
+        });
+
+        // First, update the profile with extended fields
+        await testServer.getInstance().inject({
+          method: 'PATCH',
+          url: '/api/users/me',
+          headers: {
+            Cookie: `session=${sessionToken}`,
+          },
+          payload: {
+            gender: 'male',
+            dateOfBirth: '1988-03-10',
+            phoneNumber: '+61412345678',
+            address: {
+              country: 'AU',
+              street: '1 Sydney Place',
+              city: 'Sydney',
+              state: 'NSW',
+              postalCode: '2000',
+            },
+          },
+        });
+
+        // Act: GET the profile
+        const response = await testServer.getInstance().inject({
+          method: 'GET',
+          url: '/api/users/me',
+          headers: {
+            Cookie: `session=${sessionToken}`,
+          },
+        });
+
+        // Assert: Extended fields are returned
+        expect(response.statusCode).toBe(200);
+        const body = JSON.parse(response.body);
+        expect(body.gender).toBe('male');
+        expect(body.dateOfBirth).toBe('1988-03-10');
+        expect(body.phoneNumber).toBe('+61412345678');
+        expect(body.address.country).toBe('AU');
+        expect(body.address.city).toBe('Sydney');
+      });
+    });
   });
 });
