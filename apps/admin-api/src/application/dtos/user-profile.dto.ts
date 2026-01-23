@@ -1,3 +1,5 @@
+import { type Gender, type Address } from '@my-workspace/validation';
+
 /**
  * User profile response DTO
  *
@@ -60,13 +62,48 @@ export interface UserProfileResponse {
    * ISO 8601 timestamp of last profile update
    */
   updatedAt: string;
+
+  // Extended profile fields
+  /**
+   * User's gender identity (optional)
+   * One of: 'male', 'female', 'non-binary', 'prefer-not-to-say', 'prefer-to-describe'
+   */
+  gender?: Gender;
+
+  /**
+   * User's custom gender description (optional)
+   * Required when gender is 'prefer-to-describe', otherwise ignored
+   * Max 100 characters
+   */
+  genderDescription?: string;
+
+  /**
+   * User's date of birth (optional)
+   * ISO 8601 date format (YYYY-MM-DD)
+   * Must be in the past and user must be 13-130 years old
+   */
+  dateOfBirth?: string;
+
+  /**
+   * User's phone number (optional)
+   * E.164 format (e.g., +14155552671)
+   * Internationally valid phone number
+   */
+  phoneNumber?: string;
+
+  /**
+   * User's address (optional)
+   * Country-specific validation with "all or nothing" constraint
+   * All address fields required if address is provided
+   */
+  address?: Address;
 }
 
 /**
  * Update profile request DTO
  *
  * Represents the data that can be updated by a user on their profile.
- * Only firstName and lastName are currently updateable by users.
+ * All fields are optional - allows partial updates.
  *
  * Role and status changes require admin permissions and use separate endpoints.
  */
@@ -82,4 +119,39 @@ export interface UpdateProfileRequest {
    * Must match validation rules: 1-50 characters, alphabetic + spaces/hyphens/apostrophes
    */
   lastName?: string;
+
+  // Extended profile fields
+  /**
+   * User's gender identity (optional)
+   * One of: 'male', 'female', 'non-binary', 'prefer-not-to-say', 'prefer-to-describe'
+   */
+  gender?: Gender;
+
+  /**
+   * User's custom gender description (optional)
+   * Required when gender is 'prefer-to-describe', otherwise ignored
+   * Max 100 characters
+   */
+  genderDescription?: string;
+
+  /**
+   * User's date of birth (optional)
+   * ISO 8601 date format (YYYY-MM-DD)
+   * Must be in the past and user must be 13-130 years old
+   */
+  dateOfBirth?: string;
+
+  /**
+   * User's phone number (optional)
+   * E.164 format (e.g., +14155552671)
+   * Internationally valid phone number
+   */
+  phoneNumber?: string;
+
+  /**
+   * User's address (optional)
+   * Country-specific validation with "all or nothing" constraint
+   * All address fields required if address is provided
+   */
+  address?: Address;
 }
