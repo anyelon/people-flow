@@ -1580,5 +1580,167 @@ describe('Users API Endpoint Protection (US5)', () => {
         expect(body.address.city).toBe('San Francisco');
       });
     });
+
+    describe('data round-trip (T024)', () => {
+      it('preserves all fields through post → get → post cycle', async () => {
+        // Arrange: Create authenticated user
+        const { sessionToken } = await signUpAndSignIn({
+          firstName: 'Test',
+          lastName: 'User',
+          email: `roundtrip.${Date.now()}@example.com`,
+          password: 'TestPassword123!',
+        });
+
+        // Post 1: Set initial profile data
+        const initialData = {
+          gender: 'non-binary' as const,
+          genderDescription: 'Genderfluid',
+          dateOfBirth: '1995-07-20',
+          phoneNumber: '+14155552671',
+          address: {
+            country: 'US',
+            street: '456 Market St',
+            street2: 'Suite 100',
+            city: 'San Francisco',
+            state: 'CA',
+            postalCode: '94103',
+          },
+        };
+
+        const post1Response = await testServer.getInstance().inject({
+          method: 'PATCH',
+          url: '/api/users/me',
+          headers: {
+            Cookie: `session=${sessionToken}`,
+          },
+          payload: initialData,
+        });
+        expect(post1Response.statusCode).toBe(200);
+
+        // Get: Retrieve profile data
+        const getResponse = await testServer.getInstance().inject({
+          method: 'GET',
+          url: '/api/users/me',
+          headers: {
+            Cookie: `session=${sessionToken}`,
+          },
+        });
+        expect(getResponse.statusCode).toBe(200);
+        const retrievedData = JSON.parse(getResponse.body);
+
+        // Verify all fields match
+        expect(retrievedData.gender).toBe(initialData.gender);
+        expect(retrievedData.genderDescription).toBe(
+          initialData.genderDescription,
+        );
+        expect(retrievedData.dateOfBirth).toBe(initialData.dateOfBirth);
+        expect(retrievedData.phoneNumber).toBe(initialData.phoneNumber);
+        expect(retrievedData.address.country).toBe(initialData.address.country);
+        expect(retrievedData.address.street).toBe(initialData.address.street);
+        expect(retrievedData.address.street2).toBe(initialData.address.street2);
+        expect(retrievedData.address.city).toBe(initialData.address.city);
+        expect(retrievedData.address.state).toBe(initialData.address.state);
+        expect(retrievedData.address.postalCode).toBe(
+          initialData.address.postalCode,
+        );
+
+        // Post 2: Update with slightly different data
+        const updatedData = {
+          gender: 'female' as const,
+          dateOfBirth: '1992-03-15',
+          phoneNumber: '+16135551234',
+          address: {
+            country: 'CA',
+            street: '789 King St',
+            city: 'Ottawa',
+            state: 'ON',
+            postalCode: 'K1A 0B1',
+          },
+        };
+
+        const post2Response = await testServer.getInstance().inject({
+          method: 'PATCH',
+          url: '/api/users/me',
+          headers: {
+            Cookie: `session=${sessionToken}`,
+          },
+          payload: updatedData,
+        });
+        expect(post2Response.statusCode).toBe(200);
+
+        // Get again: Verify updated data
+        const finalGetResponse = await testServer.getInstance().inject({
+          method: 'GET',
+          url: '/api/users/me',
+          headers: {
+            Cookie: `session=${sessionToken}`,
+          },
+        });
+        expect(finalGetResponse.statusCode).toBe(200);
+        const finalData = JSON.parse(finalGetResponse.body);
+
+        // Verify updated fields
+        expect(finalData.gender).toBe(updatedData.gender);
+        expect(finalData.dateOfBirth).toBe(updatedData.dateOfBirth);
+        expect(finalData.phoneNumber).toBe(updatedData.phoneNumber);
+        expect(finalData.address.country).toBe(updatedData.address.country);
+        expect(finalData.address.street).toBe(updatedData.address.street);
+        expect(finalData.address.city).toBe(updatedData.address.city);
+        expect(finalData.address.state).toBe(updatedData.address.state);
+        expect(finalData.address.postalCode).toBe(
+          updatedData.address.postalCode,
+        );
+
+        // Verify genderDescription was cleared (not sent in second update)
+        expect(finalData.genderDescription).toBeUndefined();
+      });
+
+      it('preserves special characters through round-trip', async () => {
+        // Arrange: Create authenticated user
+        const { sessionToken } = await signUpAndSignIn({
+          firstName: 'Test',
+          lastName: 'User',
+          email: `special-chars.${Date.now()}@example.com`,
+          password: 'TestPassword123!',
+        });
+
+        // Post: Data with special characters
+        const specialCharsData = {
+          address: {
+            country: 'FR',
+            street: "Café René - 123 Rue de l'École",
+            city: 'Paris',
+            postalCode: '75001',
+          },
+        };
+
+        const postResponse = await testServer.getInstance().inject({
+          method: 'PATCH',
+          url: '/api/users/me',
+          headers: {
+            Cookie: `session=${sessionToken}`,
+          },
+          payload: specialCharsData,
+        });
+        expect(postResponse.statusCode).toBe(200);
+
+        // Get: Retrieve and verify special characters preserved
+        const getResponse = await testServer.getInstance().inject({
+          method: 'GET',
+          url: '/api/users/me',
+          headers: {
+            Cookie: `session=${sessionToken}`,
+          },
+        });
+        expect(getResponse.statusCode).toBe(200);
+        const retrievedData = JSON.parse(getResponse.body);
+
+        // Verify special characters preserved (Unicode NFC normalization)
+        expect(retrievedData.address.street).toBe(
+          specialCharsData.address.street,
+        );
+        expect(retrievedData.address.city).toBe(specialCharsData.address.city);
+      });
+    });
   });
 });
