@@ -9,6 +9,7 @@ import {
   parseE164ToUI,
   formatUIToE164,
   normalizePhoneInput,
+  validatePhoneInput,
   type PhoneUIState,
 } from './phone-formatter';
 
@@ -264,6 +265,87 @@ describe('phone-formatter', () => {
 
       expect(phoneState.country).toBe('US');
       expect(phoneState.number).toBe('4155552671');
+    });
+  });
+
+  describe('validatePhoneInput', () => {
+    it('should pass validation for valid US phone number', () => {
+      const result = validatePhoneInput('US', '4155552671');
+
+      expect(result.success).toBe(true);
+    });
+
+    it('should pass validation for valid UK phone number', () => {
+      const result = validatePhoneInput('GB', '2071234567');
+
+      expect(result.success).toBe(true);
+    });
+
+    it('should pass validation for valid Canadian phone number', () => {
+      const result = validatePhoneInput('CA', '6135551234');
+
+      expect(result.success).toBe(true);
+    });
+
+    it('should fail for empty national number', () => {
+      const result = validatePhoneInput('US', '');
+
+      expect(result.success).toBe(false);
+      if (!result.success) {
+        expect(result.error.message).toContain('Phone number');
+      }
+    });
+
+    it('should fail for invalid country code', () => {
+      const result = validatePhoneInput('XX', '1234567890');
+
+      expect(result.success).toBe(false);
+      if (!result.success) {
+        expect(result.error.message).toContain('XX');
+      }
+    });
+
+    it('should fail for too few digits (US)', () => {
+      const result = validatePhoneInput('US', '123');
+
+      expect(result.success).toBe(false);
+      if (!result.success) {
+        expect(result.error.message).toContain('United States');
+        expect(result.error.message).toContain('valid');
+      }
+    });
+
+    it('should fail for too many digits (US)', () => {
+      const result = validatePhoneInput('US', '41555526711234567890');
+
+      expect(result.success).toBe(false);
+      if (!result.success) {
+        expect(result.error.message).toContain('United States');
+      }
+    });
+
+    it('should fail for invalid format with letters', () => {
+      const result = validatePhoneInput('US', '415555ABCD');
+
+      expect(result.success).toBe(false);
+      if (!result.success) {
+        expect(result.error.message).toContain('United States');
+      }
+    });
+
+    it('should normalize formatting characters before validation', () => {
+      const result = validatePhoneInput('US', '(415) 555-2671');
+
+      expect(result.success).toBe(true);
+    });
+
+    it('should fail for wrong country (US number with GB country)', () => {
+      const result = validatePhoneInput('GB', '4155552671');
+
+      expect(result.success).toBe(false);
+      if (!result.success) {
+        expect(result.error.message).toContain('United Kingdom');
+      }
     });
   });
 });

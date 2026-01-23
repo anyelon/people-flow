@@ -7,7 +7,11 @@
  * Uses libphonenumber-js for validation and country detection.
  */
 
-import { parsePhoneNumber, isValidPhoneNumber } from 'libphonenumber-js';
+import {
+  parsePhoneNumber,
+  isValidPhoneNumber,
+  type CountryCode,
+} from 'libphonenumber-js';
 
 /**
  * Result type for phone formatter operations
@@ -183,4 +187,108 @@ export function normalizePhoneInput(input: string): string {
   const digitsOnly = input.replace(/\D/g, '');
 
   return hasLeadingPlus ? `+${digitsOnly}` : digitsOnly;
+}
+
+/**
+ * Validate phone input for a specific country
+ *
+ * Validates that a national number is valid for the given country code.
+ * Normalizes formatting characters before validation.
+ *
+ * @param countryCode - ISO 3166-1 alpha-2 country code (e.g., 'US', 'GB')
+ * @param nationalNumber - National phone number (digits with optional formatting)
+ * @returns Result with error message if invalid
+ *
+ * @example
+ * validatePhoneInput('US', '4155552671')  // { success: true }
+ * validatePhoneInput('US', '123')  // { success: false, error: '...' }
+ * validatePhoneInput('US', '(415) 555-2671')  // { success: true } - auto-normalized
+ */
+export function validatePhoneInput(
+  countryCode: string,
+  nationalNumber: string,
+): Result<void> {
+  if (!nationalNumber || !nationalNumber.trim()) {
+    return {
+      success: false,
+      error: new Error('Phone number cannot be empty'),
+    };
+  }
+
+  if (!countryCode || countryCode.trim().length !== 2) {
+    return {
+      success: false,
+      error: new Error('Invalid country code'),
+    };
+  }
+
+  // Normalize input (remove formatting characters)
+  const normalized = normalizePhoneInput(nationalNumber);
+
+  // Try to parse the phone number with libphonenumber-js
+  try {
+    const phoneNumber = parsePhoneNumber(normalized, {
+      defaultCountry: countryCode.toUpperCase() as CountryCode,
+    });
+
+    if (!phoneNumber) {
+      return {
+        success: false,
+        error: new Error(
+          `Please enter a valid phone number for ${getCountryName(countryCode)}`,
+        ),
+      };
+    }
+
+    // Check if it's valid for the specified country
+    if (!phoneNumber.isValid()) {
+      return {
+        success: false,
+        error: new Error(
+          `Please enter a valid phone number for ${getCountryName(countryCode)}`,
+        ),
+      };
+    }
+
+    // Check if it matches the expected country
+    if (phoneNumber.country !== countryCode.toUpperCase()) {
+      return {
+        success: false,
+        error: new Error(
+          `Please enter a valid phone number for ${getCountryName(countryCode)}`,
+        ),
+      };
+    }
+
+    return { success: true, data: undefined };
+  } catch (error) {
+    return {
+      success: false,
+      error: new Error(
+        `Please enter a valid phone number for ${getCountryName(countryCode)}`,
+      ),
+    };
+  }
+}
+
+/**
+ * Get user-friendly country name from country code
+ *
+ * @param countryCode - ISO 3166-1 alpha-2 code
+ * @returns Country name
+ */
+function getCountryName(countryCode: string): string {
+  const names: Record<string, string> = {
+    US: 'United States',
+    GB: 'United Kingdom',
+    CA: 'Canada',
+    AU: 'Australia',
+    IN: 'India',
+    FR: 'France',
+    DE: 'Germany',
+    JP: 'Japan',
+    CN: 'China',
+  };
+
+  return names[countryCode.toUpperCase()] || countryCode.toUpperCase();
 }
