@@ -44,6 +44,7 @@ export function PersonalSection({ initialUser }: PersonalSectionProps) {
   const [error, setError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [isPersonalInfoValid, setIsPersonalInfoValid] = useState(true);
+  const [isContactInfoValid, setIsContactInfoValid] = useState(true);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -220,6 +221,7 @@ export function PersonalSection({ initialUser }: PersonalSectionProps) {
           onAddressChange={(newAddress) =>
             setAddress(newAddress as Address | undefined)
           }
+          onValidationChange={setIsContactInfoValid}
         />
 
         {/* Messages */}
@@ -244,7 +246,10 @@ export function PersonalSection({ initialUser }: PersonalSectionProps) {
           <Button type="button" variant="outline" onClick={handleCancel}>
             Cancel
           </Button>
-          <Button type="submit" disabled={saving || !isPersonalInfoValid}>
+          <Button
+            type="submit"
+            disabled={saving || !isPersonalInfoValid || !isContactInfoValid}
+          >
             {saving ? 'Saving...' : 'Save Changes'}
           </Button>
         </div>

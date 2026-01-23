@@ -8,6 +8,8 @@
 import {
   validateDateOfBirth,
   validateGenderDescription,
+  validatePhoneNumber,
+  validateAddress,
   type ValidationResult,
 } from './profile-field-validator';
 
@@ -167,6 +169,138 @@ describe('profile-field-validator', () => {
       expect(validResult.isValid).toBe(true);
       expect(invalidResult.isValid).toBe(false);
       expect(invalidResult.error).toBe('Error message');
+    });
+  });
+
+  describe('validatePhoneNumber', () => {
+    it('should pass validation for valid US phone number', () => {
+      const result = validatePhoneNumber('+14155552671');
+
+      expect(result.isValid).toBe(true);
+      expect(result.error).toBeUndefined();
+    });
+
+    it('should pass validation for valid UK phone number', () => {
+      const result = validatePhoneNumber('+442071234567');
+
+      expect(result.isValid).toBe(true);
+      expect(result.error).toBeUndefined();
+    });
+
+    it('should fail for empty string', () => {
+      const result = validatePhoneNumber('');
+
+      expect(result.isValid).toBe(false);
+      expect(result.error).toContain('Phone number');
+    });
+
+    it('should fail for invalid E.164 format (missing +)', () => {
+      const result = validatePhoneNumber('4155552671');
+
+      expect(result.isValid).toBe(false);
+      expect(result.error).toContain('format');
+    });
+
+    it('should fail for invalid phone number', () => {
+      const result = validatePhoneNumber('+1234');
+
+      expect(result.isValid).toBe(false);
+      expect(result.error).toContain('valid');
+    });
+  });
+
+  describe('validateAddress', () => {
+    it('should pass for empty address (optional)', () => {
+      const result = validateAddress({});
+
+      expect(result.isValid).toBe(true);
+      expect(result.error).toBeUndefined();
+    });
+
+    it('should pass for complete US address', () => {
+      const result = validateAddress({
+        country: 'US',
+        street: '123 Main St',
+        city: 'San Francisco',
+        state: 'CA',
+        postalCode: '94102',
+      });
+
+      expect(result.isValid).toBe(true);
+      expect(result.error).toBeUndefined();
+    });
+
+    it('should pass for complete UK address (no state required)', () => {
+      const result = validateAddress({
+        country: 'GB',
+        street: '10 Downing Street',
+        city: 'London',
+        postalCode: 'SW1A 2AA',
+      });
+
+      expect(result.isValid).toBe(true);
+      expect(result.error).toBeUndefined();
+    });
+
+    it('should fail for US address missing state', () => {
+      const result = validateAddress({
+        country: 'US',
+        street: '123 Main St',
+        city: 'San Francisco',
+        postalCode: '94102',
+      });
+
+      expect(result.isValid).toBe(false);
+      expect(result.error).toContain('required address fields');
+    });
+
+    it('should fail for partial address (missing city)', () => {
+      const result = validateAddress({
+        country: 'US',
+        street: '123 Main St',
+        postalCode: '94102',
+      });
+
+      expect(result.isValid).toBe(false);
+      expect(result.error).toContain('required address fields');
+    });
+
+    it('should fail for partial address (missing street)', () => {
+      const result = validateAddress({
+        country: 'US',
+        city: 'San Francisco',
+        state: 'CA',
+        postalCode: '94102',
+      });
+
+      expect(result.isValid).toBe(false);
+      expect(result.error).toContain('required address fields');
+    });
+
+    it('should fail for partial address (missing postalCode)', () => {
+      const result = validateAddress({
+        country: 'US',
+        street: '123 Main St',
+        city: 'San Francisco',
+        state: 'CA',
+      });
+
+      expect(result.isValid).toBe(false);
+      expect(result.error).toContain('required address fields');
+    });
+
+    it('should pass for address with optional street2', () => {
+      const result = validateAddress({
+        country: 'US',
+        street: '123 Main St',
+        street2: 'Apt 4B',
+        city: 'San Francisco',
+        state: 'CA',
+        postalCode: '94102',
+      });
+
+      expect(result.isValid).toBe(true);
+      expect(result.error).toBeUndefined();
     });
   });
 });

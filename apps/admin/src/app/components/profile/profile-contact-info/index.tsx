@@ -1,5 +1,6 @@
 'use client';
 
+import { useState, useEffect } from 'react';
 import {
   Card,
   CardContent,
@@ -10,31 +11,80 @@ import {
   Input,
 } from '@my-workspace/ui';
 import type { Address } from '@my-workspace/validation';
+import {
+  validatePhoneNumber,
+  validateAddress,
+} from '@/lib/profile-field-validator';
 
 interface ProfileContactInfoProps {
   phoneNumber?: string;
   address?: Address;
   onPhoneNumberChange: (phone: string) => void;
   onAddressChange: (address: Partial<Address>) => void;
+  onValidationChange?: (isValid: boolean) => void;
 }
 
 /**
  * Profile Contact Info Component
  *
- * Handles phone number and address fields.
+ * Handles phone number and address fields with real-time validation.
  * Address follows "all or nothing" constraint - all fields required if address is provided.
+ * Validates on blur and provides immediate feedback with error messages.
  */
 export function ProfileContactInfo({
   phoneNumber,
   address,
   onPhoneNumberChange,
   onAddressChange,
+  onValidationChange,
 }: ProfileContactInfoProps) {
+  const [phoneError, setPhoneError] = useState<string | undefined>();
+  const [addressError, setAddressError] = useState<string | undefined>();
+
+  // Notify parent of validation state changes
+  useEffect(() => {
+    const hasErrors = phoneError !== undefined || addressError !== undefined;
+    onValidationChange?.(!hasErrors);
+  }, [phoneError, addressError, onValidationChange]);
+
+  const handlePhoneBlur = () => {
+    // Only validate if field has content (field is optional)
+    if (phoneNumber && phoneNumber.trim()) {
+      const result = validatePhoneNumber(phoneNumber);
+      setPhoneError(result.isValid ? undefined : result.error);
+    } else {
+      setPhoneError(undefined);
+    }
+  };
+
+  const handlePhoneChange = (value: string) => {
+    onPhoneNumberChange(value);
+    // Clear error on change to give immediate feedback
+    if (phoneError && value) {
+      const result = validatePhoneNumber(value);
+      setPhoneError(result.isValid ? undefined : result.error);
+    } else if (!value) {
+      setPhoneError(undefined);
+    }
+  };
+
+  const handleAddressBlur = () => {
+    const result = validateAddress(address || {});
+    setAddressError(result.isValid ? undefined : result.error);
+  };
+
   const handleAddressFieldChange = (field: keyof Address, value: string) => {
-    onAddressChange({
+    const newAddress = {
       ...address,
       [field]: value,
-    });
+    };
+    onAddressChange(newAddress);
+
+    // Re-validate on change if there was an error
+    if (addressError) {
+      const result = validateAddress(newAddress);
+      setAddressError(result.isValid ? undefined : result.error);
+    }
   };
 
   return (
@@ -50,12 +100,24 @@ export function ProfileContactInfo({
             id="phoneNumber"
             type="tel"
             value={phoneNumber || ''}
-            onChange={(e) => onPhoneNumberChange(e.target.value)}
+            onChange={(e) => handlePhoneChange(e.target.value)}
+            onBlur={handlePhoneBlur}
             placeholder="+14155552671"
+            className={phoneError ? 'border-destructive' : undefined}
+            aria-invalid={phoneError ? 'true' : 'false'}
+            aria-describedby={
+              phoneError ? 'phoneNumber-error' : 'phoneNumber-hint'
+            }
           />
-          <p className="text-sm text-muted-foreground">
-            E.164 format (e.g., +14155552671)
-          </p>
+          {phoneError ? (
+            <p id="phoneNumber-error" className="text-sm text-destructive">
+              {phoneError}
+            </p>
+          ) : (
+            <p id="phoneNumber-hint" className="text-sm text-muted-foreground">
+              E.164 format (e.g., +14155552671)
+            </p>
+          )}
         </div>
 
         <div className="space-y-4">
@@ -64,6 +126,9 @@ export function ProfileContactInfo({
             <p className="text-sm text-muted-foreground">
               All address fields are required if you provide an address
             </p>
+            {addressError && (
+              <p className="text-sm text-destructive mt-2">{addressError}</p>
+            )}
           </div>
 
           <div className="space-y-2">
@@ -77,8 +142,10 @@ export function ProfileContactInfo({
                   e.target.value.toUpperCase(),
                 )
               }
+              onBlur={handleAddressBlur}
               placeholder="US"
               maxLength={2}
+              className={addressError ? 'border-destructive' : undefined}
             />
             <p className="text-sm text-muted-foreground">
               ISO 3166-1 alpha-2 code (e.g., US, GB, CA)
@@ -93,8 +160,10 @@ export function ProfileContactInfo({
               onChange={(e) =>
                 handleAddressFieldChange('street', e.target.value)
               }
+              onBlur={handleAddressBlur}
               placeholder="123 Main St"
               maxLength={200}
+              className={addressError ? 'border-destructive' : undefined}
             />
           </div>
 
@@ -106,6 +175,7 @@ export function ProfileContactInfo({
               onChange={(e) =>
                 handleAddressFieldChange('street2', e.target.value)
               }
+              onBlur={handleAddressBlur}
               placeholder="Apt 4B"
               maxLength={200}
             />
@@ -120,8 +190,10 @@ export function ProfileContactInfo({
                 onChange={(e) =>
                   handleAddressFieldChange('city', e.target.value)
                 }
+                onBlur={handleAddressBlur}
                 placeholder="San Francisco"
                 maxLength={100}
+                className={addressError ? 'border-destructive' : undefined}
               />
             </div>
 
@@ -133,8 +205,10 @@ export function ProfileContactInfo({
                 onChange={(e) =>
                   handleAddressFieldChange('state', e.target.value)
                 }
+                onBlur={handleAddressBlur}
                 placeholder="CA"
                 maxLength={100}
+                className={addressError ? 'border-destructive' : undefined}
               />
               <p className="text-sm text-muted-foreground">
                 Required for US, CA, AU, IN
@@ -150,8 +224,10 @@ export function ProfileContactInfo({
               onChange={(e) =>
                 handleAddressFieldChange('postalCode', e.target.value)
               }
+              onBlur={handleAddressBlur}
               placeholder="94102"
               maxLength={20}
+              className={addressError ? 'border-destructive' : undefined}
             />
           </div>
         </div>
