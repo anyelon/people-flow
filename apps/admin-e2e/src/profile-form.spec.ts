@@ -297,6 +297,198 @@ test.describe('Profile Form - Extended Fields', () => {
   });
 });
 
+test.describe('Profile Form - Validation Feedback (US3)', () => {
+  test.beforeEach(async ({ page }) => {
+    // Navigate to sign-up page and create new account
+    await page.goto('/signup');
+
+    const timestamp = Date.now();
+    const email = `e2e-validation-${timestamp}@example.com`;
+
+    await page.getByLabel('First Name').fill('Validation');
+    await page.getByLabel('Last Name').fill('Test');
+    await page.getByLabel('Email').fill(email);
+    await page.getByLabel('Password', { exact: true }).fill('TestPassword123!');
+    await page
+      .getByLabel('Confirm Password', { exact: true })
+      .fill('TestPassword123!');
+
+    await page.getByRole('button', { name: /sign up/i }).click();
+
+    // Wait for redirect to profile page after sign-up
+    await page.waitForURL('/profile');
+  });
+
+  test('should show error for future date of birth and clear on fix', async ({
+    page,
+  }) => {
+    // Enter future date
+    await page.getByLabel('Date of Birth').fill('2099-01-01');
+    await page.getByLabel('Date of Birth').blur();
+
+    // Assert: Error message shown
+    await expect(
+      page.getByText(/date of birth cannot be in the future/i),
+    ).toBeVisible();
+
+    // Assert: Save button disabled
+    const saveButton = page.getByRole('button', { name: /save/i });
+    await expect(saveButton).toBeDisabled();
+
+    // Fix the date
+    await page.getByLabel('Date of Birth').fill('1995-01-01');
+    await page.getByLabel('Date of Birth').blur();
+
+    // Assert: Error clears
+    await expect(
+      page.getByText(/date of birth cannot be in the future/i),
+    ).not.toBeVisible();
+
+    // Assert: Save button enabled
+    await expect(saveButton).toBeEnabled();
+  });
+
+  test('should show error for age < 13', async ({ page }) => {
+    // Calculate date for someone who is 10 years old
+    const today = new Date();
+    const tenYearsAgo = new Date(
+      today.getFullYear() - 10,
+      today.getMonth(),
+      today.getDate(),
+    );
+    const dateString = tenYearsAgo.toISOString().split('T')[0];
+
+    // Enter DOB for 10-year-old
+    await page.getByLabel('Date of Birth').fill(dateString);
+    await page.getByLabel('Date of Birth').blur();
+
+    // Assert: Error message shown
+    await expect(
+      page.getByText(/you must be at least 13 years old/i),
+    ).toBeVisible();
+
+    // Assert: Save button disabled
+    await expect(page.getByRole('button', { name: /save/i })).toBeDisabled();
+  });
+
+  test('should show error for age > 130', async ({ page }) => {
+    // Enter ancient date
+    await page.getByLabel('Date of Birth').fill('1800-01-01');
+    await page.getByLabel('Date of Birth').blur();
+
+    // Assert: Error message shown
+    await expect(page.getByText(/130 years/i)).toBeVisible();
+
+    // Assert: Save button disabled
+    await expect(page.getByRole('button', { name: /save/i })).toBeDisabled();
+  });
+
+  test('should show error for invalid phone format', async ({ page }) => {
+    // Enter phone without + prefix (invalid E.164)
+    await page.getByLabel('Phone Number').fill('4155552671');
+    await page.getByLabel('Phone Number').blur();
+
+    // Assert: Error message shown
+    await expect(
+      page.getByText(/phone number must be in e\.164 format/i),
+    ).toBeVisible();
+
+    // Assert: Save button disabled
+    await expect(page.getByRole('button', { name: /save/i })).toBeDisabled();
+
+    // Fix phone number
+    await page.getByLabel('Phone Number').fill('+14155552671');
+    await page.getByLabel('Phone Number').blur();
+
+    // Assert: Error clears
+    await expect(
+      page.getByText(/phone number must be in e\.164 format/i),
+    ).not.toBeVisible();
+
+    // Assert: Save button enabled
+    await expect(page.getByRole('button', { name: /save/i })).toBeEnabled();
+  });
+
+  test('should show error for incomplete address (all or nothing)', async ({
+    page,
+  }) => {
+    // Enter only some address fields
+    await page.getByLabel('Country', { exact: true }).fill('US');
+    await page.getByLabel('Street Address').fill('123 Main St');
+    // Leave city blank
+    await page.getByLabel('City').blur();
+
+    // Assert: Error message shown
+    await expect(
+      page.getByText(/please complete all required address fields/i),
+    ).toBeVisible();
+
+    // Assert: Save button disabled
+    await expect(page.getByRole('button', { name: /save/i })).toBeDisabled();
+
+    // Complete the address
+    await page.getByLabel('City').fill('San Francisco');
+    await page.getByLabel('State/Province/Region').fill('CA');
+    await page.getByLabel('Postal/ZIP Code').fill('94102');
+    await page.getByLabel('Postal/ZIP Code').blur();
+
+    // Assert: Error clears
+    await expect(
+      page.getByText(/please complete all required address fields/i),
+    ).not.toBeVisible();
+
+    // Assert: Save button enabled
+    await expect(page.getByRole('button', { name: /save/i })).toBeEnabled();
+  });
+
+  test('should show error for gender description when prefer-to-describe selected', async ({
+    page,
+  }) => {
+    // Select "Prefer to describe"
+    await page.getByLabel('Gender').click();
+    await page.getByRole('option', { name: /prefer to describe/i }).click();
+
+    // Leave description empty and blur
+    await page.getByLabel('Gender Description').blur();
+
+    // Assert: Error message shown
+    await expect(
+      page.getByText(/gender description is required/i),
+    ).toBeVisible();
+
+    // Assert: Save button disabled
+    await expect(page.getByRole('button', { name: /save/i })).toBeDisabled();
+
+    // Add description
+    await page.getByLabel('Gender Description').fill('Genderfluid');
+    await page.getByLabel('Gender Description').blur();
+
+    // Assert: Error clears
+    await expect(
+      page.getByText(/gender description is required/i),
+    ).not.toBeVisible();
+
+    // Assert: Save button enabled
+    await expect(page.getByRole('button', { name: /save/i })).toBeEnabled();
+  });
+
+  test('should allow empty optional fields without validation errors', async ({
+    page,
+  }) => {
+    // Don't fill any optional fields, just try to save
+    const saveButton = page.getByRole('button', { name: /save/i });
+
+    // Assert: No validation errors shown
+    await expect(page.getByText(/cannot be in the future/i)).not.toBeVisible();
+    await expect(page.getByText(/at least 13 years old/i)).not.toBeVisible();
+    await expect(page.getByText(/e\.164 format/i)).not.toBeVisible();
+    await expect(page.getByText(/required address fields/i)).not.toBeVisible();
+
+    // Assert: Save button enabled (no changes, but no errors)
+    await expect(saveButton).toBeEnabled();
+  });
+});
+
 test.describe('Profile Form - Update Existing Information (US2)', () => {
   test.beforeEach(async ({ page }) => {
     // Navigate to sign-up page and create new account
