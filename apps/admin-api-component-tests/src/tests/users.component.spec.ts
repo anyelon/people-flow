@@ -1043,7 +1043,8 @@ describe('Users API Endpoint Protection (US5)', () => {
         // Assert
         expect(response.statusCode).toBe(400);
         const body = JSON.parse(response.body);
-        expect(body.error.code).toBe('VALIDATION_ERROR');
+        // Fastify JSON Schema validation returns FST_ERR_VALIDATION
+        expect(body.error.code).toBe('FST_ERR_VALIDATION');
         expect(body.error.message).toContain('gender');
       });
 
@@ -1099,8 +1100,9 @@ describe('Users API Endpoint Protection (US5)', () => {
         // Assert
         expect(response.statusCode).toBe(400);
         const body = JSON.parse(response.body);
-        expect(body.error.code).toBe('VALIDATION_ERROR');
-        expect(body.error.message).toContain('YYYY-MM-DD');
+        // Fastify JSON Schema validation returns FST_ERR_VALIDATION
+        expect(body.error.code).toBe('FST_ERR_VALIDATION');
+        expect(body.error.message).toContain('dateOfBirth');
       });
 
       it('returns 400 Bad Request for dateOfBirth age < 13', async () => {

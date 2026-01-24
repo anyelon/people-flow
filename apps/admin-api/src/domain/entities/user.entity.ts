@@ -231,6 +231,15 @@ export class User {
         }
         newGender = genderToValidate;
         newGenderDescription = descriptionToValidate;
+
+        // Clear genderDescription if gender changes away from 'prefer-to-describe'
+        // This ensures the invariant: genderDescription only exists with 'prefer-to-describe'
+        if (
+          newGender !== 'prefer-to-describe' &&
+          updates.genderDescription === undefined
+        ) {
+          newGenderDescription = undefined;
+        }
       }
     }
 

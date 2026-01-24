@@ -288,9 +288,22 @@ describe('MongoUserRepository', () => {
             email: user.email.value,
             firstName: user.firstName,
             lastName: user.lastName,
+            displayName: user.displayName,
+            avatarURL: user.avatarURL,
             role: user.role,
             status: user.status,
+            metadata: user.metadata,
+            createdAt: expect.any(Date),
+            updatedAt: expect.any(Date),
           }),
+          // Extended profile fields are undefined, so they should be unset
+          $unset: {
+            gender: '',
+            genderDescription: '',
+            dateOfBirth: '',
+            phoneNumber: '',
+            address: '',
+          },
         },
       );
     });

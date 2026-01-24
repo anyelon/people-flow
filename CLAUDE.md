@@ -669,6 +669,27 @@ For detailed technology-specific guidelines, refer to these skill files in `.cla
 
 ## Recent Changes
 
+**2026-01-24** - RBAC Automatic Seeding on Application Startup:
+
+- **Critical Fix**: Added automatic RBAC role seeding to Fastify initialization in [main.ts:101-109](apps/admin-api/src/main.ts#L101-L109)
+- **Problem Solved**: Previously, RBAC roles (admin, user, guest) were only seeded in test environments (E2E tests, component tests)
+  - Development environment started with empty RBAC database
+  - New users assigned "user" role that didn't exist
+  - No admin role existed, preventing role creation and management
+  - Classic chicken-and-egg problem: need admin to create roles, but no admin exists
+- **Solution**: Application now checks if `rbac_roles` collection is empty on startup and seeds default roles automatically
+  - Runs after MongoDB connection, before Firebase Admin SDK initialization
+  - Uses existing `seedRBACRoles()` function from [seed-rbac.ts](apps/admin-api/src/infrastructure/database/seed-rbac.ts)
+  - Only inserts roles that don't already exist (idempotent operation)
+  - Logs seeding status and fails startup if seeding fails
+- **Default Roles Created**:
+  - **admin**: Full system access (read, write, list, delete on all entities)
+  - **user**: View-only + modify own profile
+  - **guest**: View-only public data
+- **Key Learning**: Application infrastructure (RBAC, permissions) must be initialized before accepting user requests
+  - Seeding on startup ensures development environment matches test and production environments
+  - Prevents silent failures where users have invalid roles
+
 **2026-01-22** - Profile Extended Fields Feature (002-profile-gender-dob):
 
 - **Implementation Complete**: Added gender, date of birth, phone number, and address fields to user profiles

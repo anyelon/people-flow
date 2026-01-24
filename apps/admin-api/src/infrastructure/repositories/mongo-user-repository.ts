@@ -165,9 +165,35 @@ export class MongoUserRepository implements UserRepository {
     try {
       const document = this.mapUserToDocument(user);
 
+      // Build $unset operation for optional fields that are undefined
+      const unsetFields: Record<string, ''> = {};
+      if (user.gender === undefined) {
+        unsetFields.gender = '';
+      }
+      if (user.genderDescription === undefined) {
+        unsetFields.genderDescription = '';
+      }
+      if (user.dateOfBirth === undefined) {
+        unsetFields.dateOfBirth = '';
+      }
+      if (user.phoneNumber === undefined) {
+        unsetFields.phoneNumber = '';
+      }
+      if (user.address === undefined) {
+        unsetFields.address = '';
+      }
+
+      // Build update operation with $set and optionally $unset
+      const updateOperation: Record<string, unknown> = {
+        $set: document,
+      };
+      if (Object.keys(unsetFields).length > 0) {
+        updateOperation.$unset = unsetFields;
+      }
+
       await this.collection.updateOne(
         { firebaseUID: user.firebaseUID },
-        { $set: document },
+        updateOperation,
       );
 
       return {
@@ -300,7 +326,7 @@ export class MongoUserRepository implements UserRepository {
    * @returns MongoDB document
    */
   private mapUserToDocument(user: User): UserDocument {
-    return {
+    const document: UserDocument = {
       firebaseUID: user.firebaseUID,
       email: user.email.value,
       firstName: user.firstName,
@@ -312,13 +338,27 @@ export class MongoUserRepository implements UserRepository {
       metadata: user.metadata,
       createdAt: user.createdAt,
       updatedAt: user.updatedAt,
-      // Extended profile fields
-      gender: user.gender,
-      genderDescription: user.genderDescription,
-      dateOfBirth: user.dateOfBirth,
-      phoneNumber: user.phoneNumber,
-      address: user.address,
     };
+
+    // Only include extended profile fields if they have values (not undefined)
+    // This prevents MongoDB schema validation errors for optional fields
+    if (user.gender !== undefined) {
+      document.gender = user.gender;
+    }
+    if (user.genderDescription !== undefined) {
+      document.genderDescription = user.genderDescription;
+    }
+    if (user.dateOfBirth !== undefined) {
+      document.dateOfBirth = user.dateOfBirth;
+    }
+    if (user.phoneNumber !== undefined) {
+      document.phoneNumber = user.phoneNumber;
+    }
+    if (user.address !== undefined) {
+      document.address = user.address;
+    }
+
+    return document;
   }
 
   /**

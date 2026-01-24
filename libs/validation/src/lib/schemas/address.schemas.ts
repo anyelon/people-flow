@@ -19,6 +19,10 @@ const COUNTRY_REQUIREMENTS: Record<
     requiresState: false,
     postalCodeRegex: /^[A-Z]{1,2}\d[A-Z\d]? ?\d[A-Z]{2}$/i,
   },
+  FR: {
+    requiresState: false,
+    postalCodeRegex: /^\d{5}$/,
+  },
   SG: {
     requiresState: false,
     postalCodeRegex: /^\d{6}$/,

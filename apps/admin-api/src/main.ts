@@ -5,6 +5,7 @@ import helmet from '@fastify/helmet';
 import rateLimit from '@fastify/rate-limit';
 import { getConfig } from '@my-workspace/config';
 import { connectToMongoDB } from './infrastructure/database/mongodb-connection';
+import { seedRBACRoles } from './infrastructure/database/seed-rbac';
 import { errorHandler } from './infrastructure/http/middlewares/error-handler';
 import { configureOpenAPI } from './infrastructure/http/openapi/openapi-spec';
 import { configureScalarUI } from './infrastructure/http/openapi/scalar-config';
@@ -96,6 +97,18 @@ async function main(): Promise<void> {
     );
     await connectToMongoDB(config.mongodb);
     fastify.log.info('MongoDB connected successfully');
+
+    // Seed RBAC roles if database is empty
+    fastify.log.info('Checking RBAC roles...');
+    try {
+      await seedRBACRoles(config.mongodb.uri, config.mongodb.database);
+      fastify.log.info('RBAC roles initialized successfully');
+    } catch (error) {
+      fastify.log.error(
+        `Failed to seed RBAC roles: ${error instanceof Error ? error.message : String(error)}`,
+      );
+      throw error;
+    }
 
     // Initialize Firebase Admin SDK
     fastify.log.info('Initializing Firebase Admin SDK...');
