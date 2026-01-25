@@ -15,9 +15,7 @@ export interface MongoDBConfig {
  * Connects to MongoDB with connection pooling
  * Implements singleton pattern to reuse connections
  */
-export async function connectToMongoDB(
-  config: MongoDBConfig
-): Promise<Db> {
+export async function connectToMongoDB(config: MongoDBConfig): Promise<Db> {
   if (db) {
     return db;
   }
@@ -149,6 +147,76 @@ async function createUsersCollectionValidation(db: Db): Promise<void> {
             status: {
               enum: ['active', 'suspended', 'deleted'],
               description: 'Account status',
+            },
+            // Extended profile fields (optional)
+            gender: {
+              enum: [
+                'male',
+                'female',
+                'non-binary',
+                'prefer-not-to-say',
+                'prefer-to-describe',
+              ],
+              description: 'User gender identity (optional)',
+            },
+            genderDescription: {
+              bsonType: 'string',
+              maxLength: 100,
+              description:
+                'Custom gender description (required when gender is prefer-to-describe)',
+            },
+            dateOfBirth: {
+              bsonType: 'string',
+              pattern: '^\\d{4}-\\d{2}-\\d{2}$',
+              description: 'Date of birth in ISO 8601 format (YYYY-MM-DD)',
+            },
+            phoneNumber: {
+              bsonType: 'string',
+              pattern: '^\\+[1-9]\\d{1,14}$',
+              description: 'Phone number in E.164 format (e.g., +14155552671)',
+            },
+            address: {
+              bsonType: 'object',
+              required: ['country', 'street', 'city', 'postalCode'],
+              properties: {
+                country: {
+                  bsonType: 'string',
+                  minLength: 2,
+                  maxLength: 2,
+                  pattern: '^[A-Z]{2}$',
+                  description: 'ISO 3166-1 alpha-2 country code (e.g., US, GB)',
+                },
+                street: {
+                  bsonType: 'string',
+                  minLength: 1,
+                  maxLength: 200,
+                  description: 'Street address',
+                },
+                street2: {
+                  bsonType: 'string',
+                  maxLength: 200,
+                  description: 'Additional street address (optional)',
+                },
+                city: {
+                  bsonType: 'string',
+                  minLength: 1,
+                  maxLength: 100,
+                  description: 'City name',
+                },
+                state: {
+                  bsonType: 'string',
+                  maxLength: 100,
+                  description:
+                    'State/province/region (required for US, CA, AU, IN)',
+                },
+                postalCode: {
+                  bsonType: 'string',
+                  minLength: 1,
+                  maxLength: 20,
+                  description: 'Postal/ZIP code',
+                },
+              },
+              description: 'User address (all fields required if provided)',
             },
           },
         },

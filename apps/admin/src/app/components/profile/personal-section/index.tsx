@@ -13,6 +13,9 @@ import {
 } from '@my-workspace/ui';
 import { updateProfileAction } from '@/lib/server/profile-actions';
 import type { UserProfile } from '@/lib/api-client';
+import type { Gender, Address } from '@my-workspace/validation';
+import { ProfilePersonalInfo } from '../profile-personal-info';
+import { ProfileContactInfo } from '../profile-contact-info';
 
 interface PersonalSectionProps {
   initialUser: UserProfile;
@@ -28,9 +31,20 @@ export function PersonalSection({ initialUser }: PersonalSectionProps) {
   const [user, setUser] = useState<UserProfile>(initialUser);
   const [firstName, setFirstName] = useState(initialUser.firstName);
   const [lastName, setLastName] = useState(initialUser.lastName);
+  const [gender, setGender] = useState<Gender | undefined>(initialUser.gender);
+  const [genderDescription, setGenderDescription] = useState(
+    initialUser.genderDescription || '',
+  );
+  const [dateOfBirth, setDateOfBirth] = useState(initialUser.dateOfBirth || '');
+  const [phoneNumber, setPhoneNumber] = useState(initialUser.phoneNumber || '');
+  const [address, setAddress] = useState<Address | undefined>(
+    initialUser.address,
+  );
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  const [isPersonalInfoValid, setIsPersonalInfoValid] = useState(true);
+  const [isContactInfoValid, setIsContactInfoValid] = useState(true);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -39,12 +53,36 @@ export function PersonalSection({ initialUser }: PersonalSectionProps) {
     setSuccessMessage(null);
 
     // Only send fields that have changed
-    const updates: { firstName?: string; lastName?: string } = {};
+    const updates: {
+      firstName?: string;
+      lastName?: string;
+      gender?: Gender;
+      genderDescription?: string;
+      dateOfBirth?: string;
+      phoneNumber?: string;
+      address?: Address;
+    } = {};
+
     if (firstName !== user.firstName) {
       updates.firstName = firstName;
     }
     if (lastName !== user.lastName) {
       updates.lastName = lastName;
+    }
+    if (gender !== user.gender) {
+      updates.gender = gender;
+    }
+    if (genderDescription !== (user.genderDescription || '')) {
+      updates.genderDescription = genderDescription;
+    }
+    if (dateOfBirth !== (user.dateOfBirth || '')) {
+      updates.dateOfBirth = dateOfBirth;
+    }
+    if (phoneNumber !== (user.phoneNumber || '')) {
+      updates.phoneNumber = phoneNumber;
+    }
+    if (JSON.stringify(address) !== JSON.stringify(user.address)) {
+      updates.address = address;
     }
 
     // If nothing changed, don't make request
@@ -60,6 +98,11 @@ export function PersonalSection({ initialUser }: PersonalSectionProps) {
       setUser(result.user);
       setFirstName(result.user.firstName);
       setLastName(result.user.lastName);
+      setGender(result.user.gender);
+      setGenderDescription(result.user.genderDescription || '');
+      setDateOfBirth(result.user.dateOfBirth || '');
+      setPhoneNumber(result.user.phoneNumber || '');
+      setAddress(result.user.address);
       setSuccessMessage('Profile updated successfully');
     } else {
       setError(result.error || 'Failed to update profile');
@@ -71,6 +114,11 @@ export function PersonalSection({ initialUser }: PersonalSectionProps) {
   const handleCancel = () => {
     setFirstName(user.firstName);
     setLastName(user.lastName);
+    setGender(user.gender);
+    setGenderDescription(user.genderDescription || '');
+    setDateOfBirth(user.dateOfBirth || '');
+    setPhoneNumber(user.phoneNumber || '');
+    setAddress(user.address);
     setError(null);
     setSuccessMessage(null);
   };
@@ -154,6 +202,28 @@ export function PersonalSection({ initialUser }: PersonalSectionProps) {
           </CardContent>
         </Card>
 
+        {/* Personal Information */}
+        <ProfilePersonalInfo
+          gender={gender}
+          genderDescription={genderDescription}
+          dateOfBirth={dateOfBirth}
+          onGenderChange={setGender}
+          onGenderDescriptionChange={setGenderDescription}
+          onDateOfBirthChange={setDateOfBirth}
+          onValidationChange={setIsPersonalInfoValid}
+        />
+
+        {/* Contact Information */}
+        <ProfileContactInfo
+          phoneNumber={phoneNumber}
+          address={address}
+          onPhoneNumberChange={setPhoneNumber}
+          onAddressChange={(newAddress) =>
+            setAddress(newAddress as Address | undefined)
+          }
+          onValidationChange={setIsContactInfoValid}
+        />
+
         {/* Messages */}
         {error && (
           <Card className="border-destructive">
@@ -176,7 +246,10 @@ export function PersonalSection({ initialUser }: PersonalSectionProps) {
           <Button type="button" variant="outline" onClick={handleCancel}>
             Cancel
           </Button>
-          <Button type="submit" disabled={saving}>
+          <Button
+            type="submit"
+            disabled={saving || !isPersonalInfoValid || !isContactInfoValid}
+          >
             {saving ? 'Saving...' : 'Save Changes'}
           </Button>
         </div>

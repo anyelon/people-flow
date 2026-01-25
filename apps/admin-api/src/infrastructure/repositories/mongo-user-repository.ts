@@ -8,6 +8,7 @@ import {
 import { User } from '../../domain/entities/user.entity';
 import { Email } from '../../domain/value-objects/email.vo';
 import { Result } from '../../domain/types/result';
+import { type Gender, type Address } from '@my-workspace/validation';
 
 /**
  * MongoDB document structure for users collection
@@ -25,6 +26,12 @@ interface UserDocument {
   metadata: Record<string, unknown>;
   createdAt: Date;
   updatedAt: Date;
+  // Extended profile fields
+  gender?: Gender;
+  genderDescription?: string;
+  dateOfBirth?: string;
+  phoneNumber?: string;
+  address?: Address;
 }
 
 /**
@@ -158,9 +165,35 @@ export class MongoUserRepository implements UserRepository {
     try {
       const document = this.mapUserToDocument(user);
 
+      // Build $unset operation for optional fields that are undefined
+      const unsetFields: Record<string, ''> = {};
+      if (user.gender === undefined) {
+        unsetFields.gender = '';
+      }
+      if (user.genderDescription === undefined) {
+        unsetFields.genderDescription = '';
+      }
+      if (user.dateOfBirth === undefined) {
+        unsetFields.dateOfBirth = '';
+      }
+      if (user.phoneNumber === undefined) {
+        unsetFields.phoneNumber = '';
+      }
+      if (user.address === undefined) {
+        unsetFields.address = '';
+      }
+
+      // Build update operation with $set and optionally $unset
+      const updateOperation: Record<string, unknown> = {
+        $set: document,
+      };
+      if (Object.keys(unsetFields).length > 0) {
+        updateOperation.$unset = unsetFields;
+      }
+
       await this.collection.updateOne(
         { firebaseUID: user.firebaseUID },
-        { $set: document },
+        updateOperation,
       );
 
       return {
@@ -293,7 +326,7 @@ export class MongoUserRepository implements UserRepository {
    * @returns MongoDB document
    */
   private mapUserToDocument(user: User): UserDocument {
-    return {
+    const document: UserDocument = {
       firebaseUID: user.firebaseUID,
       email: user.email.value,
       firstName: user.firstName,
@@ -306,6 +339,26 @@ export class MongoUserRepository implements UserRepository {
       createdAt: user.createdAt,
       updatedAt: user.updatedAt,
     };
+
+    // Only include extended profile fields if they have values (not undefined)
+    // This prevents MongoDB schema validation errors for optional fields
+    if (user.gender !== undefined) {
+      document.gender = user.gender;
+    }
+    if (user.genderDescription !== undefined) {
+      document.genderDescription = user.genderDescription;
+    }
+    if (user.dateOfBirth !== undefined) {
+      document.dateOfBirth = user.dateOfBirth;
+    }
+    if (user.phoneNumber !== undefined) {
+      document.phoneNumber = user.phoneNumber;
+    }
+    if (user.address !== undefined) {
+      document.address = user.address;
+    }
+
+    return document;
   }
 
   /**
@@ -336,6 +389,12 @@ export class MongoUserRepository implements UserRepository {
       metadata: document.metadata,
       createdAt: document.createdAt,
       updatedAt: document.updatedAt,
+      // Extended profile fields
+      gender: document.gender,
+      genderDescription: document.genderDescription,
+      dateOfBirth: document.dateOfBirth,
+      phoneNumber: document.phoneNumber,
+      address: document.address,
     });
   }
 }

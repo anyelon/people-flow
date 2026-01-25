@@ -634,6 +634,9 @@ For detailed technology-specific guidelines, refer to these skill files in `.cla
 
 ## Active Technologies
 
+- TypeScript 5.9, React 19, Next.js 16 (002-profile-gender-dob)
+- MongoDB document updates on existing User collection: (002-profile-gender-dob)
+
 **Backend Stack:**
 
 - Fastify web framework for admin-api REST API
@@ -665,6 +668,346 @@ For detailed technology-specific guidelines, refer to these skill files in `.cla
 - Permission checks in middleware (frontend and backend)
 
 ## Recent Changes
+
+**2026-01-24** - RBAC Automatic Seeding on Application Startup:
+
+- **Critical Fix**: Added automatic RBAC role seeding to Fastify initialization in [main.ts:101-109](apps/admin-api/src/main.ts#L101-L109)
+- **Problem Solved**: Previously, RBAC roles (admin, user, guest) were only seeded in test environments (E2E tests, component tests)
+  - Development environment started with empty RBAC database
+  - New users assigned "user" role that didn't exist
+  - No admin role existed, preventing role creation and management
+  - Classic chicken-and-egg problem: need admin to create roles, but no admin exists
+- **Solution**: Application now checks if `rbac_roles` collection is empty on startup and seeds default roles automatically
+  - Runs after MongoDB connection, before Firebase Admin SDK initialization
+  - Uses existing `seedRBACRoles()` function from [seed-rbac.ts](apps/admin-api/src/infrastructure/database/seed-rbac.ts)
+  - Only inserts roles that don't already exist (idempotent operation)
+  - Logs seeding status and fails startup if seeding fails
+- **Default Roles Created**:
+  - **admin**: Full system access (read, write, list, delete on all entities)
+  - **user**: View-only + modify own profile
+  - **guest**: View-only public data
+- **Key Learning**: Application infrastructure (RBAC, permissions) must be initialized before accepting user requests
+  - Seeding on startup ensures development environment matches test and production environments
+  - Prevents silent failures where users have invalid roles
+
+**2026-01-22** - Profile Extended Fields Feature (002-profile-gender-dob):
+
+- **Implementation Complete**: Added gender, date of birth, phone number, and address fields to user profiles
+- **Phase 1 - Shared Utilities** (T015-T016):
+  - Created `phone-formatter.ts` utility with E.164 parsing and formatting (30 tests)
+    - `parseE164ToUI()`: Extracts country code and national number from E.164 format
+    - `formatUIToE164()`: Combines country and national number to E.164
+    - `normalizePhoneInput()`: Removes formatting characters while preserving + sign
+    - Uses libphonenumber-js for validation and country detection
+  - Created `address-normalizer.ts` utility with country-specific validation (27 tests)
+    - `normalizeAddress()`: Unicode NFC normalization, trimming, case standardization
+    - `validateAddressFields()`: Country-specific rules (US, CA, AU, IN require state)
+    - `formatAddressForAPI()`: Form data to Address object conversion with validation
+- **Phase 2 - Backend Integration** (T007-T012):
+  - Extended User domain entity with 5 new optional fields
+  - Updated MongoDB schema validation with JSON Schema rules
+  - Extended PATCH /api/users/me endpoint with Zod validation
+  - Updated UserService and DTOs to include new fields
+  - Added 15 comprehensive component tests
+- **Phase 3 - Frontend Components** (T013-T015):
+  - Created `ProfilePersonalInfo` component with gender select and DOB input
+  - Created `ProfileContactInfo` component with phone and address form
+  - Updated `PersonalSection` to integrate both components
+  - Server Actions already support all new fields
+- **Phase 4 - Testing** (T020):
+  - Added 8 comprehensive E2E tests for profile form workflows
+  - Tests cover: adding all fields, partial fields, validation, cancel functionality
+
+**Key Patterns Established**:
+
+1. **Conditional UI Rendering**: Gender description field only shows when "Prefer to describe" selected
+
+   ```typescript
+   const showGenderDescription = gender === 'prefer-to-describe';
+   {showGenderDescription && <Input id="genderDescription" required={showGenderDescription} />}
+   ```
+
+2. **E.164 Phone Format**: All phone numbers stored in international E.164 format
+   - UI: User enters "(415) 555-2671"
+   - Normalized: "4155552671"
+   - API: "+14155552671" (E.164)
+   - Uses libphonenumber-js for parsing and validation
+
+3. **Address "All or Nothing" Constraint**: If any address field provided, all required fields must be provided
+   - Required: country, street, city, postalCode
+   - Optional: street2 (apartment/suite)
+   - Conditionally required: state (US, CA, AU, IN only)
+   - Validation enforced at both frontend and backend
+
+4. **Country-Specific Validation**: Address validation adapts based on selected country
+   - US/CA/AU/IN: Require state/province field
+   - GB/DE/JP/SG: State optional
+   - Postal code format validated per country (regex patterns)
+
+5. **Result Type Pattern**: Consistent error handling across utilities
+
+   ```typescript
+   type Result<T, E = Error> = { success: true; data: T } | { success: false; error: E };
+   ```
+
+6. **Partial Updates with Change Tracking**: Form only sends changed fields to API
+   - Compare each field with original user state
+   - Only add to updates object if value changed
+   - Reduces payload size and prevents unnecessary database writes
+
+**Key Learnings**:
+
+- **Address Type Optionality**: The Address type from @my-workspace/validation has all fields optional, so normalization functions must handle undefined properly
+- **Unicode NFC Normalization**: Applied to street, city, and other text fields to ensure consistent string representation
+- **State Management for Optional Fields**: Use `field || ''` for controlled inputs, `undefined` for omitted fields in API calls
+- **Conditional Form Validation**: Gender description becomes required only when gender is "prefer-to-describe"
+- **ISO Standards**:
+  - Country codes: ISO 3166-1 alpha-2 (US, GB, CA)
+  - Phone numbers: E.164 format (+[country][number])
+  - Date of birth: ISO 8601 format (YYYY-MM-DD)
+
+**Frontend Component Architecture**:
+
+- `profile/page.tsx` (Server Component): Fetches data server-side, passes to ProfileContent
+- `profile/profile-content.tsx` (Client Component): Tabs container, passes initialUser to sections
+- `components/profile/personal-section/` (Client Component): Manages state, handles save/cancel
+- `components/profile/profile-personal-info/` (Presentational): Gender and DOB fields
+- `components/profile/profile-contact-info/` (Presentational): Phone and address fields
+- `lib/server/profile-actions.ts` (Server Actions): getProfileServerSide, updateProfileAction
+
+**Testing Coverage**:
+
+- 30 unit tests (phone-formatter.spec.ts)
+- 27 unit tests (address-normalizer.spec.ts)
+- 15 component tests (users.component.spec.ts - extended fields)
+- 4 component tests (users.component.spec.ts - partial updates)
+- 2 component tests (users.component.spec.ts - data round-trip)
+- 8 E2E tests (profile-form.spec.ts - initial setup)
+- 4 E2E tests (profile-form.spec.ts - updates)
+- Total: 90 new tests
+
+**Phase 4 - Update Existing Information** (T022-T025):
+
+1. **Partial Updates**: Form intelligently sends only changed fields to API
+   - Compares each field with initial user state
+   - Only includes changed fields in PATCH request payload
+   - Backend merges changes with existing profile data
+   - Prevents accidental field resets
+
+2. **Field Preservation**: Unchanged fields remain intact across updates
+   - Updating phone doesn't reset gender or address
+   - Updating address city/postal preserves street and state
+   - Multiple fields can be updated together
+   - Component tests verify field isolation
+
+3. **Data Round-Trip Integrity**: Server preserves data through multiple requests
+   - POST → GET → POST → GET cycle tested
+   - All fields maintain exact values without corruption
+   - Special characters (Unicode) preserved with NFC normalization
+   - Optional fields (genderDescription) correctly cleared when omitted
+
+4. **Clear vs Update Behavior**:
+   - Sending field with value → Update
+   - Omitting field from payload → No change (preserve existing)
+   - Sending field with undefined → Implementation-specific (currently preserves)
+   - Note: shadcn/ui Select doesn't have built-in "clear" option yet
+
+**Key Update Patterns**:
+
+```typescript
+// Frontend: Only send changed fields
+const updates: Partial<UpdateData> = {};
+if (gender !== user.gender) {
+  updates.gender = gender;
+}
+if (phone !== user.phoneNumber) {
+  updates.phoneNumber = phone;
+}
+await updateProfileAction(updates);
+
+// Backend: Merge updates with existing data
+const updateResult = await user.updateProfile({
+  ...existingFields,
+  ...updates, // Only includes changed fields
+});
+```
+
+**Phase 5 - Real-Time Validation Feedback (US3)** (T026-T029):
+
+1. **Field-Level Validation Utility** (T026, T028):
+   - Created `profile-field-validator` with dedicated validation functions
+   - `validateDateOfBirth`: Future date, age < 13, age > 130 checks
+   - `validateGenderDescription`: Required when "prefer-to-describe", max 100 chars
+   - `validatePhoneNumber`: E.164 format validation using libphonenumber-js
+   - `validateAddress`: "All or nothing" validation (complete address or none)
+   - Returns `{ isValid: boolean; error?: string }` for UI display
+
+2. **onBlur Validation Pattern** (T026, T027):
+   - Validation triggers when user leaves field (blur event)
+   - Only validates if field has content (respects optional fields)
+   - Error clears immediately when user fixes the issue
+   - Parent component receives validation state via callback
+
+3. **Error Display** (T026, T027):
+   - Red border on invalid fields (`border-destructive`)
+   - Error message below field in red text (`text-destructive`)
+   - Replaces hint text when error present
+   - Accessible with `aria-invalid` and `aria-describedby`
+
+4. **Save Button Control** (T026, T027):
+   - Parent component aggregates validation state from all child components
+   - Save button disabled when any validation error present
+   - Prevents form submission with invalid data
+   - User gets immediate feedback
+
+5. **E2E Validation Tests** (T029):
+   - 7 test scenarios covering all validation rules
+   - Tests verify error display, button state, error clearing
+   - Tests follow user journey: enter invalid → see error → fix → error clears
+
+**Validation Architecture**:
+
+```typescript
+// Utility layer (apps/admin/src/lib/profile-field-validator.ts)
+export interface ValidationResult {
+  isValid: boolean;
+  error?: string;
+}
+
+export function validateDateOfBirth(dateOfBirth: string): ValidationResult {
+  // Uses shared Zod schema from @my-workspace/validation
+  // Returns user-friendly error messages
+}
+
+// Component layer (ProfilePersonalInfo)
+const [dateOfBirthError, setDateOfBirthError] = useState<string | undefined>();
+
+const handleDateOfBirthBlur = () => {
+  if (dateOfBirth && dateOfBirth.trim()) {
+    const result = validateDateOfBirth(dateOfBirth);
+    setDateOfBirthError(result.isValid ? undefined : result.error);
+  } else {
+    setDateOfBirthError(undefined);
+  }
+};
+
+// Notify parent of validation state
+useEffect(() => {
+  const hasErrors = dateOfBirthError !== undefined || genderDescriptionError !== undefined;
+  onValidationChange?.(!hasErrors);
+}, [dateOfBirthError, genderDescriptionError, onValidationChange]);
+
+// JSX with error display
+<Input
+  value={dateOfBirth || ''}
+  onChange={(e) => handleDateOfBirthChange(e.target.value)}
+  onBlur={handleDateOfBirthBlur}
+  className={dateOfBirthError ? 'border-destructive' : undefined}
+  aria-invalid={dateOfBirthError ? 'true' : 'false'}
+  aria-describedby={dateOfBirthError ? 'dateOfBirth-error' : 'dateOfBirth-hint'}
+/>
+{dateOfBirthError ? (
+  <p id="dateOfBirth-error" className="text-sm text-destructive">
+    {dateOfBirthError}
+  </p>
+) : (
+  <p id="dateOfBirth-hint" className="text-sm text-muted-foreground">
+    Must be between 13 and 130 years old
+  </p>
+)}
+
+// Parent component (PersonalSection)
+const [isPersonalInfoValid, setIsPersonalInfoValid] = useState(true);
+const [isContactInfoValid, setIsContactInfoValid] = useState(true);
+
+<ProfilePersonalInfo
+  {...props}
+  onValidationChange={setIsPersonalInfoValid}
+/>
+<ProfileContactInfo
+  {...props}
+  onValidationChange={setIsContactInfoValid}
+/>
+
+<Button
+  type="submit"
+  disabled={saving || !isPersonalInfoValid || !isContactInfoValid}
+>
+  {saving ? 'Saving...' : 'Save Changes'}
+</Button>
+```
+
+**Key Validation Patterns**:
+
+1. **Optional Field Validation**: Only validate if field has content
+
+   ```typescript
+   if (phoneNumber && phoneNumber.trim()) {
+     const result = validatePhoneNumber(phoneNumber);
+     setPhoneError(result.isValid ? undefined : result.error);
+   } else {
+     setPhoneError(undefined); // Clear error if empty (optional)
+   }
+   ```
+
+2. **Immediate Error Clearing**: Clear error on change if user is fixing
+
+   ```typescript
+   const handlePhoneChange = (value: string) => {
+     onPhoneNumberChange(value);
+     if (phoneError && value) {
+       const result = validatePhoneNumber(value);
+       setPhoneError(result.isValid ? undefined : result.error);
+     }
+   };
+   ```
+
+3. **Address "All or Nothing"**: If any field provided, all required fields must be complete
+   ```typescript
+   const hasAnyField = address.country || address.street || address.city || address.postalCode;
+   if (!hasAnyField) {
+     return { isValid: true }; // Empty address is valid
+   }
+   // Otherwise validate all required fields
+   ```
+
+**Test Coverage for Phase 5**:
+
+- 30 unit tests (profile-field-validator utility)
+- 10 unit tests (validatePhoneInput in phone-formatter)
+- 7 E2E tests (validation feedback scenarios)
+- **Total: 47 new validation tests**
+
+**Backend API Validation & Error Display** (T030, T031):
+
+1. **Backend Validation Tests** (T030):
+   - Component tests exist in `users.component.spec.ts` (lines 1022-1264)
+   - Tests verify API returns 400 with VALIDATION_ERROR for:
+     - Invalid gender value
+     - Missing gender description when "prefer-to-describe" selected
+     - Invalid DOB format (MM/DD/YYYY instead of YYYY-MM-DD)
+     - DOB age < 13 years
+     - DOB age > 130 years
+     - Invalid phone number format (not E.164)
+     - Incomplete address (missing required fields)
+     - Invalid country code (not ISO 3166-1 alpha-2)
+   - Backend returns first validation error with clear message
+   - Error format: `{ error: { message, code: "VALIDATION_ERROR", statusCode: 400 } }`
+
+2. **Frontend Error Display** (T031):
+   - PersonalSection component displays API errors in red Card (lines 228-234)
+   - Success messages displayed in green Card (lines 236-242)
+   - Errors from updateProfileAction automatically shown to user
+   - Error clears when form is resubmitted successfully
+   - Pattern: Backend validation is last line of defense (frontend prevents most errors)
+
+**Key Learning - Validation Layers**:
+
+- **Frontend validation**: Real-time feedback on blur, prevents submission of invalid data
+- **Backend validation**: Source of truth, catches edge cases and bypass attempts
+- **Double validation**: Frontend improves UX, backend ensures data integrity
+- Frontend and backend use same shared Zod schemas from `@my-workspace/validation`
+- Users rarely see backend validation errors due to frontend prevention
 
 **2026-01-22** (critical fix) - Next.js Dev Mode Overlay Blocking E2E Tests:
 

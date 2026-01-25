@@ -12,6 +12,7 @@
 
 import { cookies } from 'next/headers';
 import type { UserProfile } from '@/lib/api-client';
+import type { Gender, Address } from '@my-workspace/validation';
 
 // Lazy initialization of API base URL
 // Uses NEXT_PUBLIC_API_URL environment variable
@@ -98,7 +99,7 @@ export async function getProfileServerSide(): Promise<ProfileResult> {
 /**
  * Update user profile
  *
- * Server Action to update user's firstName and/or lastName.
+ * Server Action to update user profile fields.
  * This function can be called directly from form actions.
  *
  * @param data - Profile update data
@@ -107,6 +108,11 @@ export async function getProfileServerSide(): Promise<ProfileResult> {
 export async function updateProfileAction(data: {
   firstName?: string;
   lastName?: string;
+  gender?: Gender;
+  genderDescription?: string;
+  dateOfBirth?: string;
+  phoneNumber?: string;
+  address?: Address;
 }): Promise<ProfileResult> {
   try {
     const cookieStore = await cookies();

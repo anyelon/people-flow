@@ -66,6 +66,7 @@ entire classes of bugs.
 ### III. Test-Driven Development
 
 Tests MUST be written before implementation. The Red-Green-Refactor cycle is mandatory:
+
 1. **Red**: Write a failing test for desired behavior (NO production code until failing test exists)
 2. **Green**: Write MINIMUM code to make the test pass (resist over-engineering)
 3. **Refactor**: Assess code for improvement opportunities (only refactor if it adds value)
@@ -79,15 +80,23 @@ except for network calls.
 **Test Naming**: Avoid word "should" in tests. Good: "throws when input is invalid". Bad: "should
 throw when input is invalid". Structure tests with clear "arrange", "act", "assert" comments.
 
+**Test Organization by Layer**:
+
+- **Unit Tests**: Co-located with source code as `.spec.ts` or `.test.ts` files (e.g., `lib/validator.spec.ts`, `schemas/user.schemas.spec.ts`)
+- **Component/Integration Tests**: Stored in dedicated, separate test apps (e.g., `apps/admin-api-component-tests/src/tests/`) for realistic infrastructure testing with testcontainers, databases, and external services
+- **E2E Tests**: Stored in dedicated E2E test apps (e.g., `apps/admin-e2e/`) for complete user workflow validation
+
 **Rationale**: TDD ensures testable, modular code. Writing tests first clarifies requirements,
 prevents over-engineering, and produces comprehensive test suites enabling confident changes.
-Behavior-driven testing prevents brittle tests tied to implementation details.
+Behavior-driven testing prevents brittle tests tied to implementation details. Separating component
+tests into dedicated apps allows realistic infrastructure testing without polluting application code.
 
 ### IV. Component Architecture
 
 React components MUST follow these rules:
+
 - Server components by default (Next.js App Router); add `'use client'` only when necessary
-- One component per file with co-located tests in `specs/` or `__tests__/`
+- One component per file with co-located tests as `.spec.ts` or `.test.ts` files next to source (not in separate `specs/` or `__tests__/` directories)
 - Props interfaces explicitly typed using `React.ComponentPropsWithoutRef<'element'>`
 - Use `React.FC<Props>` with `React.forwardRef` pattern for component definitions
 - Always set `displayName` for better debugging in React DevTools
@@ -163,6 +172,7 @@ and replacement of external dependencies.
 ### IX. Functional Programming
 
 Follow "functional light" approach:
+
 - **No data mutation** - work with immutable data structures (use spread operators, not `push()`)
 - **Pure functions** wherever possible (same input = same output, no side effects)
 - **Composition** as primary mechanism for code reuse
@@ -177,12 +187,14 @@ test and reason about. Composition enables flexible code reuse without inheritan
 The `lib/` folder is for **pure business logic and utilities with zero React dependencies**.
 
 **MUST go in lib/**:
+
 - Validation logic, data transformation, business calculations
 - API client functions (fetch wrappers, no hooks)
 - Domain logic implementing business rules
 - Type definitions, constants, utilities
 
 **MUST NOT go in lib/**:
+
 - React hooks (use `hooks/` folder or co-locate with components)
 - React components, context/providers
 - JSX/TSX files or anything importing React
@@ -198,6 +210,7 @@ UI and business logic.
 ### XI. Accessibility (WCAG 2.2 AA)
 
 Every pull request MUST verify:
+
 - [ ] Keyboard operable (tab navigation, enter/space activation)
 - [ ] Contrast ratios: 4.5:1 text, 3:1 large text/UI elements
 - [ ] Dynamic changes use `aria-live` or `role="status|alert"`
@@ -240,6 +253,7 @@ secure across environments.
 ### XIII. Code Style Standards
 
 **Naming Conventions**:
+
 - Functions: `camelCase`, verb-based (`calculatePrice`, `validateUser`)
 - Types: `PascalCase` (`UserCreateRequest`, `ProductResponse`)
 - Constants: `UPPER_SNAKE_CASE` for true constants, `camelCase` for configuration
@@ -248,12 +262,14 @@ secure across environments.
 - Test files: `*.spec.ts` or `*.test.ts`
 
 **Formatting**:
+
 - Single quotes (`'`) for TypeScript/JavaScript strings
 - Double quotes (`"`) for JSX attributes
 - Include trailing commas where valid (Prettier standard)
 - Always include curly braces in conditional statements even for single statements
 
 **Code Structure**:
+
 - No nested if/else statements - use early returns and guard clauses
 - Avoid deep nesting (max 2 levels)
 - Keep functions small and focused on single responsibility
@@ -338,6 +354,7 @@ Every feature MUST follow this cycle for all business logic:
    - DRY is about knowledge duplication, not code duplication
 
 **Refactoring Checklist**:
+
 - [ ] Refactoring improves the code (if not, skip it)
 - [ ] All tests pass without modification
 - [ ] Static analysis passes
@@ -373,6 +390,7 @@ delivery.
 ### Code Review Standards
 
 All code changes MUST be reviewed by at least one other developer. Reviews MUST verify:
+
 - Tests pass and cover new functionality (80-90% coverage)
 - Tests written before implementation (red-green-refactor followed)
 - TypeScript types are explicit and correct (no `any`, no type assertions without justification)
@@ -393,6 +411,7 @@ doubt, constitution principles take precedence.
 ### Amendment Process
 
 Constitution changes require:
+
 1. Documented rationale for the change
 2. Impact assessment on existing code and templates
 3. Update to version following semantic versioning:
@@ -412,6 +431,7 @@ Unjustified complexity MUST be challenged and simplified. Runtime development gu
 `CLAUDE.md` for AI assistant context and should align with constitution principles.
 
 Constitution principles are enforced through:
+
 - Code review checklist verification
 - Automated linting and type checking in CI
 - Test coverage requirements (80-90%)
@@ -424,6 +444,7 @@ confusion. Automated checks catch violations early.
 ### Documentation Synchronization
 
 When constitution is amended:
+
 1. Update `CLAUDE.md` with detailed implementation guidance for new principles
 2. Update `.specify/templates/spec-template.md` if new requirements affect specifications
 3. Update `.specify/templates/plan-template.md` Constitution Check section with new gates

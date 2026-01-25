@@ -155,8 +155,9 @@ async function main(): Promise<void> {
   }
 }
 
-// Run if this file is executed directly
-if (require.main === module) {
+// Run if this file is executed directly AND RBAC_SEED_STANDALONE is set
+// This prevents auto-execution when imported as a module during application startup
+if (require.main === module && process.env.RBAC_SEED_STANDALONE === 'true') {
   main();
 }
 
